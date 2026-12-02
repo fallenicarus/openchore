@@ -7,7 +7,7 @@ import { SkinScope, TabBar, useMinuteClock, type TabId } from '../../design';
 import { useAuth } from '../../AuthContext';
 import { useTheme } from '../../ThemeContext';
 import { api } from '../../api';
-import type { ScheduledChore } from '../../types';
+import type { DisplaySettings, ScheduledChore, TodayLayout } from '../../types';
 import { useThemeSound } from '../../hooks/useThemeSound';
 import { useTextToSpeech } from '../../hooks/useTextToSpeech';
 import PinSettingsModal from '../../components/PinPad/PinSettingsModal';
@@ -22,15 +22,26 @@ import { PhotoSheet } from './PhotoSheet';
 import { MeSheet } from './MeSheet';
 import { OwnTasksSheet } from './OwnTasksSheet';
 import { CelebrationLayer } from './CelebrationLayer';
+import { LayoutSwitch } from './ChoreTiles';
+import { ParentPanel } from './ParentPanel';
 import { FarmSheet } from './farm/FarmSheet';
 import { LeaderboardSheet } from './board/Leaderboard';
 import { choreDomId } from './ChoreItem';
 import { catFromCategory } from '../../design';
+import { lateTickFloor } from '../../utils';
 import s from './kid.module.css';
 
 const HREFS: Record<TabId, string> = { today: '/', week: '/week', rewards: '/rewards' };
 
 const ttsKey = (id: number) => `openchore_tts_${id}`;
+const layoutKey = (id: number) => `openchore_layout_${id}`;
+function readLayout(id: number): 'list' | 'grid' | null {
+  try {
+    const v = localStorage.getItem(layoutKey(id));
+    return v === 'list' || v === 'grid' ? v : null;
+  } catch { return null; }
+}
+const DEFAULT_DISPLAY: DisplaySettings = { today_layout_mode: 'parent', behaviours_on_today: true };
 function readTts(id: number, age?: number): boolean {
   try {
     const saved = localStorage.getItem(ttsKey(id));
@@ -55,7 +66,32 @@ export const KidApp: React.FC = () => {
 
   const tab: TabId = location.pathname.startsWith('/week') ? 'week'
     : location.pathname.startsWith('/rewards') ? 'rewards' : 'today';
-  const data = useKidData(user, { week: tab === 'week', rewards: tab === 'rewards' });
+  // Bumped when the app comes back on screen, so panels outside useKidData reload too.
+  const [resumeKey, setResumeKey] = useState(0);
+  const onResume = useCallback(() => {
+    refresh(); // a parent may have changed this person's layout
+    setResumeKey(k => k + 1);
+  }, [refresh]);
+  const data = useKidData(user, { week: tab === 'week', rewards: tab === 'rewards', onResume });
+
+  const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY);
+  useEffect(() => {
+    if (!user) return;
+    api.displaySettings().then(setDisplay).catch(() => {});
+  }, [user?.id, resumeKey]);
+  const [localLayout, setLocalLayout] = useState<'list' | 'grid' | null>(() => (user ? readLayout(user.id) : null));
+  // A parent's choice, unless the family lets people switch list/grid
+  // themselves; Big buttons are always a parent's call.
+  const parentLayout: TodayLayout = user?.today_layout || 'list';
+  const layout: TodayLayout = parentLayout === 'big' || display.today_layout_mode !== 'toggle'
+    ? parentLayout
+    : (localLayout ?? parentLayout);
+  const canSwitch = display.today_layout_mode === 'toggle' && parentLayout !== 'big';
+  const switchLayout = (v: 'list' | 'grid') => {
+    setLocalLayout(v);
+    if (!user) return;
+    try { localStorage.setItem(layoutKey(user.id), v); } catch { /* storage blocked */ }
+  };
 
   const [tts, setTts] = useState(() => (user ? readTts(user.id, user.age) : false));
   const [meOpen, setMeOpen] = useState(false);
@@ -99,9 +135,10 @@ export const KidApp: React.FC = () => {
     [data.chores, data.today],
   );
   const { bonusOpen, requiredDone } = gates(todayChores);
+  const lateFloor = lateTickFloor(data.today);
   const viewOf = useCallback((c: ScheduledChore): ChoreView => choreView(c, {
-    now, today: data.today, bonusOpen, requiredDone, t,
-  }), [now, data.today, bonusOpen, requiredDone, t]);
+    now, today: data.today, bonusOpen, requiredDone, t, lateFloor, isParent: isAdmin,
+  }), [now, data.today, bonusOpen, requiredDone, t, lateFloor, isAdmin]);
 
   // The whole day done: the skin's fanfare (not on first load).
   // Optional chores never hold up the fanfare (unless they're all there is).
@@ -132,8 +169,12 @@ export const KidApp: React.FC = () => {
   const onToggle = useCallback(async (c: ScheduledChore, view: ChoreView) => {
     const result = await data.toggle(c, { retry: view.retry });
     if (result.needsPhoto) setPhotoChore(c);
-    if (result.finished) celebrate(c);
-  }, [data, celebrate]);
+    if (result.finished && result.late && !isAdmin) {
+      // A late tick waits for a grown-up: no points to celebrate yet.
+      playComplete();
+      data.showToast(t('kid.chore.lateSent'));
+    } else if (result.finished) celebrate(c);
+  }, [data, celebrate, isAdmin, playComplete, t]);
 
   // The next thing to do after a celebration: the first open chore in order.
   const nextChore = useMemo(() => {
@@ -153,7 +194,7 @@ export const KidApp: React.FC = () => {
     requestAnimationFrame(() => {
       const row = document.getElementById(choreDomId(c));
       row?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      row?.querySelector<HTMLButtonElement>('.oc-chore__check')?.focus({ preventScroll: true });
+      row?.querySelector<HTMLButtonElement>('.oc-chore__check, [data-chore-tap]')?.focus({ preventScroll: true });
     });
   };
 
@@ -162,8 +203,10 @@ export const KidApp: React.FC = () => {
     setPhotoChore(null);
     if (!c) return;
     await data.refreshAll();
-    if (!c.completed) celebrate(c);
-  }, [photoChore, data, celebrate]);
+    if (c.completed) return;
+    if (c.date < data.today && !isAdmin) data.showToast(t('kid.chore.lateSent'));
+    else celebrate(c);
+  }, [photoChore, data, celebrate, isAdmin, t]);
 
   const setTtsPref = (on: boolean) => {
     if (!user) return;
@@ -196,7 +239,24 @@ export const KidApp: React.FC = () => {
     <SkinScope skin={skin} color={color} className={s.root}>
       <main className={s.main}>
         <Routes>
-          <Route index element={<TodayScreen {...shared} now={now} onFarm={() => setFarmOpen(true)} onBoard={() => setBoardOpen(true)} />} />
+          <Route index element={(
+            <TodayScreen
+              {...shared}
+              now={now}
+              onFarm={() => setFarmOpen(true)}
+              onBoard={() => setBoardOpen(true)}
+              layout={layout}
+              layoutSwitch={canSwitch ? <LayoutSwitch value={layout === 'grid' ? 'grid' : 'list'} onChange={switchLayout} /> : undefined}
+              parentPanel={isAdmin ? (
+                <ParentPanel
+                  me={user}
+                  showBehaviours={display.behaviours_on_today}
+                  refreshKey={resumeKey}
+                  onChanged={() => { data.refreshAll(); }}
+                />
+              ) : undefined}
+            />
+          )} />
           <Route path="week" element={<WeekScreen {...shared} />} />
           <Route path="rewards" element={<RewardsScreen user={user} data={data} topBar={topBar} onRedeemed={playComplete} onFarm={() => setFarmOpen(true)} />} />
           <Route path="*" element={<Navigate to="/" replace />} />

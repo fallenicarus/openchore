@@ -231,6 +231,7 @@ colour.
 - Savings goals and family pools
 - Streak milestones
 - Optional decay and penalties
+- One-tap good and bad behaviours
 
 </td><td valign="top" width="33%">
 
@@ -248,7 +249,9 @@ colour.
 **For kids**
 - Chores read aloud
 - Swipe or tap to complete
-- Big tap targets
+- Big tap targets, or a grid of cards
+- Big-button mode for little kids
+- Fix a forgotten day later in the week
 - Shapes as well as colours
 - Farm pets on a shared farm
 - Their own link, like `/u/emma`

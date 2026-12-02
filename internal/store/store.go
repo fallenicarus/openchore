@@ -48,9 +48,12 @@ func (s *Store) CreateUser(ctx context.Context, u *model.User) error {
 		u.Color = model.NextPersonColor(used)
 	}
 	paused := boolToInt(u.Paused)
+	if u.TodayLayout == "" {
+		u.TodayLayout = model.TodayLayoutList
+	}
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO users (name, avatar_url, role, age, theme, line_color, color, paused, pin_hash, pin_length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.PinHash, u.PinLength)
+		`INSERT INTO users (name, avatar_url, role, age, theme, line_color, color, paused, today_layout, pin_hash, pin_length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.PinHash, u.PinLength)
 	if err != nil {
 		return err
 	}
@@ -84,8 +87,8 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 	u := &model.User{}
 	var paused int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
+		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, today_layout, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -112,7 +115,7 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 
 func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
+		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, today_layout, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +123,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	for rows.Next() {
 		var u model.User
 		var paused int
-		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -546,7 +549,11 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 			)
 		WHERE cs.assigned_to = ?
 		  AND (
-			(cs.day_of_week = ? AND cs.specific_date IS NULL AND cs.recurrence_interval IS NULL)
+			-- A weekly schedule only starts on the day it was created (or its
+			-- start_date): a chore added today was never due yesterday, so it
+			-- can't be missed, penalised or break a streak there.
+			(cs.day_of_week = ? AND cs.specific_date IS NULL AND cs.recurrence_interval IS NULL
+				AND (cs.start_date IS NOT NULL OR date(cs.created_at, 'localtime') <= ?))
 			OR (cs.specific_date = ? AND cs.recurrence_interval IS NULL)
 			OR (cs.recurrence_interval IS NOT NULL AND cs.recurrence_start IS NOT NULL
 				AND CAST((julianday(?) - julianday(cs.recurrence_start)) AS INTEGER) >= 0
@@ -565,7 +572,7 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 			return nil, fmt.Errorf("invalid date %s: %w", dateStr, err)
 		}
 		dow := int(t.Weekday())
-		rows, err := s.db.QueryContext(ctx, query, dateStr, dateStr, userID, dow, dateStr, dateStr, dateStr, dateStr, dateStr)
+		rows, err := s.db.QueryContext(ctx, query, dateStr, dateStr, userID, dow, dateStr, dateStr, dateStr, dateStr, dateStr, dateStr)
 		if err != nil {
 			return nil, err
 		}
@@ -617,7 +624,10 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 				sc.CompletedByName = siblingName.String
 				sc.CompletedBySibling = true
 			}
-			if sc.AvailableAt != nil && *sc.AvailableAt != "" {
+			if dateStr < now.Format(model.DateFormat) {
+				// An earlier day is over: today's clock doesn't lock it.
+				sc.Available = true
+			} else if sc.AvailableAt != nil && *sc.AvailableAt != "" {
 				sc.Available = currentTime >= *sc.AvailableAt
 			} else {
 				sc.Available = true
@@ -1229,13 +1239,99 @@ func (s *Store) ListSettings(ctx context.Context) (map[string]string, error) {
 	return settings, rows.Err()
 }
 
+// --- Behaviours ---
+
+// ListBehaviours returns the behaviour list, good ones first.
+func (s *Store) ListBehaviours(ctx context.Context) ([]model.Behaviour, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, name, points, sort_order, created_at FROM behaviours
+		 ORDER BY points > 0 DESC, sort_order, name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.Behaviour
+	for rows.Next() {
+		var b model.Behaviour
+		if err := rows.Scan(&b.ID, &b.Name, &b.Points, &b.SortOrder, &b.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+// GetBehaviour returns one behaviour, or nil if there is none.
+func (s *Store) GetBehaviour(ctx context.Context, id int64) (*model.Behaviour, error) {
+	b := &model.Behaviour{}
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, name, points, sort_order, created_at FROM behaviours WHERE id = ?`, id).
+		Scan(&b.ID, &b.Name, &b.Points, &b.SortOrder, &b.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+func (s *Store) CreateBehaviour(ctx context.Context, b *model.Behaviour) error {
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO behaviours (name, points, sort_order) VALUES (?, ?, ?)`,
+		b.Name, b.Points, b.SortOrder)
+	if err != nil {
+		return err
+	}
+	b.ID, _ = res.LastInsertId()
+	return nil
+}
+
+func (s *Store) UpdateBehaviour(ctx context.Context, b *model.Behaviour) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE behaviours SET name = ?, points = ?, sort_order = ? WHERE id = ?`,
+		b.Name, b.Points, b.SortOrder, b.ID)
+	return err
+}
+
+// DeleteBehaviour removes a behaviour from the list. Ledger rows that used
+// it keep their amount and note.
+func (s *Store) DeleteBehaviour(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM behaviours WHERE id = ?`, id)
+	return err
+}
+
+// ApplyBehaviour records a behaviour's points for a person. The note is the
+// behaviour's name, plus any detail the parent typed. Like a manual
+// adjustment it can be undone from the history (a linked reversal).
+func (s *Store) ApplyBehaviour(ctx context.Context, userID int64, b *model.Behaviour, detail string) (*model.PointTransaction, error) {
+	note := b.Name
+	if detail != "" {
+		note += " — " + detail
+	}
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note)
+		 VALUES (?, ?, ?, ?, ?)`, userID, b.Points, model.ReasonBehaviour, b.ID, note)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := res.LastInsertId()
+	ref := b.ID
+	return &model.PointTransaction{
+		ID: id, UserID: userID, Amount: b.Points, Reason: model.ReasonBehaviour,
+		ReferenceID: &ref, Note: note, CreatedAt: time.Now().UTC(),
+	}, nil
+}
+
 // --- Users (update) ---
 
 func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	paused := boolToInt(u.Paused)
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE users SET name=?, avatar_url=?, role=?, age=?, theme=?, line_color=?, color=?, paused=? WHERE id=?`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.ID)
+		`UPDATE users SET name=?, avatar_url=?, role=?, age=?, theme=?, line_color=?, color=?, paused=?,
+		        today_layout = CASE WHEN ? = '' THEN today_layout ELSE ? END
+		 WHERE id=?`,
+		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.ID)
 	return err
 }
 
@@ -1441,6 +1537,7 @@ var reversibleReasons = map[string]bool{
 	model.ReasonMissedChore:   true,
 	model.ReasonPointsDecay:   true,
 	model.ReasonAdminAdjust:   true,
+	model.ReasonBehaviour:     true,
 	model.ReasonStreakBonus:   true,
 	model.ReasonCommitToGoal:  true,
 }
@@ -4410,7 +4507,7 @@ func (s *Store) ReportPointsSummary(ctx context.Context, startDate, endDate stri
 			u.id,
 			u.name,
 			COALESCE(SUM(CASE WHEN pt.reason IN ('chore_complete', 'chore_uncomplete', 'streak_bonus') THEN pt.amount ELSE 0 END), 0) AS earned,
-			COALESCE(SUM(CASE WHEN pt.reason = 'admin_adjust' THEN pt.amount ELSE 0 END), 0) AS adjusted,
+			COALESCE(SUM(CASE WHEN pt.reason IN ('admin_adjust', 'behaviour') THEN pt.amount ELSE 0 END), 0) AS adjusted,
 			COALESCE(-SUM(CASE WHEN pt.reason IN ('expiry_penalty', 'missed_chore') THEN pt.amount ELSE 0 END), 0) AS penalties,
 			COALESCE(-SUM(CASE WHEN pt.reason = 'points_decay' THEN pt.amount ELSE 0 END), 0) AS decayed,
 			COALESCE(-SUM(CASE WHEN pt.reason = 'reward_redeem' THEN pt.amount ELSE 0 END), 0) AS spent
@@ -4476,4 +4573,101 @@ func (s *Store) ReportDayOfWeek(ctx context.Context, startDate, endDate string) 
 		results = append(results, r)
 	}
 	return results, rows.Err()
+}
+
+// missedChorePenalty is one missed-chore penalty row for a day, with how it
+// was cancelled: refunded (done late) or waived (undone by a parent).
+type missedChorePenalty struct {
+	id       int64
+	amount   int
+	key      string
+	refunded bool
+	waived   bool
+}
+
+// missedChorePenaltyRows returns the missed-chore penalty rows for one
+// (user, schedule, day): the original, plus any charged again after a late
+// completion was undone.
+func (s *Store) missedChorePenaltyRows(ctx context.Context, userID, scheduleID int64, date string) ([]missedChorePenalty, error) {
+	key := missedChorePenaltyKey(userID, scheduleID, date)
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT pt.id, pt.amount, pt.idempotency_key,
+		        EXISTS (SELECT 1 FROM point_transactions r WHERE r.reverses_id = pt.id AND r.idempotency_key LIKE 'refunded:%'),
+		        EXISTS (SELECT 1 FROM point_transactions r WHERE r.reverses_id = pt.id AND (r.idempotency_key IS NULL OR r.idempotency_key NOT LIKE 'refunded:%'))
+		 FROM point_transactions pt
+		 WHERE pt.reason = 'missed_chore' AND pt.reverses_id IS NULL
+		   AND (pt.idempotency_key = ? OR pt.idempotency_key LIKE ? ESCAPE '\')
+		 ORDER BY pt.id`, key, likeEscape(key)+":again:%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []missedChorePenalty
+	for rows.Next() {
+		var p missedChorePenalty
+		if err := rows.Scan(&p.id, &p.amount, &p.key, &p.refunded, &p.waived); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// likeEscape escapes LIKE wildcards in s for use with ESCAPE '\'.
+func likeEscape(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+// RefundMissedChorePenalties cancels any missed-chore penalty still standing
+// for a day that turned out to be done (ticked off late). Each is cancelled
+// with a linked reversal, like Undo in the history, so the penalty row and
+// its idempotency key stay and the daily checker never charges it again.
+// Both rows then drop out of the history.
+func (s *Store) RefundMissedChorePenalties(ctx context.Context, userID, scheduleID int64, date string) error {
+	pens, err := s.missedChorePenaltyRows(ctx, userID, scheduleID, date)
+	if err != nil {
+		return err
+	}
+	for _, p := range pens {
+		if p.refunded || p.waived {
+			continue
+		}
+		_, err := s.db.ExecContext(ctx,
+			`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note, idempotency_key, reverses_id)
+			 VALUES (?, ?, 'missed_chore', ?, 'Refunded: done late', ?, ?)`,
+			userID, -p.amount, scheduleID, "refunded:"+p.key, p.id)
+		if err != nil && !isUniqueConstraintErr(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+// RechargeMissedChorePenalty charges a day's missed-chore penalty again when
+// the late completion that refunded it is undone: a new row keyed after the
+// original, so the history shows it and a later re-tick can refund it again.
+// Does nothing unless the day's penalty was refunded and none stands now (a
+// penalty a parent waived stays waived).
+func (s *Store) RechargeMissedChorePenalty(ctx context.Context, userID, scheduleID int64, date string) error {
+	pens, err := s.missedChorePenaltyRows(ctx, userID, scheduleID, date)
+	if err != nil || len(pens) == 0 {
+		return err
+	}
+	for _, p := range pens {
+		if !p.refunded && !p.waived {
+			return nil // one still stands
+		}
+	}
+	if last := pens[len(pens)-1]; !last.refunded {
+		return nil
+	}
+	key := fmt.Sprintf("%s:again:%d", missedChorePenaltyKey(userID, scheduleID, date), len(pens))
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note, idempotency_key)
+		 VALUES (?, ?, 'missed_chore', ?, ?, ?)`,
+		userID, pens[0].amount, scheduleID, "Penalty for missed chore on "+date, key)
+	if err != nil && isUniqueConstraintErr(err) {
+		return nil
+	}
+	return err
 }

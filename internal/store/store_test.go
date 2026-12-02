@@ -83,6 +83,9 @@ func createTestChore(t *testing.T, s *store.Store, title string, points int, cre
 func createTestSchedule(t *testing.T, s *store.Store, choreID, assignedTo int64, dow int) *model.ChoreSchedule {
 	t.Helper()
 	d := dow
+	// A weekly schedule starts the day it's created unless it says
+	// otherwise; these tests work with fixed past dates.
+	start := "2000-01-01"
 	cs := &model.ChoreSchedule{
 		ChoreID:          choreID,
 		AssignedTo:       assignedTo,
@@ -90,6 +93,7 @@ func createTestSchedule(t *testing.T, s *store.Store, choreID, assignedTo int64,
 		DayOfWeek:        &d,
 		PointsMultiplier: 1.0,
 		ExpiryPenalty:    "none",
+		StartDate:        &start,
 	}
 	if err := s.CreateSchedule(context.Background(), cs); err != nil {
 		t.Fatalf("CreateSchedule: %v", err)

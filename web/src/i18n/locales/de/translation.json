@@ -29,7 +29,8 @@
         "missed_chore": "Abzug für verpasste Aufgabe",
         "points_decay": "Punkte verfallen",
         "reward_redeem": "Belohnung eingelöst",
-        "streak_bonus": "Streak-Bonus"
+        "streak_bonus": "Streak-Bonus",
+        "behaviour": "Verhalten"
       },
       "title": "Aktivität",
       "undoTitle": "Dieses Ereignis rückgängig machen"
@@ -822,6 +823,19 @@
         "goalSaved": "Ziel gespeichert.",
         "goalDropped": "Ziel verworfen.",
         "goalDiffers": "Ihr habt {{target}} vorgeschlagen, {{family}} hat {{theirs}} vorgeschlagen. Stimmt ihrem Vorschlag zu oder ändert euren."
+      },
+      "screens": {
+        "title": "Personen-Bildschirme",
+        "description": "Wie der eigene Heute-Bildschirm jeder Person aussieht.",
+        "layoutLegend": "Heute-Ansicht",
+        "mode_parent": "Ein Elternteil wählt die Ansicht jeder Person",
+        "mode_parentHelp": "Liste, Raster oder Große Knöpfe bei jeder Person unter Personen festlegen.",
+        "mode_toggle": "Zwischen Liste und Raster umschalten lassen",
+        "mode_toggleHelp": "Ein Schalter auf dem Heute-Bildschirm, pro Gerät gemerkt. Große Knöpfe legt weiterhin ein Elternteil fest.",
+        "behavioursOnToday": "Verhalten auf dem Heute-Bildschirm von Eltern zeigen",
+        "behavioursOnTodayHelp": "Ausschalten, um es nur im Punkte-Tab zu haben.",
+        "saved": "Gespeichert",
+        "failed": "Konnte nicht speichern. Versuch es nochmal."
       }
     },
     "skins": {
@@ -922,7 +936,27 @@
       "subtitle": "Die ganze Familie, mit Farbe und Stil.",
       "unpauseAriaLabel": "Benutzer fortsetzen",
       "unpauseTitle": "Fortsetzen (Aufgaben wieder aufnehmen)",
-      "updateBtn": "Aktualisieren"
+      "updateBtn": "Aktualisieren",
+      "deleteConfirmTitle": "{{name}} löschen?",
+      "deleteConfirmBody": "Damit wird {{name}} endgültig gelöscht. Das lässt sich nicht rückgängig machen:",
+      "deleteLosesHistory": "alle zugewiesenen Aufgaben, ihr Verlauf und ihre Serie",
+      "deleteLosesPoints_one": "{{count}} Punkt, der Punkteverlauf und Sparziele",
+      "deleteLosesPoints_other": "{{count}} Punkte, der Punkteverlauf und Sparziele",
+      "deleteLosesPointsUnknown": "Punkte, Punkteverlauf und Sparziele",
+      "deleteLosesRest": "das Hoftier, verknüpfte Anmeldungen und die PIN",
+      "deletePauseHint": "Nur eine Weile weg? Pausieren behält alles und stoppt Aufgaben und Strafen, bis du fortsetzt.",
+      "deleteTypeName": "Zum Bestätigen {{name}} eingeben",
+      "deleteTypeNameError": "Gib genau {{name}} ein, um zu löschen.",
+      "deleteConfirmBtn": "{{name}} löschen",
+      "deletePauseInstead": "Lieber pausieren",
+      "deleteCancel": "{{name}} behalten",
+      "fieldLayout": "Heute-Ansicht",
+      "layout_list": "Liste",
+      "layout_grid": "Raster (Tablets)",
+      "layout_big": "Große Knöpfe (kleine Kinder)",
+      "layout_listHelp": "Aufgaben in einer Liste, mit Zeiten und Details.",
+      "layout_gridHelp": "Große Karten nebeneinander, gut auf dem Tablet zu tippen.",
+      "layout_bigHelp": "Ein riesiger Knopf pro Aufgabe mit Bild und wenig Text. Ideal für Kinder, die noch nicht lesen."
     }
   },
   "common": {
@@ -1124,7 +1158,10 @@
       "uploadPhotoProof": "Foto als Nachweis hinzufügen",
       "siblingDid": "Das hat {{name}} erledigt. Nur {{name}} oder ein Erwachsener kann es rückgängig machen.",
       "takenBy": "{{name}} war schneller",
-      "siblingTaking": "{{name}} war bei dieser Aufgabe schneller. Sie gehört {{name}}, außer ein Erwachsener lehnt sie ab."
+      "siblingTaking": "{{name}} war bei dieser Aufgabe schneller. Sie gehört {{name}}, außer ein Erwachsener lehnt sie ab.",
+      "lateTick": "Erledigt? Abhaken, ein Erwachsener prüft es",
+      "lateTickLabel": "Hab ich gemacht",
+      "lateSent": "Ein Erwachsener schaut es sich an"
     },
     "colors": {
       "butter": "Butter",
@@ -1633,6 +1670,22 @@
       "goalReached": "Ziel erreicht: gemeinsam {{target}}!",
       "goalMissed": "Das Ziel war gemeinsam {{target}}",
       "goalSoFar": "Beide Familien zusammen: {{score}} von {{target}}"
+    },
+    "tiles": {
+      "done": "Erledigt",
+      "waiting": "Wartet auf einen Erwachsenen",
+      "locked": "Noch nicht",
+      "todo": "Zu tun",
+      "layout": "Aufgaben zeigen als",
+      "list": "Liste",
+      "grid": "Raster"
+    },
+    "parent": {
+      "approvalsTitle": "Wartet auf dich",
+      "showAll": "Alle {{count}} zeigen",
+      "showFewer": "Weniger zeigen",
+      "manage": "Freigaben öffnen",
+      "nothingWaiting": "Nichts wartet auf dich."
     }
   },
   "linkedAccounts": {
@@ -1722,7 +1775,9 @@
     "streakDays_one": "{{count}} Tag in Folge",
     "streakDays_other": "{{count}} Tage in Folge",
     "title": "Berichte",
-    "trendDesc": "Erledigte und zugewiesene Aufgaben pro Tag vom {{from}} bis {{to}}: {{done}} von {{assigned}} erledigt."
+    "trendDesc": "Erledigte und zugewiesene Aufgaben pro Tag vom {{from}} bis {{to}}: {{done}} von {{assigned}} erledigt.",
+    "settledThrough": "Gezählt bis {{date}}. Heute zählt, sobald der Tag vorbei ist.",
+    "nothingSettled": "Noch kein Tag dieses Zeitraums ist vorbei. Heute zählt, sobald der Tag vorbei ist."
   },
   "setup": {
     "addButton": "Hinzufügen",
@@ -1781,5 +1836,33 @@
     "chartPerson": "{{name}} {{pct}} %",
     "farm": "Der Bauernhof",
     "week": "Diese Woche"
+  },
+  "behaviours": {
+    "title": "Verhalten",
+    "desc": "Gutes und weniger gutes Verhalten mit fester Punktzahl. Tippe eines auf der Karte einer Person an, um Punkte zu geben oder abzuziehen; es erscheint im Verlauf und lässt sich rückgängig machen. Ändern oder Löschen ändert bereits vergebene Punkte nicht.",
+    "add": "Verhalten hinzufügen",
+    "name": "Verhalten",
+    "namePlaceholder": "Nett zum Geschwisterkind",
+    "points": "Punkte",
+    "pointsPlaceholder": "5 oder -5",
+    "pointsHelp": "Positiv für gutes Verhalten, negativ zum Abziehen.",
+    "nameRequired": "Gib dem Verhalten einen Namen.",
+    "pointsRequired": "Gib die Punkte ein: jede Zahl außer 0.",
+    "create": "Hinzufügen",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "deleteConfirm": "„{{name}}“ löschen? Bereits vergebene Punkte bleiben.",
+    "emptyManage": "Noch kein Verhalten. Füge z. B. „Nett zum Geschwisterkind +5“ oder „Hauen -10“ hinzu.",
+    "pointsValue": "{{points}} P.",
+    "editLabel": "{{name}} bearbeiten",
+    "deleteLabel": "{{name}} löschen",
+    "none": "Noch kein Verhalten. Lege es unter Verwalten, Punkte an.",
+    "forPerson": "Verhalten für {{name}}",
+    "applyLabel": "{{name}}, {{points}} Punkte, für {{person}}",
+    "applied": "{{points}} {{name}} für {{person}}",
+    "undo": "Rückgängig",
+    "failed": "Konnte nicht speichern. Versuch es nochmal.",
+    "panelTitle": "Verhalten",
+    "panelPerson": "Für wen?"
   }
 }

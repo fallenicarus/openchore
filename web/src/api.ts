@@ -1,4 +1,4 @@
-import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration } from './types';
+import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, DisplaySettings, PointTransaction } from './types';
 
 const API_BASE = '/api';
 
@@ -269,6 +269,21 @@ export const api = {
     undo: (transactionId: number) =>
       fetchWithAuth<void>(`/points/transactions/${transactionId}/undo`, { method: 'POST' }),
   },
+  // Parent-defined good and bad behaviours, applied in one tap (admin only).
+  behaviours: {
+    list: () => fetchWithAuth<Behaviour[]>('/behaviours'),
+    create: (data: { name: string; points: number; sort_order?: number }) =>
+      fetchWithAuth<Behaviour>('/behaviours', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: { name: string; points: number; sort_order?: number }) =>
+      fetchWithAuth<Behaviour>(`/behaviours/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id: number) => fetchWithAuth<void>(`/behaviours/${id}`, { method: 'DELETE' }),
+    /** Returns the ledger row, so the tap can be undone (api.points.undo). */
+    apply: (id: number, userId: number, note?: string) =>
+      fetchWithAuth<PointTransaction>(`/behaviours/${id}/apply`, {
+        method: 'POST', body: JSON.stringify({ user_id: userId, note: note || undefined }),
+      }),
+  },
+  displaySettings: () => fetchWithAuth<DisplaySettings>('/display-settings'),
   rewards: {
     list: () => fetchWithAuth<Reward[]>('/rewards'),
     listAll: () => fetchWithAuth<Reward[]>('/rewards/all'),

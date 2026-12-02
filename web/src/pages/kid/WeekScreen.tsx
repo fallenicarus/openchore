@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '../../design';
 import type { ScheduledChore, User } from '../../types';
-import { localDateStr } from '../../utils';
+import { lateTickFloor, localDateStr } from '../../utils';
 import { isDone, type ChoreView } from './choreView';
-import { ChoreGroups, Notice, OwnTaskEntry, PausedNotice } from './parts';
+import { ChoreGroups, Notice, OwnTaskEntry, PausedNotice, StreakBar } from './parts';
 import type { KidData } from './useKidData';
 import s from './kid.module.css';
 
@@ -68,7 +67,10 @@ interface WeekProps {
 export function WeekScreen({ user, data, topBar, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks }: WeekProps) {
   const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState(data.today);
-  const dates = weekDates(data.today);
+  // This week, led by yesterday on a Monday: it can still be put right.
+  const floor = lateTickFloor(data.today);
+  const week = weekDates(data.today);
+  const dates = floor < week[0] ? [floor, ...week] : week;
   const all = data.weekChores ?? [];
   const streak = data.streak;
   const lang = i18n.language;
@@ -81,7 +83,12 @@ export function WeekScreen({ user, data, topBar, viewOf, tts, onToggle, onPhoto,
       {topBar}
       <h1 className={s.screenTitle}>{t('kid.week.title')}</h1>
 
-      <div className={s.strip} role="group" aria-label={t('kid.week.days')}>
+      <div
+        className={s.strip}
+        style={dates.length !== 7 ? { gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` } : undefined}
+        role="group"
+        aria-label={t('kid.week.days')}
+      >
         {dates.map(date => {
           const d = new Date(`${date}T00:00:00`);
           const list = all.filter(c => c.date === date);
@@ -110,22 +117,7 @@ export function WeekScreen({ user, data, topBar, viewOf, tts, onToggle, onPhoto,
         })}
       </div>
 
-      <section className={s.streak} aria-label={t('kid.week.streak')}>
-        <span className={s.streakIcon}><Icon name="flame" fill size={26} /></span>
-        <div className={s.streakMain}>
-          <span className={s.streakNum}>{t('kid.week.streakDays', { count: streak?.current_streak ?? 0 })}</span>
-          <span className={s.streakSub}>{t('kid.week.best', { count: streak?.longest_streak ?? 0 })}</span>
-        </div>
-        {streak?.next_reward && (
-          <p className={s.streakNext}>
-            {t('kid.week.nextMilestone', {
-              count: streak.next_reward.days_remaining,
-              label: streak.next_reward.label,
-              points: streak.next_reward.bonus_points,
-            })}
-          </p>
-        )}
-      </section>
+      <StreakBar streak={streak} />
 
       <h2 className={s.dayTitle}>{dayLabel}</h2>
       {user.paused ? (

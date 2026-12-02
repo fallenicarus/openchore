@@ -46,3 +46,7 @@
 .form > :first-child {
   align-self: stretch;
 }
+
+.behaviours {
+  margin-bottom: var(--space-3);
+}

@@ -75,6 +75,7 @@ Requires a session or an API token.
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/auth/me` | The signed-in user and session (`method`, `expires_at`, `persistent`, `provider`) |
+| `GET` | `/api/display-settings` | Family-wide choices for the person screens: `today_layout_mode` (`parent`: each person's `today_layout` — `list`, `grid` or `big` — is set by a parent; `toggle`: people can switch list/grid on Today) and `behaviours_on_today` |
 | `POST` | `/api/auth/logout-everywhere` | Revoke every session for the caller |
 | `POST` | `/api/auth/upload-link` | `{"schedule_id"}` → a 30-minute token that can only upload a photo and complete that chore (used by the QR code) |
 | `GET` | `/api/users/{id}/identities` | Linked accounts (self or admin) |
@@ -84,8 +85,8 @@ Requires a session or an API token.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/schedules/{id}/complete` | Complete a chore; body may set `completion_date`, `photo_url`, and `skip_photo` (finish a photo chore without one; it then waits for approval). Only the assignee or an admin may call it. Points go to the assignee, and an admin completing on someone's behalf doesn't need a photo |
-| `DELETE` | `/api/schedules/{id}/complete?date=YYYY-MM-DD` | Undo a completion (assignee or admin) |
+| `POST` | `/api/schedules/{id}/complete` | Complete a chore; body may set `completion_date`, `photo_url`, and `skip_photo` (finish a photo chore without one; it then waits for approval). Only the assignee or an admin may call it. Points go to the assignee, and an admin completing on someone's behalf doesn't need a photo. A future date is refused (422). An earlier date is a late tick: the available-from time doesn't apply, a kid may only go back to yesterday or Monday of this week (whichever is earlier) and their late tick waits for approval, and once it's approved any missed-chore penalty for that day is refunded |
+| `DELETE` | `/api/schedules/{id}/complete?date=YYYY-MM-DD` | Undo a completion (assignee or admin). On an earlier day a kid can only take back a tick that is still waiting or was rejected; if a parent undoes a late completion that refunded a penalty, the penalty is charged again |
 | `POST` | `/api/upload` | Upload photo proof (multipart) |
 | `PUT` | `/api/completions/{id}/photo` | Attach an uploaded photo to a completion |
 
@@ -149,8 +150,8 @@ Requires an authenticated caller with the `admin` role.
 | Method | Path | Description |
 |--------|------|-------------|
 | `POST` | `/api/users` | Create a user; `pin` is required for `role: admin` |
-| `PUT` | `/api/users/{id}` | Update a user. Promoting to admin requires an existing credential; the last admin can't be demoted |
-| `DELETE` | `/api/users/{id}` | Delete a user |
+| `PUT` | `/api/users/{id}` | Update a user. Promoting to admin requires an existing credential; the last admin can't be demoted. `today_layout` (`list`, `grid`, `big`) sets how their Today screen shows chores |
+| `DELETE` | `/api/users/{id}` | Delete a user and all their history. Refused (409) for the last admin and for the profile you are signed in to |
 | `PUT` | `/api/users/{id}/pause` | Pause chores (vacation mode) |
 | `PUT` | `/api/users/{id}/unpause` | Resume chores |
 
@@ -179,6 +180,9 @@ Requires an authenticated caller with the `admin` role.
 |--------|------|-------------|
 | `GET` | `/api/points/balances` | Every user's balance |
 | `POST` | `/api/points/adjust` | Manual credit or debit |
+| `GET` `POST` | `/api/behaviours` | List / create behaviours (`name`, signed `points`, `sort_order`) |
+| `PUT` `DELETE` | `/api/behaviours/{id}` | Update / delete a behaviour; points already given keep their history row |
+| `POST` | `/api/behaviours/{id}/apply` | Give `user_id` the behaviour's points (optional `note`); writes a `behaviour` ledger row that Undo in the history can cancel |
 | `GET` `PUT` | `/api/admin/users/{id}/decay` | Per-user decay configuration |
 | `GET` | `/api/rewards/all` | All rewards, including hidden ones |
 | `POST` | `/api/rewards` | Create a reward |
@@ -228,9 +232,9 @@ Set `auto_complete: true` on a chore (Manage → Chores → "Ticked off by anoth
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/admin/reports` | Analytics data behind the reports page |
+| `GET` | `/api/admin/reports` | Analytics data behind the reports page. Figures stop at yesterday (`settled_through`; empty when no day of the period has finished); `end_date` is still the period's end |
 | `GET` | `/api/admin/reports/ai-summary?user_id=&period=&date=` | Narrative summary of someone's period; a finished week's summary is generated once and kept |
-| `GET` `PUT` | `/api/admin/settings/{key}` | Read / write a setting (secrets such as `session_secret` are not readable) |
+| `GET` `PUT` | `/api/admin/settings/{key}` | Read / write a setting (secrets such as `session_secret` are not readable). `today_layout_mode` is `parent` or `toggle`; `behaviours_on_today` is `true` or `false` |
 | `GET` | `/api/admin/export-config` | Export current configuration as YAML |
 | `GET` | `/api/admin/ai/status` | Which optional AI services are configured (`{"ai": {"configured", "model"}, "tts": {...}}`) |
 | `GET` `PUT` | `/api/admin/ai/config` | Where the AI model and speech service live: `{"ai": {"base_url", "model", "api_key"}, "tts": {...}}`. Keys are write-only (`api_key_set`); omit `api_key` to keep it, `""` clears it. Sections set by environment variables return 409 |

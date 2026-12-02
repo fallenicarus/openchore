@@ -20,6 +20,35 @@ var writableSettings = map[string]bool{
 	"tts_voice":                 true,
 	"base_url":                  true,
 	"discord_webhook_url":       true,
+	settingTodayLayoutMode:      true,
+	settingBehavioursOnToday:    true,
+}
+
+// Display settings (Manage -> Settings), readable by anyone signed in.
+const (
+	// settingTodayLayoutMode: "parent" (default) - each person's Today
+	// layout is set by a parent; "toggle" - a list/grid switch on the
+	// Today screen (remembered per device), with Big buttons still set by
+	// a parent.
+	settingTodayLayoutMode = "today_layout_mode"
+	// settingBehavioursOnToday: "false" hides the behaviours panel from a
+	// signed-in parent's Today screen (they stay on Manage -> Points).
+	// Anything else, including unset, shows it.
+	settingBehavioursOnToday = "behaviours_on_today"
+)
+
+// DisplaySettings returns the family-wide choices that shape the person
+// screens. Nothing in it is secret.
+func (h *AdminHandler) DisplaySettings(w http.ResponseWriter, r *http.Request) {
+	mode, _ := h.store.GetSetting(r.Context(), settingTodayLayoutMode)
+	if mode != "toggle" {
+		mode = "parent"
+	}
+	onToday, _ := h.store.GetSetting(r.Context(), settingBehavioursOnToday)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"today_layout_mode":   mode,
+		"behaviours_on_today": onToday != "false",
+	})
 }
 
 type AdminHandler struct {
@@ -74,6 +103,18 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
+	}
+	switch key {
+	case settingTodayLayoutMode:
+		if req.Value != "parent" && req.Value != "toggle" {
+			writeError(w, http.StatusBadRequest, "today_layout_mode must be parent or toggle")
+			return
+		}
+	case settingBehavioursOnToday:
+		if req.Value != "true" && req.Value != "false" {
+			writeError(w, http.StatusBadRequest, "behaviours_on_today must be true or false")
+			return
+		}
 	}
 	if err := h.store.SetSetting(r.Context(), key, req.Value); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update setting")

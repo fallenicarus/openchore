@@ -403,3 +403,66 @@ func TestMigration031AddsCharacterRewards(t *testing.T) {
 		}
 	}
 }
+
+// 033 widens the point_transactions reason CHECK in place for behaviours
+// (rebuilding it would cascade through reverses_id), adds the behaviours
+// table and users.today_layout. Down keeps the points as plain adjustments.
+func TestMigration033BehavioursKeepsLedger(t *testing.T) {
+	m, db := migrator(t)
+	if err := m.Migrate(32); err != nil {
+		t.Fatalf("migrate to 32: %v", err)
+	}
+	mustExec(t, db, `INSERT INTO users (id, name, role, theme, color) VALUES (1, 'Mia', 'child', 'sunroom', 'mint')`)
+	mustExec(t, db, `INSERT INTO point_transactions (id, user_id, amount, reason, note) VALUES (1, 1, 5, 'admin_adjust', 'x')`)
+	mustExec(t, db, `INSERT INTO point_transactions (id, user_id, amount, reason, note, reverses_id) VALUES (2, 1, -5, 'admin_adjust', 'Undone', 1)`)
+	if _, err := db.Exec(`INSERT INTO point_transactions (user_id, amount, reason) VALUES (1, 3, 'behaviour')`); err == nil {
+		t.Fatal("behaviour accepted before 033")
+	}
+
+	if err := m.Migrate(33); err != nil {
+		t.Fatalf("migrate to 33: %v", err)
+	}
+	var layout string
+	db.QueryRow(`SELECT today_layout FROM users WHERE id = 1`).Scan(&layout)
+	if layout != "list" {
+		t.Fatalf("existing person's layout = %q, want list", layout)
+	}
+	if _, err := db.Exec(`UPDATE users SET today_layout = 'huge' WHERE id = 1`); err == nil {
+		t.Fatal("today_layout CHECK not enforced")
+	}
+	mustExec(t, db, `INSERT INTO behaviours (id, name, points) VALUES (1, 'Kind', 5)`)
+	if _, err := db.Exec(`INSERT INTO behaviours (name, points) VALUES ('Zero', 0)`); err == nil {
+		t.Fatal("zero-point behaviour accepted")
+	}
+	mustExec(t, db, `INSERT INTO point_transactions (id, user_id, amount, reason, reference_id, note) VALUES (3, 1, 5, 'behaviour', 1, 'Kind')`)
+	if _, err := db.Exec(`INSERT INTO point_transactions (user_id, amount, reason) VALUES (1, 1, 'nope')`); err == nil {
+		t.Fatal("reason CHECK no longer enforced")
+	}
+	var n int
+	db.QueryRow(`SELECT count(*) FROM point_transactions WHERE reverses_id = 1`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("reversal link lost: %d", n)
+	}
+	var ok string
+	db.QueryRow(`PRAGMA integrity_check`).Scan(&ok)
+	if ok != "ok" {
+		t.Fatalf("integrity_check: %s", ok)
+	}
+
+	if err := m.Migrate(32); err != nil {
+		t.Fatalf("down to 32: %v", err)
+	}
+	var reason string
+	var ref sql.NullInt64
+	db.QueryRow(`SELECT reason, reference_id FROM point_transactions WHERE id = 3`).Scan(&reason, &ref)
+	if reason != "admin_adjust" || ref.Valid {
+		t.Fatalf("down: behaviour row = %s %v, want admin_adjust with no reference", reason, ref)
+	}
+	if _, err := db.Exec(`INSERT INTO point_transactions (user_id, amount, reason) VALUES (1, 3, 'behaviour')`); err == nil {
+		t.Fatal("behaviour still accepted after down")
+	}
+	db.QueryRow(`SELECT count(*) FROM point_transactions`).Scan(&n)
+	if n != 3 {
+		t.Fatalf("down lost ledger rows: %d", n)
+	}
+}

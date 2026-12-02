@@ -383,11 +383,11 @@ func TestPossiblePoints(t *testing.T) {
 
 	// 2026-03-11 is a Wednesday; its week runs Mon 03-09 to Sun 03-15.
 	for _, s := range []map[string]any{
-		{"chore": 1, "assigned_to": 2, "day_of_week": 3, "points_multiplier": 2},   // 1: Wed, 20
-		{"chore": 2, "assigned_to": 2, "day_of_week": 1},                           // 2: Mon, 5
-		{"chore": 2, "assigned_to": 2, "day_of_week": 3},                           // 3: Wed, 5 (excused below, still counts)
-		{"chore": 1, "assigned_to": 2, "day_of_week": 6, "points_multiplier": 0.5}, // 4: Sat, 5
-		{"chore": 1, "assigned_to": 3, "day_of_week": 3},                           // 5: paused person
+		{"chore": 1, "assigned_to": 2, "day_of_week": 3, "start_date": "2026-01-01", "points_multiplier": 2},   // 1: Wed, 20
+		{"chore": 2, "assigned_to": 2, "day_of_week": 1, "start_date": "2026-01-01"},                           // 2: Mon, 5
+		{"chore": 2, "assigned_to": 2, "day_of_week": 3, "start_date": "2026-01-01"},                           // 3: Wed, 5 (excused below, still counts)
+		{"chore": 1, "assigned_to": 2, "day_of_week": 6, "start_date": "2026-01-01", "points_multiplier": 0.5}, // 4: Sat, 5
+		{"chore": 1, "assigned_to": 3, "day_of_week": 3, "start_date": "2026-01-01"},                           // 5: paused person
 	} {
 		chore := s["chore"]
 		delete(s, "chore")
@@ -464,6 +464,9 @@ func TestScheduleAndComplete(t *testing.T) {
 }
 
 func TestTimeLockEnforcement(t *testing.T) {
+	if time.Now().Format("15:04") >= "23:59" {
+		t.Skip("no later time left today")
+	}
 	env := setupTest(t)
 	env.createAdmin(t)
 
@@ -482,7 +485,7 @@ func TestTimeLockEnforcement(t *testing.T) {
 	// Schedule with available_at far in the future (23:59)
 	resp := env.request(t, "POST", "/api/chores/1/schedules", map[string]any{
 		"assigned_to":  2,
-		"day_of_week":  3,
+		"day_of_week":  int(time.Now().Weekday()),
 		"available_at": "23:59",
 	}, adminHeaders())
 	if resp.StatusCode != http.StatusCreated {
@@ -492,7 +495,7 @@ func TestTimeLockEnforcement(t *testing.T) {
 	// Try to complete — should be rejected due to time lock
 	resp = env.request(t, "POST", "/api/schedules/1/complete", map[string]any{
 		"completed_by":    2,
-		"completion_date": "2026-03-11",
+		"completion_date": time.Now().Format(model.DateFormat),
 	}, adminHeaders())
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422 for time-locked chore, got %d", resp.StatusCode)
@@ -560,6 +563,7 @@ func TestGetUserChoresDaily(t *testing.T) {
 	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{
 		"assigned_to": 2,
 		"day_of_week": 3,
+		"start_date":  "2026-01-01", // weekly schedules start the day they're created
 	}, adminHeaders())
 
 	// Schedule Chore B as one-off on 2026-03-11
@@ -605,10 +609,12 @@ func TestGetUserChoresWeekly(t *testing.T) {
 	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{
 		"assigned_to": 2,
 		"day_of_week": 1,
+		"start_date":  "2026-01-01", // weekly schedules start the day they're created
 	}, adminHeaders())
 	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{
 		"assigned_to": 2,
 		"day_of_week": 5,
+		"start_date":  "2026-01-01", // weekly schedules start the day they're created
 	}, adminHeaders())
 
 	// Weekly view for week of 2026-03-09 (Monday)
@@ -670,7 +676,8 @@ func TestCompletionShowsInDailyView(t *testing.T) {
 
 	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{
 		"assigned_to": 2,
-		"day_of_week": 3, // Wednesday
+		"day_of_week": 3,            // Wednesday
+		"start_date":  "2026-01-01", // weekly schedules start the day they're created
 	}, adminHeaders())
 
 	// Complete it
@@ -3675,6 +3682,7 @@ func TestScheduledChoresIncludeAIFeedback(t *testing.T) {
 	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{
 		"assigned_to": kidID,
 		"day_of_week": 3,
+		"start_date":  "2026-01-01", // weekly schedules start the day they're created
 	}, adminHeaders())
 
 	// Insert a pending completion carrying an AI reviewer's note
@@ -3734,6 +3742,7 @@ func TestScheduledChoresIncludeTTSAudioURL(t *testing.T) {
 	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{
 		"assigned_to": kidID,
 		"day_of_week": 3,
+		"start_date":  "2026-01-01", // weekly schedules start the day they're created
 	}, adminHeaders())
 
 	// Get daily chores
@@ -4962,6 +4971,7 @@ func TestPointsDecayReachesGoalSavings(t *testing.T) {
 	env.expectStatus(t, "POST", "/api/chores/1/schedules", map[string]any{
 		"assigned_to": kidID,
 		"day_of_week": int(yesterday.Weekday()),
+		"start_date":  "2026-01-01", // weekly schedules start the day they're created
 	}, adminHeaders(), http.StatusCreated)
 
 	// Parent turns on decay for this kid.

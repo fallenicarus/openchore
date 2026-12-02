@@ -29,7 +29,8 @@
         "missed_chore": "Missed chore penalty",
         "points_decay": "Points decay",
         "reward_redeem": "Reward redeemed",
-        "streak_bonus": "Streak bonus"
+        "streak_bonus": "Streak bonus",
+        "behaviour": "Behaviour"
       },
       "title": "Activity",
       "undoTitle": "Undo this event"
@@ -822,6 +823,19 @@
         "goalSaved": "Goal saved.",
         "goalDropped": "Goal dropped.",
         "goalDiffers": "You put forward {{target}} and {{family}} put forward {{theirs}}. Agree to theirs, or change yours."
+      },
+      "screens": {
+        "title": "Person screens",
+        "description": "How each person's own Today screen looks.",
+        "layoutLegend": "Today layout",
+        "mode_parent": "A parent picks each person's layout",
+        "mode_parentHelp": "Set List, Grid or Big buttons on each person in People.",
+        "mode_toggle": "Let people switch between list and grid",
+        "mode_toggleHelp": "A switch on the Today screen, remembered on each device. Big buttons are still set by a parent.",
+        "behavioursOnToday": "Show behaviours on a parent's Today screen",
+        "behavioursOnTodayHelp": "Turn off to keep them on the Points tab only.",
+        "saved": "Saved",
+        "failed": "Couldn't save. Try again."
       }
     },
     "skins": {
@@ -922,7 +936,27 @@
       "subtitle": "Everyone in the family, with their colour and skin.",
       "unpauseAriaLabel": "Unpause user",
       "unpauseTitle": "Unpause (resume chores)",
-      "updateBtn": "Update"
+      "updateBtn": "Update",
+      "deleteConfirmTitle": "Delete {{name}}?",
+      "deleteConfirmBody": "This permanently deletes {{name}} and can't be undone:",
+      "deleteLosesHistory": "every chore they're assigned, and their completion history and streak",
+      "deleteLosesPoints_one": "their {{count}} point, history and reward goals",
+      "deleteLosesPoints_other": "their {{count}} points, history and reward goals",
+      "deleteLosesPointsUnknown": "their points, history and reward goals",
+      "deleteLosesRest": "their farm animal, linked sign-ins and PIN",
+      "deletePauseHint": "Only away for a while? Pausing keeps everything and stops their chores and penalties until you unpause.",
+      "deleteTypeName": "Type {{name}} to confirm",
+      "deleteTypeNameError": "Type {{name}} exactly to delete.",
+      "deleteConfirmBtn": "Delete {{name}}",
+      "deletePauseInstead": "Pause instead",
+      "deleteCancel": "Keep {{name}}",
+      "fieldLayout": "Today layout",
+      "layout_list": "List",
+      "layout_grid": "Grid (tablets)",
+      "layout_big": "Big buttons (little kids)",
+      "layout_listHelp": "Chores grouped in a list, with times and details.",
+      "layout_gridHelp": "Big cards side by side, easy to tap on a tablet.",
+      "layout_bigHelp": "One huge button per chore with its picture and few words. Best for kids who don't read yet."
     }
   },
   "common": {
@@ -1124,7 +1158,10 @@
       "uploadPhotoProof": "Add photo proof",
       "siblingDid": "{{name}} did this one. Only they or a grown-up can undo it.",
       "takenBy": "{{name}} got to it first",
-      "siblingTaking": "{{name}} got to this one first. It's theirs unless a grown-up says no."
+      "siblingTaking": "{{name}} got to this one first. It's theirs unless a grown-up says no.",
+      "lateTick": "Did you do it? Tick it for a grown-up to check",
+      "lateTickLabel": "I did this",
+      "lateSent": "Sent to a grown-up to check"
     },
     "colors": {
       "butter": "Butter",
@@ -1633,6 +1670,22 @@
       "goalReached": "Goal reached: {{target}} together!",
       "goalMissed": "Goal was {{target}} together",
       "goalSoFar": "Both families together: {{score}} of {{target}}"
+    },
+    "tiles": {
+      "done": "Done",
+      "waiting": "Waiting for a grown-up",
+      "locked": "Not yet",
+      "todo": "To do",
+      "layout": "Show chores as",
+      "list": "List",
+      "grid": "Grid"
+    },
+    "parent": {
+      "approvalsTitle": "Waiting for you",
+      "showAll": "Show all {{count}}",
+      "showFewer": "Show fewer",
+      "manage": "Open approvals",
+      "nothingWaiting": "Nothing waiting for you."
     }
   },
   "linkedAccounts": {
@@ -1722,7 +1775,9 @@
     "streakDays_one": "{{count}} day in a row",
     "streakDays_other": "{{count}} days in a row",
     "title": "Reports",
-    "trendDesc": "Chores done and assigned each day from {{from}} to {{to}}: {{done}} of {{assigned}} done."
+    "trendDesc": "Chores done and assigned each day from {{from}} to {{to}}: {{done}} of {{assigned}} done.",
+    "settledThrough": "Counted through {{date}}. Today counts once it's over.",
+    "nothingSettled": "No day of this period has finished yet. Today counts once it's over."
   },
   "setup": {
     "addButton": "Add",
@@ -1781,5 +1836,33 @@
     "chartPerson": "{{name}} {{pct}}%",
     "farm": "The farm",
     "week": "This week"
+  },
+  "behaviours": {
+    "title": "Behaviours",
+    "desc": "Good and not-so-good behaviours with a fixed number of points. Tap one on someone's card to give or take the points; it shows in their history and can be undone. Changing or deleting one doesn't change points already given.",
+    "add": "Add behaviour",
+    "name": "Behaviour",
+    "namePlaceholder": "Kind to a sibling",
+    "points": "Points",
+    "pointsPlaceholder": "5 or -5",
+    "pointsHelp": "Positive for good behaviour, negative to take points away.",
+    "nameRequired": "Give the behaviour a name.",
+    "pointsRequired": "Enter the points: any number but 0.",
+    "create": "Add",
+    "save": "Save",
+    "cancel": "Cancel",
+    "deleteConfirm": "Delete \"{{name}}\"? Points already given stay.",
+    "emptyManage": "No behaviours yet. Add a few, like \"Kind to a sibling +5\" or \"Hitting -10\".",
+    "pointsValue": "{{points}} pts",
+    "editLabel": "Edit {{name}}",
+    "deleteLabel": "Delete {{name}}",
+    "none": "No behaviours yet. Add them in Manage, Points.",
+    "forPerson": "Behaviours for {{name}}",
+    "applyLabel": "{{name}}, {{points}} points, for {{person}}",
+    "applied": "{{points}} {{name}} for {{person}}",
+    "undo": "Undo",
+    "failed": "Couldn't save. Try again.",
+    "panelTitle": "Behaviours",
+    "panelPerson": "Who for?"
   }
 }

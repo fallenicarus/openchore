@@ -58,6 +58,9 @@ type createUserRequest struct {
 	Age       *int   `json:"age"`
 	Theme     string `json:"theme"`
 	Color     string `json:"color"`
+	// TodayLayout is list, grid or big (see model.TodayLayout*); empty keeps
+	// the current one (list for a new profile).
+	TodayLayout string `json:"today_layout"`
 	// Pin sets an initial profile PIN on create. Required for admin profiles,
 	// which must always have a PIN or a linked account.
 	Pin string `json:"pin"`
@@ -88,18 +91,23 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if req.TodayLayout != "" && !model.ValidTodayLayout(req.TodayLayout) {
+		writeError(w, http.StatusBadRequest, "today_layout must be list, grid or big")
+		return
+	}
 	if req.Role == model.RoleAdmin && req.Pin == "" {
 		writeError(w, http.StatusBadRequest, "admin profiles need a pin")
 		return
 	}
 
 	user := &model.User{
-		Name:      req.Name,
-		AvatarURL: req.AvatarURL,
-		Role:      req.Role,
-		Age:       req.Age,
-		Theme:     req.Theme,
-		Color:     req.Color, // empty: the store assigns the next free colour
+		Name:        req.Name,
+		AvatarURL:   req.AvatarURL,
+		Role:        req.Role,
+		Age:         req.Age,
+		Theme:       req.Theme,
+		Color:       req.Color, // empty: the store assigns the next free colour
+		TodayLayout: req.TodayLayout,
 	}
 	if req.Pin != "" {
 		hash, err := bcrypt.GenerateFromPassword([]byte(req.Pin), bcrypt.DefaultCost)
@@ -142,6 +150,10 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if req.TodayLayout != "" && !model.ValidTodayLayout(req.TodayLayout) {
+		writeError(w, http.StatusBadRequest, "today_layout must be list, grid or big")
+		return
+	}
 	if req.Name != "" {
 		existing.Name = req.Name
 	}
@@ -180,6 +192,9 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Color != "" {
 		existing.Color = req.Color
+	}
+	if req.TodayLayout != "" {
+		existing.TodayLayout = req.TodayLayout
 	}
 
 	if err := h.store.UpdateUser(r.Context(), existing); err != nil {
@@ -440,6 +455,12 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, "cannot delete the last admin user")
 			return
 		}
+	}
+	// Deleting yourself would sign you out mid-click and take your history
+	// with you; another parent can do it if it's really meant.
+	if caller := UserFromContext(r.Context()); caller != nil && caller.ID == user.ID {
+		writeError(w, http.StatusConflict, "you can't delete your own profile while signed in to it")
+		return
 	}
 
 	// Their farm animal goes with them (the rows cascade); so should its pictures.

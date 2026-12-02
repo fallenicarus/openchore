@@ -1,0 +1,151 @@
+/* Today as tiles: "grid" (big cards for a tablet) and "big" (few, huge
+   buttons for little kids). Same states as the list rows. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+.big {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.tile { position: relative; min-width: 0; display: flex; }
+
+.face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 160px;
+  margin: 0;
+  padding: var(--space-4) var(--space-3);
+  box-sizing: border-box;
+  border: var(--outline-w, 1px) solid var(--line);
+  border-radius: var(--oc-radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.big .face { min-height: 220px; gap: var(--space-3); }
+.face:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.face:disabled { cursor: default; }
+.face[aria-busy='true'] { cursor: progress; }
+
+.well {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--cat-daily-soft);
+  color: var(--cat-daily-icon);
+}
+.well svg { width: 34px; height: 34px; }
+.big .well { width: 110px; height: 110px; }
+.big .well svg { width: 62px; height: 62px; }
+.tile[data-cat='essential'] .well { background: var(--cat-essential-soft); color: var(--cat-essential-icon); }
+.tile[data-cat='bonus'] .well { background: var(--cat-bonus-soft); color: var(--cat-bonus-icon); }
+.tile[data-cat='optional'] .well { background: var(--cat-optional-soft); color: var(--cat-optional-icon); }
+
+.title {
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.3;
+  padding-bottom: 2px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.big .title { font-size: 22px; }
+
+.meta { font-size: var(--type-meta-size, 14px); color: var(--ink-muted); }
+.pts { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pts svg { width: 16px; height: 16px; color: var(--star); }
+.big .pts { font-size: 20px; }
+.big .pts svg { width: 22px; height: 22px; }
+
+/* State badge in the corner: done, waiting, locked. */
+.badge {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--done);
+  color: var(--on-accent, #fff);
+  pointer-events: none;
+}
+.badge svg { width: 20px; height: 20px; }
+.big .badge { width: 44px; height: 44px; }
+.big .badge svg { width: 28px; height: 28px; }
+
+.tile[data-state='done'] .face { background: var(--row-done-bg, var(--surface-sunk)); box-shadow: none; }
+.tile[data-state='done'] .title { color: var(--ink-muted); }
+.tile[data-state='waiting'] .badge { background: var(--surface-sunk); color: var(--ink); }
+.tile[data-state='locked'] .face { opacity: .55; box-shadow: none; }
+.tile[data-state='locked'] .badge { background: var(--surface-sunk); color: var(--ink-muted); }
+.tile[data-urgent='true'] .face { border-color: var(--urgent); }
+.tile[data-urgent='true'] .meta { color: var(--urgent); }
+
+/* Read aloud and photo proof sit on top of the tile as their own buttons. */
+.corner {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+}
+.cornerBtn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: var(--outline-w, 1px) solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cornerBtn svg { width: 22px; height: 22px; }
+
+/* List / Grid switch (when the family lets people choose). */
+.switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: var(--space-3);
+  border: var(--outline-w, 1px) solid var(--line);
+  border-radius: var(--oc-radius-pill);
+}
+.switch button {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--oc-radius-pill);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.switch button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .face { transition: transform .12s ease; }
+  .face:active:not(:disabled) { transform: scale(.97); }
+}

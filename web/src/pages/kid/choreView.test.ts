@@ -4,6 +4,7 @@ import type { ScheduledChore, RewardCommitment, PointTransaction } from '../../t
 import { choreView, siblingTook, type ChoreViewContext } from './choreView';
 import { daysToGoal, goalProgress } from './goals';
 import { weekDates } from './WeekScreen';
+import { lateTickFloor } from '../../utils';
 
 const TODAY = '2026-09-24';
 const at = (h: number, m = 0) => { const d = new Date(2026, 8, 24, h, m); return d; };
@@ -137,6 +138,36 @@ describe('choreView', () => {
   it('is read-only on other days', () => {
     expect(choreView(chore({ date: '2026-09-23' }), ctx)).toMatchObject({ canToggle: false, meta: 'Not done' });
     expect(choreView(chore({ date: '2026-09-25', completed: false }), ctx).canToggle).toBe(false);
+  });
+  // 2026-09-24 is a Thursday: this week starts Monday 2026-09-21.
+  it('lets a kid tick an earlier day this week, for a grown-up to check', () => {
+    const kid = { ...ctx, lateFloor: '2026-09-21' };
+    // Today's clock doesn't lock a day that's over.
+    expect(choreView(chore({ date: '2026-09-22', available_at: '20:00' }), kid))
+      .toMatchObject({ state: 'todo', canToggle: true, points: 5, checkLabel: 'I did this' });
+    expect(choreView(chore({ date: '2026-09-20' }), kid)).toMatchObject({ canToggle: false, meta: 'Not done' });
+    // Waiting: can be taken back. Signed off: only a parent can undo it.
+    expect(choreView(chore({ date: '2026-09-22', completed: true, completion_status: 'pending' }), kid))
+      .toMatchObject({ state: 'waiting', canToggle: true });
+    expect(choreView(chore({ date: '2026-09-22', completed: true, completion_status: 'approved' }), kid))
+      .toMatchObject({ state: 'done', canToggle: false });
+    expect(choreView(chore({ date: '2026-09-25' }), kid).canToggle).toBe(false);
+    expect(choreView(chore({ date: '2026-09-22', auto_complete: true }), kid).canToggle).toBe(false);
+  });
+
+  it('lets a parent tick or untick any earlier day', () => {
+    const parent = { ...ctx, isParent: true };
+    expect(choreView(chore({ date: '2026-09-01' }), parent)).toMatchObject({ canToggle: true, meta: 'Not done' });
+    expect(choreView(chore({ date: '2026-09-01', completed: true, completion_status: 'approved' }), parent))
+      .toMatchObject({ state: 'done', canToggle: true });
+  });
+});
+
+describe('lateTickFloor', () => {
+  it('is Monday of this week, or yesterday on a Monday', () => {
+    expect(lateTickFloor('2026-09-24')).toBe('2026-09-21'); // Thursday
+    expect(lateTickFloor('2026-09-21')).toBe('2026-09-20'); // Monday: Sunday
+    expect(lateTickFloor('2026-09-27')).toBe('2026-09-21'); // Sunday
   });
 });
 

@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { Trash2, Pencil, X, Pause, Play, KeyRound, Link2, TrendingDown } from 'lucide-react';
 import { api, APIError } from '../../api';
-import type { User, UserDecayConfig } from '../../types';
+import type { TodayLayout, User, UserDecayConfig } from '../../types';
 import { Avatar, Icon, resolveSkin, type PersonColor, type Skin } from '../../design';
 import LinkedAccountsModal from '../LinkedAccounts/LinkedAccountsModal';
+import { useAuth } from '../../AuthContext';
+import { DeletePersonDialog } from './DeletePersonDialog';
 import { ColorPicker, SkinPicker, personColor } from './pickers';
 import ui from './ui.module.css';
 import styles from './UsersTab.module.css';
@@ -88,6 +90,7 @@ const UserForm: React.FC<{
   const [skinChosen, setSkinChosen] = useState<Skin | null>(user?.theme ? resolveSkin(user.theme, user.age) : null);
   const [color, setColor] = useState<PersonColor | undefined>(personColor(user));
   const [pin, setPin] = useState('');
+  const [layout, setLayout] = useState<TodayLayout>(user?.today_layout || 'list');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -116,6 +119,7 @@ const UserForm: React.FC<{
         role,
         age: age ? parseInt(age) : undefined,
         theme: skin,
+        today_layout: layout,
         // Empty on create: the server assigns the next free colour.
         ...(color ? { color } : {}),
         avatar_url: `https://api.dicebear.com/9.x/avataaars-neutral/svg?seed=${encodeURIComponent(name)}`,
@@ -189,6 +193,16 @@ const UserForm: React.FC<{
         {!skinChosen && <span className={ui.help}>{t('admin.usersTab.skinSuggested')}</span>}
       </div>
 
+      <label className={ui.field}>
+        <span className={ui.label}>{t('admin.usersTab.fieldLayout')}</span>
+        <select className={ui.input} value={layout} onChange={e => setLayout(e.target.value as TodayLayout)}>
+          <option value="list">{t('admin.usersTab.layout_list')}</option>
+          <option value="grid">{t('admin.usersTab.layout_grid')}</option>
+          <option value="big">{t('admin.usersTab.layout_big')}</option>
+        </select>
+        <span className={ui.help}>{t(`admin.usersTab.layout_${layout}Help`)}</span>
+      </label>
+
       {error && (
         <p className={ui.msgError} role="alert">{error}</p>
       )}
@@ -210,7 +224,9 @@ export const UsersTab: React.FC = () => {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [expandedDecay, setExpandedDecay] = useState<number | null>(null);
   const [accountsFor, setAccountsFor] = useState<User | null>(null);
+  const [deleting, setDeleting] = useState<User | null>(null);
   const [listError, setListError] = useState('');
+  const { user: me } = useAuth();
 
   const load = useCallback(async () => {
     const u = await api.users.list();
@@ -218,16 +234,6 @@ export const UsersTab: React.FC = () => {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-
-  const handleDelete = async (user: User) => {
-    setListError('');
-    try {
-      await api.users.delete(user.id);
-    } catch (err) {
-      setListError(err instanceof APIError ? err.message : String(err));
-    }
-    load();
-  };
 
   const handleTogglePause = async (user: User) => {
     try {
@@ -368,15 +374,18 @@ export const UsersTab: React.FC = () => {
                   >
                     <Pencil aria-hidden />
                   </button>
-                  <button
-                    type="button"
-                    className={clsx(ui.iconBtn, ui.iconBtnDanger)}
-                    title={t('admin.usersTab.deleteUserAriaLabel')}
-                    aria-label={t('admin.usersTab.deleteUserAriaLabel')}
-                    onClick={() => handleDelete(u)}
-                  >
-                    <Trash2 aria-hidden />
-                  </button>
+                  {/* Your own profile can't be deleted while you're signed in to it. */}
+                  {u.id !== me?.id && (
+                    <button
+                      type="button"
+                      className={clsx(ui.iconBtn, ui.iconBtnDanger)}
+                      title={t('admin.usersTab.deleteUserAriaLabel')}
+                      aria-label={t('admin.usersTab.deleteUserAriaLabel')}
+                      onClick={() => { setListError(''); setDeleting(u); }}
+                    >
+                      <Trash2 aria-hidden />
+                    </button>
+                  )}
                 </div>
               </div>
               {expandedDecay === u.id && (
@@ -388,6 +397,7 @@ export const UsersTab: React.FC = () => {
           );
         })}
       </div>
+      {deleting && <DeletePersonDialog user={deleting} onClose={() => setDeleting(null)} onDone={load} />}
     </div>
   );
 };

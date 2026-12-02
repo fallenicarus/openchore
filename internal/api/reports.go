@@ -33,15 +33,19 @@ func (h *ReportsHandler) SetAI(ai *llm.Client) {
 
 // ReportsResponse is the full payload returned by GET /api/admin/reports.
 type ReportsResponse struct {
-	Period     string          `json:"period"`
-	StartDate  string          `json:"start_date"`
-	EndDate    string          `json:"end_date"`
-	Kids       []KidSummary    `json:"kids"`
-	MostMissed []MissedChore   `json:"most_missed"`
-	Trend      []TrendDay      `json:"trend"`
-	Categories []CategoryStat  `json:"categories"`
-	Points     []PointsSummary `json:"points"`
-	DayOfWeek  []DayOfWeekStat `json:"day_of_week"`
+	Period    string `json:"period"`
+	StartDate string `json:"start_date"`
+	EndDate   string `json:"end_date"`
+	// SettledThrough is the last day the figures cover: today isn't over,
+	// so a period that includes it stops at yesterday. Empty when no day of
+	// the period has finished yet.
+	SettledThrough string          `json:"settled_through"`
+	Kids           []KidSummary    `json:"kids"`
+	MostMissed     []MissedChore   `json:"most_missed"`
+	Trend          []TrendDay      `json:"trend"`
+	Categories     []CategoryStat  `json:"categories"`
+	Points         []PointsSummary `json:"points"`
+	DayOfWeek      []DayOfWeekStat `json:"day_of_week"`
 }
 
 type KidSummary struct {
@@ -128,7 +132,15 @@ func (h *ReportsHandler) GetReports(w http.ResponseWriter, r *http.Request) {
 
 	startDate, endDate := periodRange(period, refDate)
 	startStr := startDate.Format(model.DateFormat)
-	endStr := endDate.Format(model.DateFormat)
+	periodEnd := endDate.Format(model.DateFormat)
+	endStr := settledEnd(periodEnd, time.Now())
+	settledThrough := endStr
+	if endStr < startStr {
+		// Nothing has finished yet (the period starts today or later). The
+		// queries below then match no days, so the figures read as empty
+		// rather than as a half-done today.
+		settledThrough = ""
+	}
 
 	kidRows, err := h.store.ReportKidSummaries(r.Context(), startStr, endStr)
 	if err != nil {
@@ -257,17 +269,27 @@ func (h *ReportsHandler) GetReports(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := ReportsResponse{
-		Period:     period,
-		StartDate:  startStr,
-		EndDate:    endStr,
-		Kids:       kids,
-		MostMissed: mostMissed,
-		Trend:      trend,
-		Categories: categories,
-		Points:     points,
-		DayOfWeek:  dowStats,
+		Period:         period,
+		StartDate:      startStr,
+		EndDate:        periodEnd,
+		SettledThrough: settledThrough,
+		Kids:           kids,
+		MostMissed:     mostMissed,
+		Trend:          trend,
+		Categories:     categories,
+		Points:         points,
+		DayOfWeek:      dowStats,
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// settledEnd caps a period's last day at yesterday: today's chores aren't
+// over, so counting them would show them as missed.
+func settledEnd(end string, now time.Time) string {
+	if yesterday := now.AddDate(0, 0, -1).Format(model.DateFormat); end > yesterday {
+		return yesterday
+	}
+	return end
 }
 
 // periodRange computes the inclusive [start, end] dates for a given period.

@@ -41,6 +41,7 @@
 .range { min-width: 12ch; text-align: center; font-size: 15px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .status { margin: var(--space-8) 0; text-align: center; color: var(--ink-muted); font-weight: 600; }
+.settled { margin: var(--space-3) 0 0; text-align: center; color: var(--ink-muted); font-size: 0.875rem; }
 
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-5); }
 .card { min-width: 0; box-sizing: border-box; padding: var(--space-5); border-radius: var(--oc-radius-lg); background: var(--surface-raised); box-shadow: var(--lift); }

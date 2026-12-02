@@ -89,6 +89,8 @@ interface ReportsData {
   period: string;
   start_date: string;
   end_date: string;
+  /** Last day the figures cover: today isn't counted until it's over. '' when none has finished. */
+  settled_through?: string;
   kids: KidSummary[];
   most_missed: MissedChore[];
   trend: TrendDay[];
@@ -116,11 +118,10 @@ function weekdayName(dow: number, lang: string): string {
 const pct = (n: number) => `${Math.round(n)}%`;
 const CAT_ORDER: Record<Cat, number> = { essential: 0, daily: 1, bonus: 2, optional: 3 };
 
-/** One trend row per day from the period's start to its end or today, whichever is first. */
+/** One trend row per finished day of the period (up to yesterday). */
 function fillDays(data: ReportsData): TrendDay[] {
   const byDate = new Map(data.trend.map((d) => [d.date, d]));
-  const today = localDateStr(new Date());
-  const last = data.end_date < today ? data.end_date : today;
+  const last = data.settled_through ?? data.end_date;
   const out: TrendDay[] = [];
   for (let d = parseDay(data.start_date); localDateStr(d) <= last && out.length < 400; d.setDate(d.getDate() + 1)) {
     const key = localDateStr(d);
@@ -228,6 +229,13 @@ export const Reports: React.FC = () => {
           </div>
         </div>
 
+        {data && !loading && data.settled_through !== undefined && data.settled_through < data.end_date && (
+          <p className={styles.settled}>
+            {data.settled_through
+              ? t('reports.settledThrough', { date: parseDay(data.settled_through).toLocaleDateString(lang, { weekday: 'short', month: 'short', day: 'numeric' }) })
+              : t('reports.nothingSettled')}
+          </p>
+        )}
         {loading ? (
           <p className={styles.status}>{t('reports.loadingReports')}</p>
         ) : !data ? (

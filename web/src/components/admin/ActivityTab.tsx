@@ -29,6 +29,7 @@ const canUndo = (txn: PointTransaction, activeGoals: Map<number, string>) => {
     case 'chore_complete':
     case 'reward_redeem':
     case 'admin_adjust':
+    case 'behaviour':
     case 'streak_bonus':
       return true;
     case 'expiry_penalty':
@@ -48,6 +49,7 @@ const REASON_ICON: Partial<Record<PointTransaction['reason'], IconName>> = {
   reward_redeem: 'gift',
   streak_bonus: 'flame',
   admin_adjust: 'star',
+  behaviour: 'star',
   expiry_penalty: 'clock',
   missed_chore: 'clock',
   points_decay: 'moon',

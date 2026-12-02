@@ -426,8 +426,9 @@ func TestWriteWeeklySummaries(t *testing.T) {
 		map[string]any{"assigned_to": kidID, "specific_date": lastWed}, adminHeaders(), http.StatusCreated)
 	var sched map[string]any
 	decodeBody(t, resp, &sched)
+	// A parent records it: last week is too far back for a kid to tick.
 	env.expectStatus(t, "POST", fmt.Sprintf("/api/schedules/%d/complete", int(sched["id"].(float64))),
-		map[string]any{"completion_date": lastWed}, childHeaders(kidID), http.StatusCreated).Body.Close()
+		map[string]any{"completion_date": lastWed, "completed_by": kidID}, adminHeaders(), http.StatusCreated).Body.Close()
 
 	mondayAfternoon := thisMonday.Add(13 * time.Hour)
 

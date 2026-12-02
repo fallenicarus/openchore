@@ -187,6 +187,37 @@ func allTools() []*Tool {
 			"amount":  integer("Points to add (negative to remove). Not zero."),
 			"note":    str("Reason shown in the history."),
 		}})
+	add(endpoint{name: "list_behaviours", title: "List behaviours", readOnly: true,
+		desc:   "The family's list of good and bad behaviours, each worth a fixed number of points (negative takes points away).",
+		method: http.MethodGet, path: "/behaviours"})
+	add(endpoint{name: "create_behaviour", title: "Add a behaviour",
+		desc:   "Add a behaviour parents can give in one tap, e.g. \"Kind to a sibling\" +5 or \"Hitting\" -10.",
+		method: http.MethodPost, path: "/behaviours", required: []string{"name", "points"},
+		props: map[string]any{
+			"name":       str("What the behaviour is (up to 60 characters)."),
+			"points":     integer("Points it gives (negative takes them away). Not zero; -1000 to 1000."),
+			"sort_order": integer("Position in the list (lower first)."),
+		}})
+	add(endpoint{name: "update_behaviour", title: "Edit a behaviour",
+		desc:   "Rename a behaviour or change its points. Points already given are not changed.",
+		method: http.MethodPut, path: "/behaviours/{id}", required: []string{"name", "points"},
+		props: map[string]any{
+			"id":         integer("Behaviour id."),
+			"name":       str("What the behaviour is."),
+			"points":     integer("Points it gives (negative takes them away). Not zero."),
+			"sort_order": integer("Position in the list (lower first)."),
+		}})
+	add(endpoint{name: "delete_behaviour", title: "Remove a behaviour",
+		desc:   "Remove a behaviour from the list. Points already given stay in everyone's history.",
+		method: http.MethodDelete, path: "/behaviours/{id}", props: map[string]any{"id": integer("Behaviour id.")}})
+	add(endpoint{name: "apply_behaviour", title: "Give a behaviour",
+		desc:   "Give someone a behaviour's points (or take them, for a negative one). It shows in their history with the behaviour's name and can be undone with undo_points_entry.",
+		method: http.MethodPost, path: "/behaviours/{id}/apply", required: []string{"user_id"},
+		props: map[string]any{
+			"id":      integer("Behaviour id."),
+			"user_id": integer("Person id."),
+			"note":    str("Optional detail added to the history entry."),
+		}})
 	add(endpoint{name: "undo_points_entry", title: "Undo a points entry",
 		desc:   "Undo one entry from get_person_points' history, and it disappears from the history: chore points uncheck the chore, a reward purchase is refunded, and a penalty, manual adjustment, streak bonus or goal saving is cancelled. Each entry can be undone once; entries that are themselves an undo (chore unchecked, savings returned) can't be.",
 		method: http.MethodPost, path: "/points/transactions/{id}/undo",
@@ -442,12 +473,19 @@ func allTools() []*Tool {
 
 	// ---- Settings ----
 	add(endpoint{name: "get_setting", title: "Read a setting", readOnly: true,
-		desc:   "Read a setting. Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice.",
+		desc: "Read a setting. Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, " +
+			"today_layout_mode (parent: a parent sets each person's Today layout; toggle: people can switch list/grid on their Today screen), " +
+			"behaviours_on_today (true/false: the behaviours panel on a signed-in parent's Today screen).",
 		method: http.MethodGet, path: "/admin/settings/{key}", props: map[string]any{"key": str("Setting key.")}})
 	add(endpoint{name: "set_setting", title: "Change a setting",
-		desc:   "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice.",
+		desc: "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, " +
+			"today_layout_mode (parent: a parent sets each person's Today layout; toggle: people can switch list/grid on their Today screen), " +
+			"behaviours_on_today (true/false: the behaviours panel on a signed-in parent's Today screen).",
 		method: http.MethodPut, path: "/admin/settings/{key}", required: []string{"value"},
 		props: map[string]any{"key": str("Setting key."), "value": str("New value.")}})
+	add(endpoint{name: "get_display_settings", title: "Person screen settings", readOnly: true,
+		desc:   "How the person screens are set up: today_layout_mode and behaviours_on_today (see set_setting).",
+		method: http.MethodGet, path: "/display-settings"})
 	add(endpoint{name: "export_config", title: "Export configuration", readOnly: true,
 		desc:   "The household's setup as config.yaml text: a readable backup of people, chores, schedules, rewards and settings.",
 		method: http.MethodGet, path: "/admin/export-config", query: []string{"sections"},

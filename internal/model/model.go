@@ -61,6 +61,8 @@ const (
 	ReasonCommitToGoal    = "commit_to_goal"
 	ReasonGoalBreak       = "goal_break"
 	ReasonStreakBonus     = "streak_bonus"
+	// ReasonBehaviour is a parent tapping a behaviour (Behaviour) for someone.
+	ReasonBehaviour = "behaviour"
 )
 
 // Commitment statuses
@@ -96,21 +98,46 @@ const (
 // with ..." after the profile is tapped; subjects and emails are never
 // exposed on the public listing.
 type User struct {
-	ID             int64     `json:"id"`
-	Name           string    `json:"name"`
-	AvatarURL      string    `json:"avatar_url"`
-	Role           string    `json:"role"`
-	Age            *int      `json:"age,omitempty"`
-	Theme          string    `json:"theme,omitempty"`
-	LineColor      string    `json:"line_color,omitempty"`
-	Color          string    `json:"color,omitempty"`
-	Paused         bool      `json:"paused"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatar_url"`
+	Role      string `json:"role"`
+	Age       *int   `json:"age,omitempty"`
+	Theme     string `json:"theme,omitempty"`
+	LineColor string `json:"line_color,omitempty"`
+	Color     string `json:"color,omitempty"`
+	Paused    bool   `json:"paused"`
+	// TodayLayout is how their Today screen lays out chores (TodayLayout*).
+	TodayLayout    string    `json:"today_layout"`
 	HasPin         bool      `json:"has_pin"`
 	PinHash        string    `json:"-"`
 	PinLength      int       `json:"pin_length,omitempty"` // digits in the PIN; 0 = no PIN or not known yet
 	AuthProviders  []string  `json:"auth_providers"`
 	SessionVersion int64     `json:"-"`
 	CreatedAt      time.Time `json:"created_at"`
+}
+
+// Today screen layouts, stored in users.today_layout.
+const (
+	TodayLayoutList = "list" // the usual grouped list
+	TodayLayoutGrid = "grid" // big cards in a grid, for tablets
+	TodayLayoutBig  = "big"  // few, huge buttons for little kids
+)
+
+// ValidTodayLayout reports whether l is a known Today layout.
+func ValidTodayLayout(l string) bool {
+	return l == TodayLayoutList || l == TodayLayoutGrid || l == TodayLayoutBig
+}
+
+// Behaviour is a parent-defined behaviour worth a fixed number of points:
+// positive for good behaviour, negative for misbehaviour. Applying one to a
+// person writes a ReasonBehaviour ledger row.
+type Behaviour struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Points    int       `json:"points"`
+	SortOrder int       `json:"sort_order"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // User roles. Admins manage the household *and* take part like everyone else

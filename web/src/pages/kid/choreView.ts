@@ -21,6 +21,13 @@ export interface ChoreViewContext {
   requiredDone: boolean;
   t: TFunction;
   lang?: string;
+  /**
+   * Earliest earlier day this person may tick off late (see lateTickFloor).
+   * Left out, earlier days are read-only.
+   */
+  lateFloor?: string;
+  /** A parent: earlier days can be ticked and unticked without a floor. */
+  isParent?: boolean;
 }
 
 export interface ChoreView {
@@ -32,7 +39,7 @@ export interface ChoreView {
   photo: boolean;
   /** Appended to the meta as "· 10 pts". */
   points?: number;
-  /** The check may be tapped (today, and not closed). */
+  /** The check may be tapped (today, or an earlier day that can be fixed). */
   canToggle: boolean;
   /** Override of the check's accessible name. */
   checkLabel?: string;
@@ -70,11 +77,15 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
   const { t, now, lang } = ctx;
   const cat = catFromCategory(c.category);
   const isToday = c.date === ctx.today;
+  // An earlier day this person can still put right: remembered late. A kid's
+  // late tick goes to a grown-up; a parent's counts straight away.
+  const isPast = c.date < ctx.today;
+  const canLate = isPast && (!!ctx.isParent || (!!ctx.lateFloor && c.date >= ctx.lateFloor));
   const photo = !!c.requires_photo && (c.photo_source ?? 'child') !== 'external';
   // An optional chore worth nothing (e.g. a kid's own reminder) shows no "0 pts".
   const pts = c.category === 'optional' && !c.points_value ? undefined : c.points_value;
   const base: ChoreView = {
-    cat, state: 'todo', urgent: false, photo, canToggle: isToday, retry: false, needsPhotoProof: false,
+    cat, state: 'todo', urgent: false, photo, canToggle: isToday || canLate, retry: false, needsPhotoProof: false,
   };
 
   const doneAt = c.completed_at ? new Date(c.completed_at) : null;
@@ -104,6 +115,7 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
     }
     switch (c.completion_status) {
       case 'pending':
+        // A late tick still waiting can be taken back.
         return { ...base, state: 'waiting' };
       case 'rejected':
         return {
@@ -111,10 +123,12 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
           checkLabel: t('design.chore.markComplete'), points: pts,
         };
       case 'excused':
-        return { ...base, state: 'done', meta: t('kid.chore.excused') };
+        return { ...base, state: 'done', meta: t('kid.chore.excused'), canToggle: base.canToggle && (isToday || (isPast && !!ctx.isParent)) };
       default:
         // Another app ticked it; the person can't untick it.
         if (c.auto_complete) base.canToggle = false;
+        // An earlier day a grown-up signed off stays done unless a parent undoes it.
+        if (isPast && !ctx.isParent) base.canToggle = false;
         if (isToday && c.category === 'core' && !ctx.requiredDone) {
           return { ...base, state: 'done', meta: t('kid.chore.pointsPending', { count: c.points_value }) };
         }
@@ -122,10 +136,20 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
     }
   }
 
-  // --- Another day (the Week tab): read-only ---
+  // --- Another day (the Week tab) ---
   if (!isToday) {
     const span = timeWindow(c, now, t, lang);
-    if (c.date < ctx.today) return { ...base, canToggle: false, meta: t('kid.chore.notDone') };
+    if (isPast) {
+      // Remembered late: tick it on the day it belongs to. Today's clock
+      // doesn't lock or close a day that's over.
+      if (canLate && !c.auto_complete) {
+        return {
+          ...base, meta: ctx.isParent ? t('kid.chore.notDone') : t('kid.chore.lateTick'), points: pts,
+          checkLabel: t('kid.chore.lateTickLabel'),
+        };
+      }
+      return { ...base, canToggle: false, meta: t('kid.chore.notDone') };
+    }
     return { ...base, canToggle: false, meta: span, points: pts };
   }
 

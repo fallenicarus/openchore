@@ -58,10 +58,15 @@ date, with times and late rules), `unassign_chore`, `update_schedule`,
 `get_person_chores`, `complete_chore`, `uncomplete_chore`, `excuse_chore`,
 `delete_chore`, triggers (`create_trigger`, `fire_trigger`, ...).
 
-**People**: add, edit, pause for vacation, reset PINs, remove.
+**People**: add, edit (including their Today layout: list, grid or big
+buttons), pause for vacation, reset PINs, remove. `get_display_settings` shows
+how the person screens are set up.
 
 **Approvals, points, rewards, streaks**: approve/reject, balances and history,
-manual adjustments, decay, rewards with per-kid visibility and prices,
+manual adjustments, behaviours (`list_behaviours`, `create_behaviour`,
+`update_behaviour`, `delete_behaviour`, `apply_behaviour`: a fixed list of good
+and bad behaviours worth set points, given in one call and undone with
+`undo_points_entry`), decay, rewards with per-kid visibility and prices,
 redemptions, savings goals, streak milestones.
 
 **Farm pets**: turn them on or off, see every animal and its mood, remove an

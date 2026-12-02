@@ -1,10 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayProgress, Greeting, catFromCategory, salutationFor, type DayProgressItem } from '../../design';
-import type { ScheduledChore, User } from '../../types';
+import type { ScheduledChore, TodayLayout, User } from '../../types';
 import { gates, isDone, type ChoreView } from './choreView';
 import { GoalNudge } from './GoalCard';
-import { CAT_ORDER, ChoreGroups, Notice, OwnTaskEntry, PausedNotice } from './parts';
+import { CAT_ORDER, ChoreGroups, Notice, OwnTaskEntry, PausedNotice, StreakBar } from './parts';
+import { ChoreTiles } from './ChoreTiles';
 import type { KidData } from './useKidData';
 import { FarmScene } from './farm/FarmScene';
 import { LeaderboardCard } from './board/Leaderboard';
@@ -33,9 +34,18 @@ interface TodayProps {
   onFarm?: () => void;
   /** Open the weekly leaderboard. */
   onBoard?: () => void;
+  /** How the chores are laid out (list, grid of cards, big buttons). */
+  layout?: TodayLayout;
+  /** A List / Grid switch, when the family lets people choose. */
+  layoutSwitch?: React.ReactNode;
+  /** A signed-in parent's approvals and behaviours. */
+  parentPanel?: React.ReactNode;
 }
 
-export function TodayScreen({ user, data, now, topBar, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks, onFarm, onBoard }: TodayProps) {
+export function TodayScreen({
+  user, data, now, topBar, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks, onFarm, onBoard,
+  layout = 'list', layoutSwitch, parentPanel,
+}: TodayProps) {
   const { t } = useTranslation();
   const chores = (data.chores ?? []).filter(c => c.date === data.today);
   const firstName = user.name.split(' ')[0];
@@ -67,7 +77,7 @@ export function TodayScreen({ user, data, now, topBar, viewOf, tts, onToggle, on
   const loading = data.chores == null;
 
   return (
-    <div className={s.today}>
+    <div className={s.today} data-layout={layout}>
       <section className={s.todayHero} aria-label={t('kid.today.overview')}>
         {topBar}
         <Greeting salutation={t(`design.greeting.${salutationFor(now)}`)} name={firstName} />
@@ -83,15 +93,30 @@ export function TodayScreen({ user, data, now, topBar, viewOf, tts, onToggle, on
             {pending > 0 && <span>{t('kid.today.pending', { count: pending })}</span>}
           </p>
         )}
+        {/* The streak where the day happens, not only on Week. */}
+        {!user.paused && !!data.streak?.current_streak && <StreakBar streak={data.streak} compact />}
       </section>
 
       <section className={s.todayLists} aria-label={t('kid.today.listLabel')}>
+        {parentPanel}
+        {!user.paused && !loading && chores.length > 0 && layoutSwitch}
         {user.paused ? (
           <PausedNotice />
         ) : loading ? null : chores.length === 0 ? (
           <Notice icon="sprout" title={t('kid.today.emptyTitle')}>{t('kid.today.emptyText')}</Notice>
-        ) : (
+        ) : layout === 'list' ? (
           <ChoreGroups
+            chores={chores}
+            viewOf={viewOf}
+            togglingIds={data.togglingIds}
+            tts={tts}
+            onToggle={onToggle}
+            onPhoto={onPhoto}
+            onSpeak={onSpeak}
+          />
+        ) : (
+          <ChoreTiles
+            size={layout}
             chores={chores}
             viewOf={viewOf}
             togglingIds={data.togglingIds}

@@ -37,6 +37,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	pets := NewPetHandler(s)
 	rewards := NewRewardHandler(s, dispatcher, pets)
 	streaks := NewStreakHandler(s)
+	behaviours := NewBehaviourHandler(s)
 	if auth.Friends == nil {
 		auth.Friends = friends.New(s)
 	}
@@ -100,6 +101,8 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 			r.Use(RequireUserOrToken(s, auth.Sessions))
 
 			r.Get("/auth/me", authH.Me)
+			// Family-wide display choices the person screens follow.
+			r.Get("/display-settings", admin.DisplaySettings)
 			r.Post("/auth/logout-everywhere", authH.LogoutEverywhere)
 			r.Post("/auth/upload-link", authH.UploadLink)
 			r.Get("/users/{id}/identities", oidcH.ListIdentities)
@@ -195,6 +198,14 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Post("/points/transactions/{id}/undo", chores.UndoPointsEntry)
 				r.Get("/admin/users/{id}/decay", points.GetDecayConfig)
 				r.Put("/admin/users/{id}/decay", points.SetDecayConfig)
+
+				// Behaviours: a fixed list of good and bad behaviours with
+				// point values, applied to a person in one tap
+				r.Get("/behaviours", behaviours.List)
+				r.Post("/behaviours", behaviours.Create)
+				r.Put("/behaviours/{id}", behaviours.Update)
+				r.Delete("/behaviours/{id}", behaviours.Delete)
+				r.Post("/behaviours/{id}/apply", behaviours.Apply)
 
 				// Rewards management
 				r.Get("/rewards/all", rewards.ListAll)

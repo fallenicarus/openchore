@@ -22,15 +22,15 @@ export default defineConfig({
     {
       name: 'main',
       use: { browserName: 'chromium' },
-      testIgnore: /admin-pin-change|sign-in-options|leaderboard|custom-animal|team-goal-decoration/,
+      testIgnore: /admin-pin-change|sign-in-options|leaderboard|custom-animal|team-goal-decoration|behaviours-and-layout/,
     },
     {
       // Specs that turn a household-wide feature on (farm pets, the
-      // leaderboard), run after the rest so they can't change the screens
-      // other specs are looking at.
+      // leaderboard, behaviours, Today layouts), run after the rest so they
+      // can't change the screens other specs are looking at.
       name: 'shared-state',
       use: { browserName: 'chromium' },
-      testMatch: /leaderboard|custom-animal/,
+      testMatch: /leaderboard|custom-animal|behaviours-and-layout/,
       dependencies: ['main'],
     },
     {

@@ -22,12 +22,17 @@ function yesterdayDayOfWeek() {
   return d.getDay();
 }
 
-/** Yesterday as YYYY-MM-DD in local time. */
-function yesterdayDateStr() {
+/** `days` days ago as YYYY-MM-DD in local time. */
+function daysAgoDateStr(days: number) {
   const d = new Date();
-  d.setDate(d.getDate() - 1);
+  d.setDate(d.getDate() - days);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Yesterday as YYYY-MM-DD in local time. */
+function yesterdayDateStr() {
+  return daysAgoDateStr(1);
 }
 
 async function postJSON(page: Page, path: string, data: unknown, headers?: Record<string, string>) {
@@ -71,6 +76,9 @@ async function seedSaver(page: Page, label: string, opts: { chorePoints?: number
   const schedule = await postJSON(page, `/api/chores/${chore.id}/schedules`, {
     assigned_to: kid.id,
     day_of_week: yesterdayDayOfWeek(),
+    // A weekly chore starts the day it's created unless told otherwise;
+    // these tests need it to have been due yesterday.
+    start_date: daysAgoDateStr(7),
   });
 
   return { kid, reward, commitment, chore, schedule, name };

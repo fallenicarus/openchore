@@ -3,6 +3,7 @@ package api_test
 import (
 	"net/http"
 	"testing"
+	"time"
 )
 
 // A chore marked auto_complete is finished by another app through the API:
@@ -20,9 +21,10 @@ func TestAutoCompleteChore(t *testing.T) {
 	if chore["auto_complete"] != true {
 		t.Fatalf("created chore auto_complete = %v, want true", chore["auto_complete"])
 	}
-	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{"assigned_to": 2, "day_of_week": 3}, adminHeaders())
+	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{"assigned_to": 2, "day_of_week": int(time.Now().Weekday())}, adminHeaders())
 
-	const day = "2026-03-11" // a Wednesday
+	// Today: a kid can only tick earlier days late, for a parent to check.
+	day := time.Now().Format("2006-01-02")
 	body := map[string]any{"completion_date": day}
 
 	// The kid sees the flag and can't tick the chore.

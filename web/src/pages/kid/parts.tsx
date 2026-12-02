@@ -2,7 +2,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar, CategoryHeader, Icon, PointsChip, catFromCategory, isPersonColor, type Cat, type IconName } from '../../design';
-import type { ScheduledChore, User } from '../../types';
+import type { ScheduledChore, User, UserStreakData } from '../../types';
 import { isDone, type ChoreView } from './choreView';
 import { ChoreItem } from './ChoreItem';
 import s from './kid.module.css';
@@ -114,4 +114,30 @@ export function Notice({ icon, title, children }: { icon: IconName; title: strin
 export function PausedNotice() {
   const { t } = useTranslation();
   return <Notice icon="moon" title={t('kid.paused.title')}>{t('kid.paused.text')}</Notice>;
+}
+
+/**
+ * The streak: days in a row, the best run, and the next milestone with its
+ * bonus. On Week, and on Today where the day actually happens.
+ */
+export function StreakBar({ streak, compact }: { streak: UserStreakData | null; compact?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <section className={compact ? `${s.streak} ${s.streakCompact}` : s.streak} aria-label={t('kid.week.streak')}>
+      <span className={s.streakIcon}><Icon name="flame" fill size={26} /></span>
+      <div className={s.streakMain}>
+        <span className={s.streakNum}>{t('kid.week.streakDays', { count: streak?.current_streak ?? 0 })}</span>
+        <span className={s.streakSub}>{t('kid.week.best', { count: streak?.longest_streak ?? 0 })}</span>
+      </div>
+      {streak?.next_reward && (
+        <p className={s.streakNext}>
+          {t('kid.week.nextMilestone', {
+            count: streak.next_reward.days_remaining,
+            label: streak.next_reward.label,
+            points: streak.next_reward.bonus_points,
+          })}
+        </p>
+      )}
+    </section>
+  );
 }

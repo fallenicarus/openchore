@@ -112,11 +112,15 @@ func createChoreWithSchedule(t *testing.T, env *testEnv, parentID, childID int64
 	}
 
 	dow := dayOfWeek
+	// A weekly schedule starts the day it's created unless it says
+	// otherwise; the checkers look at yesterday.
+	start := time.Now().AddDate(0, 0, -30).Format(model.DateFormat)
 	cs := &model.ChoreSchedule{
 		ChoreID:          c.ID,
 		AssignedTo:       childID,
 		AssignmentType:   "individual",
 		DayOfWeek:        &dow,
+		StartDate:        &start,
 		PointsMultiplier: 1.0,
 		DueBy:            dueBy,
 		ExpiryPenalty:    "none",

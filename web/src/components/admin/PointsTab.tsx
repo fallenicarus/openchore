@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api';
-import type { User, PointBalance } from '../../types';
+import type { Behaviour, User, PointBalance } from '../../types';
+import { BehaviourChips } from '../Behaviours/BehaviourChips';
+import { BehavioursSection } from './BehavioursSection';
 import { Avatar, Icon } from '../../design';
 import { personColor } from './pickers';
 import ui from './ui.module.css';
@@ -14,6 +16,7 @@ export const PointsTab: React.FC = () => {
   const [adjustAmount, setAdjustAmount] = useState('');
   const [adjustNote, setAdjustNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [behaviours, setBehaviours] = useState<Behaviour[]>([]);
 
   const load = useCallback(async () => {
     const [bals, usrs] = await Promise.all([api.points.getAllBalances(), api.users.list()]);
@@ -24,7 +27,16 @@ export const PointsTab: React.FC = () => {
     })));
   }, []);
 
+  const loadBehaviours = useCallback(async () => {
+    try {
+      setBehaviours(await api.behaviours.list());
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
+
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadBehaviours(); }, [loadBehaviours]);
 
   const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +79,11 @@ export const PointsTab: React.FC = () => {
                   <span className={ui.srOnlyText}>{t('design.points.label', { count: balance })}</span>
                 </span>
               </div>
+              {behaviours.length > 0 && (
+                <div className={styles.behaviours}>
+                  <BehaviourChips behaviours={behaviours} userId={user.id} userName={user.name} onChanged={load} />
+                </div>
+              )}
               <button
                 type="button"
                 className={ui.btnGhost}
@@ -110,6 +127,8 @@ export const PointsTab: React.FC = () => {
           );
         })}
       </div>
+
+      <BehavioursSection behaviours={behaviours} onChanged={loadBehaviours} />
     </div>
   );
 };

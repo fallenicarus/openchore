@@ -401,9 +401,21 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	now := time.Now()
+	today := now.Format(model.DateFormat)
 	if req.CompletionDate == "" {
-		req.CompletionDate = time.Now().Format(model.DateFormat)
+		req.CompletionDate = today
 	}
+	if _, err := time.Parse(model.DateFormat, req.CompletionDate); err != nil {
+		writeError(w, http.StatusBadRequest, "completion_date must be YYYY-MM-DD")
+		return
+	}
+	if req.CompletionDate > today {
+		writeError(w, http.StatusUnprocessableEntity, "that day hasn't come yet")
+		return
+	}
+	// An earlier day ticked off late (forgotten, then remembered).
+	late := req.CompletionDate < today
 
 	// Get the schedule to check time lock
 	schedule, err := h.store.GetSchedule(r.Context(), scheduleID)
@@ -438,10 +450,19 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Enforce time lock
-	now := time.Now()
+	// Kids may catch up on earlier days of this week, and always yesterday
+	// (so a Monday can still fix Sunday); a parent checks those late ticks.
+	// Parents can record any earlier day.
+	lateKidTick := late && caller.Role != model.RoleAdmin
+	if lateKidTick && req.CompletionDate < lateTickFloor(now) {
+		writeError(w, http.StatusUnprocessableEntity, "only yesterday and earlier days this week can be ticked off late; ask a parent")
+		return
+	}
+
+	// Enforce time lock. It only applies to today: an earlier day's chore
+	// was open on that day, whatever the clock says now.
 	nowTime := now.Format("15:04")
-	if schedule.AvailableAt != nil && *schedule.AvailableAt != "" {
+	if !late && schedule.AvailableAt != nil && *schedule.AvailableAt != "" {
 		if nowTime < *schedule.AvailableAt {
 			writeError(w, http.StatusUnprocessableEntity, "this chore isn't available until "+*schedule.AvailableAt)
 			return
@@ -508,6 +529,15 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		// one a parent already let through). Reviving it would skip the
 		// photo, so drop it and take the normal path: photo required, or
 		// skip it and wait for a parent.
+		if err := h.store.DeleteCompletion(r.Context(), existing.ID); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to clear previous attempt")
+			return
+		}
+		existing = nil
+	}
+	if existing != nil && existing.UncompletedAt != nil && lateKidTick {
+		// A kid re-ticking an earlier day goes to a parent like any late
+		// tick, so an old approved row isn't revived on the kid's say-so.
 		if err := h.store.DeleteCompletion(r.Context(), existing.ID); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to clear previous attempt")
 			return
@@ -582,6 +612,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 					if err := h.store.RecalculateStreak(r.Context(), existing.CompletedBy, req.CompletionDate); err != nil {
 						log.Printf("error recalculating streak for user %d: %v", existing.CompletedBy, err)
 					}
+					h.refundLatePenalty(r.Context(), schedule, req.CompletionDate)
 				}
 				// Note: we intentionally do NOT fire EventChoreCompleted on
 				// revive. A revive isn't a fresh completion — it's reversing an
@@ -615,6 +646,9 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 
 	status := model.StatusApproved
 	if chore != nil && (chore.RequiresApproval || missingPhoto) && (user == nil || user.Role != "admin") {
+		status = model.StatusPending
+	}
+	if lateKidTick {
 		status = model.StatusPending
 	}
 
@@ -693,6 +727,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		if err := h.store.RecalculateStreak(r.Context(), completedBy, req.CompletionDate); err != nil {
 			log.Printf("error recalculating streak for user %d: %v", completedBy, err)
 		}
+		h.refundLatePenalty(r.Context(), schedule, req.CompletionDate)
 	}
 
 	if status == model.StatusApproved {
@@ -808,6 +843,14 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 	if existing != nil && existing.UncompletedAt != nil {
 		return 0, ""
 	}
+	// An earlier day that a parent signed off (or excused) stays that way
+	// unless a parent undoes it. A kid can still take back a late tick that's
+	// waiting, or clear a turned-down one to try again.
+	if existing != nil && UserFromContext(r.Context()).Role != model.RoleAdmin &&
+		dateStr < time.Now().Format(model.DateFormat) &&
+		(existing.Status == model.StatusApproved || existing.Status == model.StatusExcused) {
+		return http.StatusForbidden, "ask a parent to undo an earlier day"
+	}
 	var completedBy int64
 	var completionID int64
 	var netPoints int
@@ -850,6 +893,15 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 	} else {
 		if err := h.store.UncompleteChoreAndDebitPoints(r.Context(), scheduleID, dateStr, completedBy, completionID, netPoints); err != nil {
 			return http.StatusInternalServerError, "failed to uncomplete chore"
+		}
+	}
+
+	// Undoing a late completion that refunded the day's missed-chore
+	// penalty charges it again.
+	if schedule != nil && existing != nil && existing.Status == model.StatusApproved &&
+		dateStr < time.Now().Format(model.DateFormat) {
+		if err := h.store.RechargeMissedChorePenalty(r.Context(), schedule.AssignedTo, schedule.ID, dateStr); err != nil {
+			log.Printf("re-charging missed-chore penalty for schedule %d on %s: %v", schedule.ID, dateStr, err)
 		}
 	}
 
@@ -976,6 +1028,7 @@ func (h *ChoreHandler) approveCompletion(ctx context.Context, completion *model.
 	if err := h.store.RecalculateStreak(ctx, completion.CompletedBy, completion.CompletionDate); err != nil {
 		log.Printf("error recalculating streak for user %d: %v", completion.CompletedBy, err)
 	}
+	h.refundLatePenalty(ctx, schedule, completion.CompletionDate)
 
 	// A first-come chore that waited for approval is taken now.
 	h.finishFCFS(ctx, schedule, chore, completion, pts)
@@ -1321,3 +1374,25 @@ func completerFor(caller *model.User, schedule *model.ChoreSchedule, requested i
 // autoCompleteMessage is what the assignee is told when they try to tick (or
 // untick) a chore that another app finishes for them.
 const autoCompleteMessage = "this chore is ticked off for you when the work is done"
+
+// lateTickFloor is the earliest day a kid may tick off late: Monday of this
+// week, or yesterday when that is earlier (on a Monday).
+func lateTickFloor(now time.Time) string {
+	floor := weekDates(now)[0]
+	if y := now.AddDate(0, 0, -1).Format(model.DateFormat); y < floor {
+		floor = y
+	}
+	return floor
+}
+
+// refundLatePenalty cancels the missed-chore penalty for a day that has now
+// been done after all (ticked off late and approved). The penalty row stays
+// in the ledger (the daily checker keys on it); a linked reversal cancels it.
+func (h *ChoreHandler) refundLatePenalty(ctx context.Context, schedule *model.ChoreSchedule, date string) {
+	if schedule == nil || date >= time.Now().Format(model.DateFormat) {
+		return
+	}
+	if err := h.store.RefundMissedChorePenalties(ctx, schedule.AssignedTo, schedule.ID, date); err != nil {
+		log.Printf("refunding missed-chore penalty for schedule %d on %s: %v", schedule.ID, date, err)
+	}
+}

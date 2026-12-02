@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { Settings, BarChart3 } from 'lucide-react';
@@ -43,7 +43,12 @@ export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { user, session } = useAuth();
-  const [tab, setTab] = useState<Tab>('kids-status');
+  // ?tab=approvals (etc.) opens a tab directly, e.g. from a parent's Today screen.
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => {
+    const wanted = searchParams.get('tab');
+    return TABS.some(x => x.id === wanted) ? wanted as Tab : 'kids-status';
+  });
   const [pendingCount, setPendingCount] = useState(0);
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
 

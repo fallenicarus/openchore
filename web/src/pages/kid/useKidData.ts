@@ -8,7 +8,7 @@ import { api, APIError } from '../../api';
 import type {
   Farm, FriendGift, GoalCelebration, Leaderboard, Pet, PetPick, PointsData, RedemptionHistory, Reward, ScheduledChore, User, UserStreakData,
 } from '../../types';
-import { localDateStr } from '../../utils';
+import { lateTickFloor, localDateStr } from '../../utils';
 import { siblingTook } from '../../choreRules';
 
 export interface ToggleResult {
@@ -16,9 +16,23 @@ export interface ToggleResult {
   finished?: boolean;
   /** A photo is needed first: open the photo sheet. */
   needsPhoto?: boolean;
+  /** An earlier day ticked off late: it waits for a grown-up (kids). */
+  late?: boolean;
 }
 
-export function useKidData(user: User | null, opts: { week: boolean; rewards: boolean }) {
+/** Monday (YYYY-MM-DD) of the week holding `day`. */
+function weekStart(day: string): string {
+  const d = new Date(`${day}T00:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return localDateStr(d);
+}
+
+export function useKidData(user: User | null, opts: {
+  week: boolean;
+  rewards: boolean;
+  /** Also run when the app comes back on screen (e.g. parent's approvals). */
+  onResume?: () => void;
+}) {
   const { t } = useTranslation();
   const userId = user?.id;
   const [today, setToday] = useState(() => localDateStr(new Date()));
@@ -68,7 +82,14 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   const loadWeek = useCallback(async () => {
     if (!userId) return;
     try {
-      setWeekChores(await api.users.getChores(userId, 'weekly', today));
+      // On a Monday yesterday is last week, but it can still be put right:
+      // the Week tab shows it ahead of this week.
+      const floor = lateTickFloor(today);
+      const [week, before] = await Promise.all([
+        api.users.getChores(userId, 'weekly', today),
+        floor < weekStart(today) ? api.users.getChores(userId, 'daily', floor) : Promise.resolve([]),
+      ]);
+      setWeekChores([...before, ...week]);
     } catch (e) {
       console.error(e);
       setWeekChores(prev => prev ?? []);
@@ -113,6 +134,43 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   useEffect(() => { loadExtras(); }, [loadExtras]);
   useEffect(() => { if (opts.week) loadWeek(); }, [opts.week, loadWeek]);
   useEffect(() => { if (opts.rewards) loadRewards(); }, [opts.rewards, loadRewards]);
+
+  // Back on screen (tablet woken, PWA reopened, tab switched back): what's
+  // shown may be hours old, so roll the day over and fetch everything the
+  // open tab shows. Throttled: focus and visibilitychange often fire together.
+  const resumeRef = useRef<() => void>(() => {});
+  resumeRef.current = () => {
+    if (!userId) return;
+    const d = localDateStr(new Date());
+    if (d !== today) {
+      setToday(d); // the loaders follow the new day by themselves
+      return;
+    }
+    loadChores();
+    loadExtras();
+    if (opts.week) loadWeek();
+    if (opts.rewards) loadRewards();
+    opts.onResume?.();
+  };
+  useEffect(() => {
+    let last = 0;
+    const resume = () => {
+      if (document.visibilityState !== 'visible') return;
+      const at = Date.now();
+      if (at - last < 2000) return;
+      last = at;
+      resumeRef.current();
+    };
+    // pageshow covers a page restored from the back/forward cache.
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('focus', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('focus', resume);
+      window.removeEventListener('pageshow', resume);
+    };
+  }, []);
   // Family pots show each contributor in their colour: the profile list is
   // public and carries everyone's colour key.
   const hasPot = !!points?.active_commitments.some(c => c.pool);
@@ -137,7 +195,10 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
    * the photo sheet or the celebration should open.
    */
   const toggle = useCallback(async (chore: ScheduledChore, opts2: { retry?: boolean } = {}): Promise<ToggleResult> => {
-    if (chore.date !== today) return {};
+    // Today, or an earlier day remembered late (the server decides how far
+    // back and whether it waits for a grown-up). Never a day still to come.
+    if (chore.date > today) return {};
+    const late = chore.date < today;
     // A first-come chore a sibling took is theirs: unchecking it here would
     // undo their work and points, so only they or a parent can, and while
     // theirs waits for a grown-up nobody else can do it.
@@ -175,9 +236,12 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
         throw e;
       }
       await refreshAll();
-      return { finished: true };
+      return { finished: true, late };
     } catch (err) {
-      if (err instanceof APIError && (err.status === 400 || err.status === 422)) {
+      if (late && err instanceof APIError && err.status === 422) {
+        // Too far back to tick off late: say so (the server's words).
+        showToast(err.data?.error ? String(err.data.error) : t('kid.errors.couldntSave'));
+      } else if (err instanceof APIError && (err.status === 400 || err.status === 422)) {
         // Validation errors surface through more specific paths (the photo sheet).
         console.error(err);
       } else {

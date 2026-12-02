@@ -101,6 +101,26 @@ export const THEME_CONFIG: Record<Theme, ThemeConfig> = {
   },
 };
 
+/** list: the usual grouped list; grid: big cards for tablets; big: few huge buttons for little kids. */
+export type TodayLayout = 'list' | 'grid' | 'big';
+
+/** Family-wide choices the person screens follow (GET /display-settings). */
+export interface DisplaySettings {
+  /** parent: each person's layout is set by a parent; toggle: a list/grid switch on Today. */
+  today_layout_mode: 'parent' | 'toggle';
+  /** Show the behaviours panel on a signed-in parent's Today screen. */
+  behaviours_on_today: boolean;
+}
+
+/** A parent-defined behaviour worth a fixed number of points (negative for misbehaviour). */
+export interface Behaviour {
+  id: number;
+  name: string;
+  points: number;
+  sort_order: number;
+  created_at: string;
+}
+
 export interface User {
   id: number;
   name: string;
@@ -111,6 +131,8 @@ export interface User {
   line_color?: string;
   color?: PersonColor;
   paused: boolean;
+  /** How their Today screen lays out chores; set by a parent. */
+  today_layout?: TodayLayout;
   has_pin: boolean;
   // Digits in the PIN, so the PIN pad submits on the last one. Absent when
   // there's no PIN or it was set before lengths were recorded.
@@ -237,7 +259,7 @@ export interface PointTransaction {
   id: number;
   user_id: number;
   amount: number;
-  reason: 'chore_complete' | 'chore_uncomplete' | 'reward_redeem' | 'streak_bonus' | 'admin_adjust' | 'expiry_penalty' | 'points_decay' | 'missed_chore' | 'commit_to_goal' | 'goal_break';
+  reason: 'chore_complete' | 'chore_uncomplete' | 'reward_redeem' | 'streak_bonus' | 'admin_adjust' | 'expiry_penalty' | 'points_decay' | 'missed_chore' | 'commit_to_goal' | 'goal_break' | 'behaviour';
   reference_id?: number;
   note?: string;
   idempotency_key?: string;

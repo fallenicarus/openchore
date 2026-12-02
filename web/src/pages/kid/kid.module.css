@@ -350,6 +350,7 @@
 .dayNone { fill: var(--ink-muted); }
 
 .streak { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.streakCompact { margin-top: var(--space-4); }
 .streakIcon {
   width: 48px;
   height: 48px;
@@ -822,6 +823,8 @@
   }
   .todayHero { grid-area: hero; }
   .todayLists { grid-area: lists; max-width: 600px; }
+  /* Tiles use the room a tablet has. */
+  .today:not([data-layout='list']) .todayLists { max-width: none; }
   .nudges { grid-area: goals; }
   .todayLists > section:first-child > :first-child { margin-top: 6px; }
 

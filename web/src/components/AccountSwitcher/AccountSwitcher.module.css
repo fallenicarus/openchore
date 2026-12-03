@@ -1,0 +1,22 @@
+.list { margin: 0; padding: 0; list-style: none; }
+.list li:not(:last-child) { border-bottom: 1px solid var(--line); }
+.row { border-bottom: 0; text-align: left; }
+.lock { display: inline-flex; color: var(--ink-muted); }
+.lock :global(.oc-icon) { width: 20px; height: 20px; }
+.actions { margin-top: var(--space-4); }
+.error { margin: 0 0 var(--space-3); font-weight: 700; color: var(--urgent); }
+.signIn { max-width: 440px; margin: 0 auto; }
+
+.account {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--oc-radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+.account:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }

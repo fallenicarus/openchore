@@ -97,3 +97,9 @@ export function localDateStr(d = new Date()) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+/** Open someone's own settings: their picture, then "My settings". */
+export async function openSettings(page: Page, name: string) {
+  await page.getByRole('button', { name: `${name}: switch person` }).click();
+  await page.getByRole('button', { name: /^My settings/ }).click();
+}

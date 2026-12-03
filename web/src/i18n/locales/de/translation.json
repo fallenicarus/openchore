@@ -1227,7 +1227,6 @@
       "linkedAccounts": "Verknüpfte Konten",
       "manage": "Verwalten",
       "manageHint": "Aufgaben, Personen und Belohnungen",
-      "open": "{{name}}: Einstellungen",
       "pictureStyle": "Stil {{n}}",
       "pictureStyles": "Bildstile",
       "pictureTitle": "Dein Bild",
@@ -1892,5 +1891,16 @@
         "undone": "Rückgängig gemacht"
       }
     }
+  },
+  "switcher": {
+    "loadError": "Die Familie konnte nicht geladen werden. Schließe das Fenster und versuche es erneut.",
+    "mySettings": "Meine Einstellungen",
+    "mySettingsHint": "Bild, Farbe, PIN, abmelden",
+    "open": "{{name}}: Person wechseln",
+    "people": "Familie",
+    "signedIn": "Angemeldet",
+    "title": "Person wechseln",
+    "wall": "Wandanzeige",
+    "wallHint": "Meldet ab und öffnet die Wandanzeige"
   }
 }

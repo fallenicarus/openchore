@@ -2,25 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { api, APIError } from '../api';
+import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import type { AuthProvider, User } from '../types';
 import {
-  Avatar, blobFor, Button, DayProgress, FamilyMember, HouseScope, Icon, SkinScope,
-  resolveSkin, salutationFor, useMinuteClock, type AvatarSize, type Skin,
+  DayProgress, FamilyMember, HouseScope, Icon, SkinScope,
+  resolveSkin, salutationFor, useMinuteClock, type Skin,
 } from '../design';
 import { BrandMark } from '../components/BrandMark/BrandMark';
-import PinPad from '../components/PinPad/PinPad';
+import { PersonAvatar } from '../components/PersonAvatar/PersonAvatar';
+import { SignInStep } from '../components/SignIn/SignInStep';
+import { isLocked, useSignIn } from '../components/SignIn/useSignIn';
 import {
   dayFraction, findUserBySlug, orderFamily, stripMembers, useFamilyToday, type PersonToday,
 } from './ProfileSelection.data';
 import styles from './ProfileSelection.module.css';
-
-// What the tapped profile needs before it can sign in.
-type Step =
-  | { kind: 'pin' }
-  | { kind: 'oidc' }
-  | { kind: 'claim'; legacyPasscode: boolean };
 
 const AUTH_ERROR_KEYS: Record<string, string> = {
   not_linked: 'profile.authError.notLinked',
@@ -32,21 +28,6 @@ const AUTH_ERROR_KEYS: Record<string, string> = {
   session_required: 'profile.authError.sessionRequired',
   linked_to_other_profile: 'profile.authError.linkedToOther',
 };
-
-const isLocked = (u: User) => u.has_pin || u.auth_providers.length > 0;
-
-/** A person's avatar: their photo when they have one, else their initial. */
-function PersonAvatar({ user, size = 'md', className }: { user: User; size?: AvatarSize; className?: string }) {
-  const [broken, setBroken] = useState(false);
-  const avatar = <Avatar name={user.name} color={user.color} size={size} className={className} />;
-  if (!user.avatar_url || broken) return avatar;
-  return (
-    <span className={styles.photo} style={{ '--blob': blobFor(user.name) } as React.CSSProperties}>
-      {avatar}
-      <img src={user.avatar_url} alt="" onError={() => setBroken(true)} />
-    </span>
-  );
-}
 
 /* ---------------- Doors ---------------- */
 
@@ -175,13 +156,6 @@ export const ProfileSelection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const [users, setUsers] = useState<User[]>([]);
   const [providers, setProviders] = useState<AuthProvider[]>([]);
-  const [pendingUser, setPendingUser] = useState<User | null>(null);
-  const [step, setStep] = useState<Step | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [legacyPasscode, setLegacyPasscode] = useState('');
-  const [newPin, setNewPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
   const { user: me, signIn, session, signInOptions } = useAuth();
   const navigate = useNavigate();
   // /u/:slug: a link to one person's list (e.g. from a home dashboard).
@@ -208,96 +182,18 @@ export const ProfileSelection: React.FC = () => {
     api.auth.providers().then(setProviders).catch(() => setProviders([]));
   }, [navigate]);
 
-  const providerName = useMemo(() => {
-    const byId = new Map(providers.map(p => [p.id, p.name]));
-    return (id: string) => byId.get(id) ?? id;
-  }, [providers]);
-
-  // A provider removed in Settings keeps its links (re-adding it restores
-  // them), so only offer the ones that still exist.
-  const usableProviders = (user: User) => user.auth_providers.filter(id => providers.some(p => p.id === id));
-  const linkedProviders = pendingUser ? usableProviders(pendingUser) : [];
-  // With PIN sign-in turned off, someone who can use a linked account must.
-  const pinAllowed = (user: User) => signInOptions.pin_sign_in || usableProviders(user).length === 0;
+  const flow = useSignIn(providers, (auth) => {
+    signIn(auth);
+    navigate('/');
+  });
+  const { pendingUser, step, error, busy, providerName, reset } = flow;
   const startProvider = signInOptions.start_page === 'provider'
     ? providers.find(p => p.id === signInOptions.start_provider)
     : undefined;
 
-  const reset = () => {
-    setPendingUser(null);
-    setStep(null);
-    setError('');
-    setLegacyPasscode('');
-    setNewPin('');
-    setConfirmPin('');
-  };
-
-  const describeError = (e: unknown): string => {
-    if (e instanceof APIError) {
-      const code = e.data?.code;
-      if (code === 'incorrect_pin') return t('profile.incorrectPin');
-      if (code === 'incorrect_passcode') return t('profile.incorrectPasscode');
-      if (code === 'locked_out') {
-        return t('profile.lockedOut', { seconds: e.data?.retry_after_seconds ?? 30 });
-      }
-      return e.message;
-    }
-    return t('profile.couldNotVerifyPin');
-  };
-
-  const attemptLogin = async (user: User, extra: { pin?: string; legacy_passcode?: string; new_pin?: string } = {}) => {
-    setBusy(true);
-    // Clear first so a repeated error (a second wrong PIN) still resets the pad.
-    setError('');
-    try {
-      const auth = await api.auth.login({ user_id: user.id, ...extra });
-      signIn(auth);
-      navigate('/');
-    } catch (e) {
-      if (e instanceof APIError && e.status === 403 && e.data?.code === 'admin_setup_required') {
-        setError('');
-        setStep({ kind: 'claim', legacyPasscode: !!e.data?.legacy_passcode });
-      } else if (e instanceof APIError && e.status === 403 && e.data?.code === 'oidc_required') {
-        setError('');
-        setStep({ kind: 'oidc' });
-      } else {
-        setError(describeError(e));
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleSelect = (user: User) => {
-    setError('');
     if (authError) setSearchParams({}, { replace: true });
-    setPendingUser(user);
-    if (user.has_pin && pinAllowed(user)) {
-      setStep({ kind: 'pin' });
-      return;
-    }
-    if (user.auth_providers.length > 0) {
-      setStep({ kind: 'oidc' });
-      return;
-    }
-    attemptLogin(user);
-  };
-
-  const handleClaim = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pendingUser || !step || step.kind !== 'claim') return;
-    if (!/^\d{4,8}$/.test(newPin)) {
-      setError(t('profile.claim.pinFormat'));
-      return;
-    }
-    if (newPin !== confirmPin) {
-      setError(t('profile.claim.pinMismatch'));
-      return;
-    }
-    attemptLogin(pendingUser, {
-      new_pin: newPin,
-      ...(step.legacyPasscode ? { legacy_passcode: legacyPasscode } : {}),
-    });
+    flow.select(user);
   };
 
   // Open a /u/:slug link once: signed in as that person already, go to their
@@ -326,84 +222,7 @@ export const ProfileSelection: React.FC = () => {
           <Icon name="back" />
           {t('profile.back')}
         </button>
-        <div className={styles.signInBody}>
-          <PersonAvatar user={pendingUser} size="lg" />
-          <h1 className={styles.signInName}>{pendingUser.name}</h1>
-
-          {step.kind === 'pin' && (
-            <PinPad
-              prompt={t('profile.enterPin')}
-              error={error}
-              length={pendingUser.pin_length}
-              onSubmit={(pin) => attemptLogin(pendingUser, { pin })}
-            />
-          )}
-
-          {step.kind === 'oidc' && (
-            <p className={styles.hint}>{t('profile.signInWithLinked')}</p>
-          )}
-
-          {linkedProviders.length > 0 && (
-            <div className={styles.oidc}>
-              {step.kind === 'pin' && <div className={styles.divider}><span>{t('profile.or')}</span></div>}
-              {linkedProviders.map(id => (
-                <a key={id} className={styles.oidcBtn} href={api.auth.oidcLoginURL(id, pendingUser.id)}>
-                  {t('profile.continueWith', { provider: providerName(id) })}
-                  <Icon name="chev" />
-                </a>
-              ))}
-            </div>
-          )}
-
-          {step.kind !== 'pin' && error && (
-            <p className={styles.error} role="alert">{error}</p>
-          )}
-
-          {step.kind === 'claim' && (
-            <form className={styles.claim} onSubmit={handleClaim}>
-              <p className={styles.hint}>
-                {step.legacyPasscode ? t('profile.claim.introLegacy') : t('profile.claim.intro')}
-              </p>
-              {step.legacyPasscode && (
-                <label className={styles.field}>
-                  <span>{t('profile.claim.legacyPasscode')}</span>
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    value={legacyPasscode}
-                    onChange={e => setLegacyPasscode(e.target.value)}
-                    required
-                  />
-                </label>
-              )}
-              <label className={styles.field}>
-                <span>{t('profile.claim.newPin')}</span>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  value={newPin}
-                  onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                  required
-                />
-              </label>
-              <label className={styles.field}>
-                <span>{t('profile.claim.confirmPin')}</span>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  value={confirmPin}
-                  onChange={e => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                  required
-                />
-              </label>
-              <Button type="submit" block disabled={busy}>
-                {t('profile.claim.submit')}
-              </Button>
-            </form>
-          )}
-        </div>
+        <SignInStep flow={flow} />
       </div>
     );
 

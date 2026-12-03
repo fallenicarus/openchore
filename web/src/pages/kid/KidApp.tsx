@@ -20,6 +20,7 @@ import { WeekScreen } from './WeekScreen';
 import { RewardsScreen } from './RewardsScreen';
 import { PhotoSheet } from './PhotoSheet';
 import { MeSheet } from './MeSheet';
+import { AccountSwitcher } from '../../components/AccountSwitcher/AccountSwitcher';
 import { OwnTasksSheet } from './OwnTasksSheet';
 import { CelebrationLayer } from './CelebrationLayer';
 import { LayoutSwitch } from './ChoreTiles';
@@ -95,6 +96,7 @@ export const KidApp: React.FC = () => {
   };
 
   const [tts, setTts] = useState(() => (user ? readTts(user.id, user.age) : false));
+  const [switchOpen, setSwitchOpen] = useState(false);
   const [meOpen, setMeOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [linkedOpen, setLinkedOpen] = useState(false);
@@ -229,7 +231,7 @@ export const KidApp: React.FC = () => {
     <TopBar
       user={user}
       balance={data.points?.balance ?? 0}
-      onMe={() => setMeOpen(true)}
+      onSwitch={() => setSwitchOpen(true)}
       onManage={isAdmin ? toManage : undefined}
     />
   );
@@ -275,6 +277,13 @@ export const KidApp: React.FC = () => {
       />
 
       {data.toast && <div className={s.toast} role="status">{data.toast}</div>}
+
+      {switchOpen && (
+        <AccountSwitcher
+          onClose={() => setSwitchOpen(false)}
+          onSettings={() => { setSwitchOpen(false); setMeOpen(true); }}
+        />
+      )}
 
       {meOpen && (
         <MeSheet

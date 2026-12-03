@@ -1328,10 +1328,21 @@ func (s *Store) ApplyBehaviour(ctx context.Context, userID int64, b *model.Behav
 func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	paused := boolToInt(u.Paused)
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE users SET name=?, avatar_url=?, role=?, age=?, theme=?, line_color=?, color=?, paused=?,
+		`UPDATE users SET name=?, role=?, age=?, theme=?, line_color=?, color=?, paused=?,
 		        today_layout = CASE WHEN ? = '' THEN today_layout ELSE ? END
 		 WHERE id=?`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.ID)
+		u.Name, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.ID)
+	return err
+}
+
+// SetUserAvatar sets the picture a person shows. It's apart from UpdateUser so
+// that a profile change saved from a row read earlier can't bring back a photo
+// that has since been replaced or removed; for the same reason a photo path is
+// only stored while it is still that person's photo.
+func (s *Store) SetUserAvatar(ctx context.Context, userID int64, avatarURL string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE users SET avatar_url = ? WHERE id = ? AND (? NOT LIKE '/uploads/avatars/%' OR photo_url = ?)`,
+		avatarURL, userID, avatarURL, avatarURL)
 	return err
 }
 

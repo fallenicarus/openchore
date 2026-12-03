@@ -105,7 +105,7 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if isPhotoURL(req.AvatarURL) {
+	if isUploadURL(req.AvatarURL) {
 		writeError(w, http.StatusBadRequest, "add the photo after creating the profile")
 		return
 	}
@@ -167,7 +167,7 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A photo can only be shown by the person it was set for.
-	if isPhotoURL(req.AvatarURL) && req.AvatarURL != existing.PhotoURL {
+	if isUploadURL(req.AvatarURL) && req.AvatarURL != existing.PhotoURL && req.AvatarURL != existing.AvatarURL {
 		writeError(w, http.StatusBadRequest, "that photo doesn't belong to this profile")
 		return
 	}
@@ -217,6 +217,12 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if err := h.store.UpdateUser(r.Context(), existing); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update user")
 		return
+	}
+	if req.AvatarURL != "" {
+		if err := h.store.SetUserAvatar(r.Context(), id, req.AvatarURL); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to update avatar")
+			return
+		}
 	}
 	if req.BehavioursVisible != nil {
 		if err := h.store.SetBehavioursVisible(r.Context(), existing.ID, *req.BehavioursVisible); err != nil {
@@ -317,7 +323,7 @@ func (h *UserHandler) UpdateAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	existing.AvatarURL = req.AvatarURL
-	if err := h.store.UpdateUser(r.Context(), existing); err != nil {
+	if err := h.store.SetUserAvatar(r.Context(), id, req.AvatarURL); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update avatar")
 		return
 	}
@@ -494,6 +500,13 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	if caller := UserFromContext(r.Context()); caller != nil && caller.ID == user.ID {
 		writeError(w, http.StatusConflict, "you can't delete your own profile while signed in to it")
 		return
+	}
+
+	// Not while their photo is being changed, or the new file would be left.
+	h.photoMu.Lock()
+	defer h.photoMu.Unlock()
+	if latest, err := h.store.GetUser(r.Context(), id); err == nil && latest != nil {
+		user = latest
 	}
 
 	// Their farm animal goes with them (the rows cascade); so should its pictures.

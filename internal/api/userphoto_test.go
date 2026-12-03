@@ -108,6 +108,8 @@ func TestProfilePhoto(t *testing.T) {
 	setAvatar(first.PhotoURL, childHeaders(other), other, http.StatusForbidden)
 	env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d", other), map[string]any{"avatar_url": first.PhotoURL}, adminHeaders(), http.StatusBadRequest).Body.Close()
 
+	env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d", other), map[string]any{"avatar_url": "/uploads/./avatars/" + strings.TrimPrefix(first.PhotoURL, "/uploads/avatars/")}, adminHeaders(), http.StatusBadRequest).Body.Close()
+
 	// A profile edit that sends no picture keeps both.
 	resp := env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d", kid), map[string]any{"name": "Kiddo"}, adminHeaders(), http.StatusOK)
 	var edited model.User

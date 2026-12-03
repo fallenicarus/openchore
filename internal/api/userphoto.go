@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -34,6 +35,16 @@ const (
 )
 
 func isPhotoURL(u string) bool { return strings.HasPrefix(u, avatarURLPrefix) }
+
+// isUploadURL reports whether a picture address points into this server's
+// files, however the path is written. Web addresses are not.
+func isUploadURL(u string) bool {
+	l := strings.ToLower(u)
+	if strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") {
+		return false
+	}
+	return strings.Contains(l, "uploads") || strings.Contains(l, "%")
+}
 
 // removePhotoFile deletes a stored profile photo; other URLs are left alone.
 func removePhotoFile(photoURL string) {
@@ -102,13 +113,14 @@ func (h *UserHandler) photoTarget(w http.ResponseWriter, r *http.Request) *model
 
 // SetPhoto stores a parent-chosen photo for a person and shows it.
 func (h *UserHandler) SetPhoto(w http.ResponseWriter, r *http.Request) {
-	// One change at a time, so two uploads can't leave a stray file.
-	h.photoMu.Lock()
-	defer h.photoMu.Unlock()
-
 	r.Body = http.MaxBytesReader(w, r.Body, maxPhotoBytes)
 	if err := r.ParseMultipartForm(maxPhotoBytes); err != nil {
-		writeError(w, http.StatusBadRequest, "photo too large (max 2MB)")
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(w, http.StatusBadRequest, "photo too large (max 2MB)")
+		} else {
+			writeError(w, http.StatusBadRequest, "invalid photo upload")
+		}
 		return
 	}
 	file, _, err := r.FormFile("photo")
@@ -127,6 +139,9 @@ func (h *UserHandler) SetPhoto(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// One change at a time, so two uploads can't leave a stray file.
+	h.photoMu.Lock()
+	defer h.photoMu.Unlock()
 	user := h.photoTarget(w, r)
 	if user == nil {
 		return

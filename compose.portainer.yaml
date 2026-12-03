@@ -1,0 +1,31 @@
+# For a Portainer stack (Web editor): uses the published images only, so it
+# needs no checkout, build or local config folder. The setup wizard runs on
+# first start. See compose.yaml for the optional AI and read-aloud services.
+services:
+  api:
+    image: ghcr.io/fallenicarus/openchore/api:latest
+    restart: unless-stopped
+    environment:
+      - TZ=America/New_York
+    volumes:
+      - openchore-data:/data
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/api/users"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    image: ghcr.io/fallenicarus/openchore/web:latest
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  openchore-data:

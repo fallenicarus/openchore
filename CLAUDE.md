@@ -59,4 +59,4 @@ Family chore-tracking PWA: Go API + React/TypeScript frontend, SQLite storage, o
 - SQLite is single-writer — long transactions block everything; keep store methods short.
 - `make dev` **wipes the database**. Don't run it against data you want to keep.
 - No `golangci-lint`/ESLint config in-repo; rely on `go vet`, `tsc`, and tests.
-- CI (`.github/workflows/build.yml`) runs Go + e2e tests before building images to `ghcr.io`.
+- CI (`.github/workflows/build.yml`) runs Go, frontend unit and e2e tests before building images to `ghcr.io`.

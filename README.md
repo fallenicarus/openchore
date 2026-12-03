@@ -11,6 +11,7 @@ and stop nagging.
 [![Build](https://github.com/fallenicarus/openchore/actions/workflows/build.yml/badge.svg)](https://github.com/fallenicarus/openchore/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+[**What's new**](#whats-new-in-this-fork) ·
 [**Quick start**](#quick-start) ·
 [**Screenshots**](#a-look-around) ·
 [**Docs**](#documentation)
@@ -41,6 +42,41 @@ front of them.
   send a photo for you to sign off.
 - 🏠 **Your data stays home.** It's one small server and one database file on
   your own hardware. No account, no subscription, no tracking.
+
+## What's new in this fork
+
+This fork of [liftedkilt/openchore](https://github.com/liftedkilt/openchore)
+adds the features below. The ideas come from other community forks, rebuilt on
+newer OpenChore code using those forks as a reference. Thank you to their
+authors.
+
+| New here | Idea from |
+|----------|-----------|
+| **Late ticks.** Kids can tick yesterday and earlier days this week, pending parent approval. Approval refunds that day's missed-chore penalty. Parents can record any earlier day. | [diogov17](https://github.com/diogov17/openchore) |
+| **Fairer penalties and reports.** A new weekly chore starts the day it's created (unless you set a start date), and reports count only settled days. | [vurx](https://github.com/vurx/openchore) |
+| **Auto-refresh** when you come back to the app. | [vurx](https://github.com/vurx/openchore) |
+| **Safer deleting.** Removing a person shows what will be lost, offers *Pause instead* and asks you to type their name. | [danzz](https://github.com/danzz/openchore) |
+| **Approvals on Today** for a signed-in parent. | [danzz](https://github.com/danzz/openchore) |
+| **Behaviours.** One-tap good and not-so-good behaviours worth fixed points ([how to use them](#using-behaviours)). | [DavidMulhollandUX](https://github.com/DavidMulhollandUX/openchore) |
+| **Streak bar** on the kid's Today screen. | [spk-os](https://github.com/spk-os/openchore) |
+| **Today layouts:** List, Grid for tablets, or Big buttons for little kids. | [hernandos](https://github.com/hernandos/openchore) |
+
+### Using behaviours
+
+1. Sign in as a parent and open **Manage → Points**.
+2. Scroll to **Behaviours** below the people cards and tap **Add behaviour**.
+3. Enter a name and points, then tap **Add**. Use a positive number to give
+   points (`Kind to a sibling`, `5`) and a negative one to take them away
+   (`Hitting`, `-10`).
+4. Tap the behaviour on a person's card to apply it. **Undo** appears for a few
+   seconds, and you can also undo it later from the points history.
+
+Use the pencil or trash icon in the Behaviours list to edit or delete one.
+Points already given don't change.
+
+A signed-in parent can also apply behaviours from their own **Today** screen.
+To keep them on the Points tab only, turn off **Manage → Settings → Person
+screens → Show behaviours on a parent's Today screen**.
 
 ## Quick start
 

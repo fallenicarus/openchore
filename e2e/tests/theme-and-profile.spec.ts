@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
-import { selectUser, authHeaders } from './helpers/setup';
+import { selectUser, authHeaders, openSettings } from './helpers/setup';
 
 /** Open the "Me" sheet from the avatar at the top of a person's screen. */
 async function openMe(page: Page, name: string) {
-  await page.getByRole('button', { name: `${name}: settings` }).click();
+  await openSettings(page, name);
   await expect(page.getByRole('dialog', { name: 'Me' })).toBeVisible();
 }
 

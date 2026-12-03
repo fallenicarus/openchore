@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authHeaders, localDateStr, loginAsAdmin, selectUser } from './helpers/setup';
+import { authHeaders, localDateStr, loginAsAdmin, selectUser, openSettings } from './helpers/setup';
 
 test.describe('Parents acting for kids', () => {
   // "Pick Up Toys" is a daily core chore for Noah with no time window. Core
@@ -63,7 +63,7 @@ test.describe('Linked accounts', () => {
   test('profile menu explains when no sign-in providers are configured', async ({ page }) => {
     await selectUser(page, 'Emma');
     // Linked accounts live in the "Me" sheet, opened from the avatar.
-    await page.getByRole('button', { name: 'Emma: settings' }).click();
+    await openSettings(page, 'Emma');
     await page.getByRole('button', { name: 'Linked accounts' }).click();
     await expect(page.getByText('No sign-in providers are configured on this server.')).toBeVisible();
   });

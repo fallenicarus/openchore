@@ -9,11 +9,11 @@ import s from './kid.module.css';
 
 export const CAT_ORDER: readonly Cat[] = ['essential', 'daily', 'bonus', 'optional'];
 
-/** The row at the top of every personal screen: me (opens settings), Manage, balance. */
-export function TopBar({ user, balance, onMe, onManage }: {
+/** The row at the top of every personal screen: me (opens "Switch person"), Manage, balance. */
+export function TopBar({ user, balance, onSwitch, onManage }: {
   user: User;
   balance: number;
-  onMe: () => void;
+  onSwitch: () => void;
   /** Grown-ups only: jump to the admin screens. */
   onManage?: () => void;
 }) {
@@ -21,9 +21,12 @@ export function TopBar({ user, balance, onMe, onManage }: {
   const weekday = new Date().toLocaleDateString(i18n.language, { weekday: 'long' });
   return (
     <div className={s.topbar}>
-      <button type="button" className={s.me} onClick={onMe} aria-label={t('kid.me.open', { name: user.name })}>
+      <button type="button" className={s.me} onClick={onSwitch} aria-label={t('switcher.open', { name: user.name })}>
         <Avatar name={user.name} color={isPersonColor(user.color) ? user.color : null} src={user.avatar_url || null} />
-        <span className={s.meDay}>{weekday}</span>
+        <span className={s.meText}>
+          <span className={s.meFirst}>{user.name.split(' ')[0]}</span>
+          <span className={s.meDay}>{weekday}</span>
+        </span>
       </button>
       <div className={s.topbarEnd}>
         {onManage && (

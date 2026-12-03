@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { api, SESSION_EXPIRED_EVENT } from './api';
 import type { AuthSession, SessionInfo, SignInOptions, User } from './types';
 import { clearAutoSignIn } from './signInRedirect';
@@ -37,14 +37,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [signInOptions, setSignInOptions] = useState<SignInOptions>(DEFAULT_SIGN_IN_OPTIONS);
   const [signedOutHere, setSignedOutHere] = useState(false);
 
+  // Counts sign-ins and sign-outs, so a /me reply that was already on its way
+  // can't bring the previous person back after a switch.
+  const epoch = useRef(0);
+
   const refresh = useCallback(async () => {
+    const startedAt = epoch.current;
     try {
       const me = await api.auth.me();
+      if (startedAt !== epoch.current) return;
       setUserState(me.user);
       setSession(me.session);
       setSignedOutHere(false);
       clearAutoSignIn();
     } catch {
+      if (startedAt !== epoch.current) return;
       setUserState(null);
       setSession(null);
     }
@@ -74,20 +81,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signIn = useCallback((auth: AuthSession) => {
+    epoch.current += 1;
     setUserState(auth.user);
     setSession(auth.session);
     setSignedOutHere(false);
     clearAutoSignIn();
   }, []);
 
-  const setUser = useCallback((u: User) => setUserState(u), []);
+  // Only ever updates the person signed in: a save that finishes after a
+  // switch is dropped here.
+  const setUser = useCallback((u: User) => setUserState(cur => (cur?.id === u.id ? u : cur)), []);
 
   const signOut = useCallback(async () => {
+    epoch.current += 1;
+    const startedAt = epoch.current;
     try {
       await api.auth.logout();
     } catch {
       // The cookie is cleared server-side; nothing else to do.
     }
+    // Someone signed in while this was on its way: leave them be.
+    if (startedAt !== epoch.current) return;
     setUserState(null);
     setSession(null);
     setSignedOutHere(true);

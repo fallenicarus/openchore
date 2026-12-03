@@ -5,6 +5,8 @@ import type { TFunction } from 'i18next';
 import clsx from 'clsx';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import { AccountButton } from '../components/AccountSwitcher/AccountButton';
+import { AccountSwitcher } from '../components/AccountSwitcher/AccountSwitcher';
 import type { User } from '../types';
 import { localDateStr } from '../utils';
 import { Avatar, CategoryMark, HouseScope, Icon, catFromCategory, type Cat, type PersonColor } from '../design';
@@ -136,6 +138,7 @@ export const Reports: React.FC = () => {
   const { session } = useAuth();
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const [switchOpen, setSwitchOpen] = useState(false);
   const [period, setPeriod] = useState<Period>('week');
   const [date, setDate] = useState(() => localDateStr(new Date()));
   const [data, setData] = useState<ReportsData | null>(null);
@@ -202,6 +205,7 @@ export const Reports: React.FC = () => {
             <Icon name="back" />
           </button>
           <h1 className={styles.title}>{t('reports.title')}</h1>
+          <span className={styles.account}><AccountButton onClick={() => setSwitchOpen(true)} /></span>
         </header>
 
         <div className={styles.periodBar}>
@@ -250,6 +254,7 @@ export const Reports: React.FC = () => {
           />
         )}
       </div>
+      {switchOpen && <AccountSwitcher onClose={() => setSwitchOpen(false)} />}
     </HouseScope>
   );
 };

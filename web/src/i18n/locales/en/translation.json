@@ -1227,7 +1227,6 @@
       "linkedAccounts": "Linked accounts",
       "manage": "Manage",
       "manageHint": "Chores, people and rewards",
-      "open": "{{name}}: settings",
       "pictureStyle": "Style {{n}}",
       "pictureStyles": "Picture styles",
       "pictureTitle": "Your picture",
@@ -1892,5 +1891,16 @@
         "undone": "Undone"
       }
     }
+  },
+  "switcher": {
+    "loadError": "Couldn't load the family. Close this and try again.",
+    "mySettings": "My settings",
+    "mySettingsHint": "Picture, colour, PIN, sign out",
+    "open": "{{name}}: switch person",
+    "people": "Family",
+    "signedIn": "Signed in",
+    "title": "Switch person",
+    "wall": "Wall display",
+    "wallHint": "Signs out and opens the wall"
   }
 }

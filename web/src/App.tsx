@@ -93,7 +93,8 @@ export const App: React.FC = () => {
         <Route path="/ambient" element={<AmbientDashboard />} />
         <Route
           path="/*"
-          element={user ? <Dashboard /> : <SignedOut />}
+          // Keyed by person: switching starts their screens from scratch.
+          element={user ? <Dashboard key={user.id} /> : <SignedOut />}
         />
       </Routes>
     </React.Suspense>

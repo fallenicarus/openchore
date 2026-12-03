@@ -5,6 +5,8 @@ import clsx from 'clsx';
 import { Settings, BarChart3 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import { AccountButton } from '../components/AccountSwitcher/AccountButton';
+import { AccountSwitcher } from '../components/AccountSwitcher/AccountSwitcher';
 import { HouseScope, Icon, type IconName } from '../design';
 import styles from './AdminDashboard.module.css';
 import QuickAssign from '../components/QuickAssign/QuickAssign';
@@ -51,6 +53,7 @@ export const AdminDashboard: React.FC = () => {
   });
   const [pendingCount, setPendingCount] = useState(0);
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
 
   const refreshCount = useCallback(() => {
     Promise.all([api.chores.listPending(), api.behaviours.pendingRequests().catch(() => [])])
@@ -77,7 +80,7 @@ export const AdminDashboard: React.FC = () => {
             <Icon name="back" />
           </button>
           <div className={styles.brand}>
-            <LogoMark />
+            <span className={styles.logo}><LogoMark /></span>
             <h1 className={styles.title}>{t('admin.dashboard.title')}</h1>
           </div>
           <div className={styles.headerActions}>
@@ -86,6 +89,7 @@ export const AdminDashboard: React.FC = () => {
               <BarChart3 aria-hidden />
               <span>{t('admin.dashboard.reports')}</span>
             </button>
+            <AccountButton onClick={() => setSwitchOpen(true)} />
           </div>
         </div>
         <nav className={styles.nav} aria-label={t('admin.dashboard.navLabel')}>
@@ -120,15 +124,20 @@ export const AdminDashboard: React.FC = () => {
         {tab === 'settings' && <SettingsTab />}
       </main>
 
-      <button
-        type="button"
-        className={styles.fab}
-        onClick={() => setQuickAssignOpen(true)}
-        title={t('admin.dashboard.quickAssign')}
-        aria-label={t('admin.dashboard.quickAssign')}
-      >
-        <Icon name="plus" />
-      </button>
+      {/* The floating button would sit on top of the "Switch person" sheet. */}
+      {!switchOpen && (
+        <button
+          type="button"
+          className={styles.fab}
+          onClick={() => setQuickAssignOpen(true)}
+          title={t('admin.dashboard.quickAssign')}
+          aria-label={t('admin.dashboard.quickAssign')}
+        >
+          <Icon name="plus" />
+        </button>
+      )}
+
+      {switchOpen && <AccountSwitcher onClose={() => setSwitchOpen(false)} />}
 
       <QuickAssign isOpen={quickAssignOpen} onClose={() => { setQuickAssignOpen(false); refreshCount(); }} />
     </HouseScope>

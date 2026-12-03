@@ -93,14 +93,15 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     setRefreshing(true);
     setError(null);
     try {
-      const [users, balances, pendingList] = await Promise.all([
+      const [users, balances, pendingList, asked] = await Promise.all([
         api.users.list(),
         api.points.getAllBalances().catch(() => [] as PointBalance[]),
         api.chores.listPending().catch(() => [] as PendingCompletion[]),
+        api.behaviours.pendingRequests().catch(() => []),
       ]);
       setAllUsers(users);
       setPending(pendingList);
-      onPendingChange?.(pendingList.length);
+      onPendingChange?.(pendingList.length + asked.length);
 
       // Kids first, then parents (who take part too and show up once they
       // have chores of their own).

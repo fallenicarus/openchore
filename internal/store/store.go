@@ -52,8 +52,8 @@ func (s *Store) CreateUser(ctx context.Context, u *model.User) error {
 		u.TodayLayout = model.TodayLayoutList
 	}
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO users (name, avatar_url, role, age, theme, line_color, color, paused, today_layout, pin_hash, pin_length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.PinHash, u.PinLength)
+		`INSERT INTO users (name, avatar_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.BehavioursVisible, u.PinHash, u.PinLength)
 	if err != nil {
 		return err
 	}
@@ -87,8 +87,8 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 	u := &model.User{}
 	var paused int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, today_layout, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
+		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -115,7 +115,7 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 
 func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, today_layout, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
+		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	for rows.Next() {
 		var u model.User
 		var paused int
-		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -1329,9 +1329,10 @@ func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	paused := boolToInt(u.Paused)
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE users SET name=?, avatar_url=?, role=?, age=?, theme=?, line_color=?, color=?, paused=?,
-		        today_layout = CASE WHEN ? = '' THEN today_layout ELSE ? END
+		        today_layout = CASE WHEN ? = '' THEN today_layout ELSE ? END,
+		        behaviours_visible = ?
 		 WHERE id=?`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.ID)
+		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.BehavioursVisible, u.ID)
 	return err
 }
 

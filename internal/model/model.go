@@ -108,13 +108,16 @@ type User struct {
 	Color     string `json:"color,omitempty"`
 	Paused    bool   `json:"paused"`
 	// TodayLayout is how their Today screen lays out chores (TodayLayout*).
-	TodayLayout    string    `json:"today_layout"`
-	HasPin         bool      `json:"has_pin"`
-	PinHash        string    `json:"-"`
-	PinLength      int       `json:"pin_length,omitempty"` // digits in the PIN; 0 = no PIN or not known yet
-	AuthProviders  []string  `json:"auth_providers"`
-	SessionVersion int64     `json:"-"`
-	CreatedAt      time.Time `json:"created_at"`
+	TodayLayout string `json:"today_layout"`
+	// BehavioursVisible lets them see the behaviour list on their own screens
+	// and ask a parent for one (BehaviourRequest).
+	BehavioursVisible bool      `json:"behaviours_visible"`
+	HasPin            bool      `json:"has_pin"`
+	PinHash           string    `json:"-"`
+	PinLength         int       `json:"pin_length,omitempty"` // digits in the PIN; 0 = no PIN or not known yet
+	AuthProviders     []string  `json:"auth_providers"`
+	SessionVersion    int64     `json:"-"`
+	CreatedAt         time.Time `json:"created_at"`
 }
 
 // Today screen layouts, stored in users.today_layout.
@@ -139,6 +142,39 @@ type Behaviour struct {
 	SortOrder int       `json:"sort_order"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+// BehaviourRequest is a person asking a parent for a behaviour's points. Name
+// and Points are what the behaviour said when they asked; approving applies
+// those.
+type BehaviourRequest struct {
+	ID          int64      `json:"id"`
+	UserID      int64      `json:"user_id"`
+	BehaviourID *int64     `json:"behaviour_id,omitempty"` // nil once the behaviour is deleted
+	Name        string     `json:"name"`
+	Points      int        `json:"points"`
+	Status      string     `json:"status"` // Request*
+	ParentNote  string     `json:"parent_note"`
+	CreatedAt   time.Time  `json:"created_at"`
+	DecidedAt   *time.Time `json:"decided_at,omitempty"`
+	// CurrentPoints is what the behaviour is worth now; nil if deleted.
+	CurrentPoints *int `json:"current_points,omitempty"`
+	// Undone: approved, then the points were undone from the history.
+	Undone bool `json:"undone"`
+}
+
+// BehaviourRequest statuses.
+const (
+	RequestPending  = "pending"
+	RequestApproved = "approved"
+	RequestDeclined = "declined"
+)
+
+// MaxPendingBehaviourRequests caps how many requests one person can have
+// waiting; RecentRequestDays is how long decided ones stay on their screen.
+const (
+	MaxPendingBehaviourRequests = 10
+	RecentRequestDays           = 7
+)
 
 // User roles. Admins manage the household *and* take part like everyone else
 // (chores, points, rewards, streaks); the role only gates management actions.

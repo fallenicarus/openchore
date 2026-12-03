@@ -218,6 +218,17 @@ func allTools() []*Tool {
 			"user_id": integer("Person id."),
 			"note":    str("Optional detail added to the history entry."),
 		}})
+	add(endpoint{name: "list_behaviour_requests", title: "Pending behaviour requests", readOnly: true,
+		desc:   "Behaviours kids have asked for that are waiting for a parent: who, which, the points asked (points) and what the behaviour is worth now (current_points).",
+		method: http.MethodGet, path: "/behaviour-requests/pending"})
+	add(endpoint{name: "approve_behaviour_request", title: "Approve a behaviour request",
+		desc:   "Approve a waiting behaviour request: the requested points are applied.",
+		method: http.MethodPost, path: "/behaviour-requests/{id}/approve",
+		props: map[string]any{"id": integer("Request id."), "note": str("Optional note the person will see (up to 200 characters).")}})
+	add(endpoint{name: "decline_behaviour_request", title: "Decline a behaviour request",
+		desc:   "Decline a waiting behaviour request (no points change).",
+		method: http.MethodPost, path: "/behaviour-requests/{id}/decline",
+		props: map[string]any{"id": integer("Request id."), "note": str("Optional note the person will see (up to 200 characters).")}})
 	add(endpoint{name: "undo_points_entry", title: "Undo a points entry",
 		desc:   "Undo one entry from get_person_points' history, and it disappears from the history: chore points uncheck the chore, a reward purchase is refunded, and a penalty, manual adjustment, streak bonus or goal saving is cancelled. Each entry can be undone once; entries that are themselves an undo (chore unchecked, savings returned) can't be.",
 		method: http.MethodPost, path: "/points/transactions/{id}/undo",

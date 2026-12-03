@@ -91,6 +91,7 @@ const UserForm: React.FC<{
   const [color, setColor] = useState<PersonColor | undefined>(personColor(user));
   const [pin, setPin] = useState('');
   const [layout, setLayout] = useState<TodayLayout>(user?.today_layout || 'list');
+  const [behaviours, setBehaviours] = useState(!!user?.behaviours_visible);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -120,6 +121,7 @@ const UserForm: React.FC<{
         age: age ? parseInt(age) : undefined,
         theme: skin,
         today_layout: layout,
+        behaviours_visible: behaviours,
         // Empty on create: the server assigns the next free colour.
         ...(color ? { color } : {}),
         avatar_url: `https://api.dicebear.com/9.x/avataaars-neutral/svg?seed=${encodeURIComponent(name)}`,
@@ -202,6 +204,16 @@ const UserForm: React.FC<{
         </select>
         <span className={ui.help}>{t(`admin.usersTab.layout_${layout}Help`)}</span>
       </label>
+
+      {role === 'child' && (
+        <div className={ui.field}>
+          <label className={ui.check}>
+            <input type="checkbox" checked={behaviours} onChange={e => setBehaviours(e.target.checked)} />
+            <span className={ui.checkLabel}>{t('admin.usersTab.fieldBehaviours')}</span>
+          </label>
+          <span className={ui.help}>{t('admin.usersTab.fieldBehavioursHelp')}</span>
+        </div>
+      )}
 
       {error && (
         <p className={ui.msgError} role="alert">{error}</p>

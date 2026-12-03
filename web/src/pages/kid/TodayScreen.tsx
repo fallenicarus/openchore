@@ -38,13 +38,13 @@ interface TodayProps {
   layout?: TodayLayout;
   /** A List / Grid switch, when the family lets people choose. */
   layoutSwitch?: React.ReactNode;
-  /** A signed-in parent's approvals and behaviours. */
-  parentPanel?: React.ReactNode;
+  /** A parent's approvals and behaviours, or a person's own behaviour card. */
+  panel?: React.ReactNode;
 }
 
 export function TodayScreen({
   user, data, now, topBar, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks, onFarm, onBoard,
-  layout = 'list', layoutSwitch, parentPanel,
+  layout = 'list', layoutSwitch, panel,
 }: TodayProps) {
   const { t } = useTranslation();
   const chores = (data.chores ?? []).filter(c => c.date === data.today);
@@ -98,7 +98,7 @@ export function TodayScreen({
       </section>
 
       <section className={s.todayLists} aria-label={t('kid.today.listLabel')}>
-        {parentPanel}
+        {panel}
         {!user.paused && !loading && chores.length > 0 && layoutSwitch}
         {user.paused ? (
           <PausedNotice />

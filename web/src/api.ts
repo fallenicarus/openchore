@@ -1,4 +1,4 @@
-import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, DisplaySettings, PointTransaction } from './types';
+import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction } from './types';
 
 const API_BASE = '/api';
 
@@ -281,6 +281,18 @@ export const api = {
     apply: (id: number, userId: number, note?: string) =>
       fetchWithAuth<PointTransaction>(`/behaviours/${id}/apply`, {
         method: 'POST', body: JSON.stringify({ user_id: userId, note: note || undefined }),
+      }),
+    // A signed-in person with behaviours switched on: the list and their requests.
+    mine: () => fetchWithAuth<Behaviour[]>('/me/behaviours'),
+    myRequests: () => fetchWithAuth<BehaviourRequest[]>('/me/behaviour-requests'),
+    ask: (behaviourId: number) =>
+      fetchWithAuth<BehaviourRequest>('/me/behaviour-requests', { method: 'POST', body: JSON.stringify({ behaviour_id: behaviourId }) }),
+    cancelRequest: (id: number) => fetchWithAuth<void>(`/me/behaviour-requests/${id}`, { method: 'DELETE' }),
+    // Parents.
+    pendingRequests: () => fetchWithAuth<BehaviourRequest[]>('/behaviour-requests/pending'),
+    decide: (id: number, decision: 'approve' | 'decline', note?: string) =>
+      fetchWithAuth<BehaviourRequest>(`/behaviour-requests/${id}/${decision}`, {
+        method: 'POST', body: JSON.stringify({ note: note || undefined }),
       }),
   },
   displaySettings: () => fetchWithAuth<DisplaySettings>('/display-settings'),

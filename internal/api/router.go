@@ -124,6 +124,13 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 			r.Post("/upload", chores.UploadPhoto)
 			r.Put("/completions/{id}/photo", chores.AttachPhoto)
 
+			// Behaviours as a person sees them (when switched on for them),
+			// and their requests for one
+			r.Get("/me/behaviours", behaviours.ListMine)
+			r.Get("/me/behaviour-requests", behaviours.ListMyRequests)
+			r.Post("/me/behaviour-requests", behaviours.CreateMyRequest)
+			r.Delete("/me/behaviour-requests/{id}", behaviours.CancelMyRequest)
+
 			// Anyone can add Optional, 0-point tasks to their own list
 			r.Get("/me/chores", chores.ListOwn)
 			r.Post("/me/chores", chores.CreateOwn)
@@ -206,6 +213,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Put("/behaviours/{id}", behaviours.Update)
 				r.Delete("/behaviours/{id}", behaviours.Delete)
 				r.Post("/behaviours/{id}/apply", behaviours.Apply)
+
+				r.Get("/behaviour-requests/pending", behaviours.ListPendingRequests)
+				r.Post("/behaviour-requests/{id}/approve", behaviours.ApproveRequest)
+				r.Post("/behaviour-requests/{id}/decline", behaviours.DeclineRequest)
 
 				// Rewards management
 				r.Get("/rewards/all", rewards.ListAll)

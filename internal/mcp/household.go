@@ -474,7 +474,7 @@ func updatePersonTool() *Tool {
 		Name:   "update_person",
 		Covers: []string{"PUT /users/{}"},
 		Title:  "Edit a person",
-		Description: "Change someone's name, role, age, look, colours or Today layout; omitted fields are kept. " +
+		Description: "Change someone's name, role, age, look, colours, Today layout or whether they see behaviours; omitted fields are kept. " +
 			"Making someone a parent requires them to have a PIN or linked account first; the last parent can't be demoted.",
 		Schema: obj(map[string]any{
 			"id":         integer("Person id."),
@@ -486,10 +486,11 @@ func updatePersonTool() *Tool {
 			"color":      enum("Person colour.", "coral", "mint", "butter", "sky", "rose", "leaf", "lilac", "sand"),
 			"today_layout": enum("How their Today screen shows chores: list, grid (big cards for a tablet) or big (huge buttons for little kids).",
 				"list", "grid", "big"),
+			"behaviours_visible": boolean("Whether they see the behaviour list on their own screens and can ask a parent for one."),
 		}, "id"),
 		Run: func(ctx context.Context, c *caller, a Args) (any, error) {
 			id, _ := a.Int("id")
-			body := a.pick("name", "role", "age", "avatar_url", "theme", "color", "today_layout")
+			body := a.pick("name", "role", "age", "avatar_url", "theme", "color", "today_layout", "behaviours_visible")
 			if len(body) == 0 {
 				return nil, fmt.Errorf("nothing to change")
 			}

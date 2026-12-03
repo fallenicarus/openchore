@@ -39,6 +39,8 @@ export function useSignIn(providers: AuthProvider[], onSignedIn: (auth: AuthSess
   const pinAllowed = (user: User) => signInOptions.pin_sign_in || usableProviders(user).length === 0;
 
   const reset = () => {
+    // A request on its way may still sign them in: wait for its answer.
+    if (busy) return;
     setPendingUser(null);
     setStep(null);
     setError('');
@@ -84,6 +86,7 @@ export function useSignIn(providers: AuthProvider[], onSignedIn: (auth: AuthSess
 
   const select = (user: User) => {
     setError('');
+    setStep(null);
     setPendingUser(user);
     if (user.has_pin && pinAllowed(user)) {
       setStep({ kind: 'pin' });

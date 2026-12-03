@@ -42,6 +42,10 @@ export function AccountSwitcher({ onClose, onSettings }: AccountSwitcherProps) {
   });
   const { pendingUser, error, busy } = flow;
 
+  // Closing mid-request would look like cancelling, but the server may
+  // already have switched, so the sheet stays until it answers.
+  const close = () => { if (!busy) onClose(); };
+
   const toWall = () => {
     // Leave first, so signing out doesn't bounce through the picker.
     navigate('/ambient');
@@ -53,9 +57,9 @@ export function AccountSwitcher({ onClose, onSettings }: AccountSwitcherProps) {
       <Sheet
         key="signIn"
         title={t('switcher.title')}
-        onClose={onClose}
+        onClose={close}
         leading={(
-          <button type="button" className={k.backBtn} onClick={flow.reset} aria-label={t('kid.sheet.back')}>
+          <button type="button" className={k.backBtn} onClick={flow.reset} disabled={busy} aria-label={t('kid.sheet.back')}>
             <Icon name="back" />
           </button>
         )}
@@ -77,7 +81,7 @@ export function AccountSwitcher({ onClose, onSettings }: AccountSwitcherProps) {
   );
 
   return (
-    <Sheet key="list" title={t('switcher.title')} onClose={onClose}>
+    <Sheet key="list" title={t('switcher.title')} onClose={close}>
       {(error || loadFailed) && (
         <p className={s.error} role="alert">{error || t('switcher.loadError')}</p>
       )}
@@ -93,7 +97,7 @@ export function AccountSwitcher({ onClose, onSettings }: AccountSwitcherProps) {
                   // Which sign-in a profile gets depends on the providers.
                   disabled={busy || (!current && providers === null)}
                   aria-current={current || undefined}
-                  onClick={() => (current ? onClose() : flow.select(u))}
+                  onClick={() => (current ? close() : flow.select(u))}
                 >
                   <PersonAvatar user={u} size="sm" />
                   <span className={k.settingText}>

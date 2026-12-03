@@ -94,11 +94,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = useCallback(async () => {
     epoch.current += 1;
+    const startedAt = epoch.current;
     try {
       await api.auth.logout();
     } catch {
       // The cookie is cleared server-side; nothing else to do.
     }
+    // Someone signed in while this was on its way: leave them be.
+    if (startedAt !== epoch.current) return;
     setUserState(null);
     setSession(null);
     setSignedOutHere(true);

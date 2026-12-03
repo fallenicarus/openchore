@@ -30,6 +30,17 @@ describe('switching person', () => {
     expect(result.current.user?.name).toBe('Lily');
   });
 
+  it('keeps a sign-in made while a sign-out was still on its way', async () => {
+    const { result } = await setup();
+    let done!: () => void;
+    vi.spyOn(api.auth, 'logout').mockReturnValue(new Promise((r) => { done = () => r(undefined); }));
+    let pending!: Promise<void>;
+    act(() => { pending = result.current.signOut(); });
+    act(() => result.current.signIn(session(2, 'Lily')));
+    await act(async () => { done(); await pending; });
+    expect(result.current.user?.name).toBe('Lily');
+  });
+
   it('drops a profile save that finishes after the switch', async () => {
     const { result } = await setup();
     const emma = result.current.user!;

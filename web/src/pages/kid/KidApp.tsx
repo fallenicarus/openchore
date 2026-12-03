@@ -61,6 +61,8 @@ export const KidApp: React.FC = () => {
   const { skin, color, setSkin, setColor } = useTheme();
   const { playComplete, playAllDone } = useThemeSound();
   const { speak, stop } = useTextToSpeech();
+  // Switching person or signing out ends anything being read aloud.
+  useEffect(() => stop, [stop]);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();

@@ -1,4 +1,6 @@
-FROM docker.io/library/node:22-alpine AS builder
+# The built files are the same for every platform, so build them natively;
+# running npm under emulation can hang a multi-platform build.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:22-alpine AS builder
 
 WORKDIR /src
 COPY package.json package-lock.json ./

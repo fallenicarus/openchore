@@ -93,7 +93,8 @@ parents and kids, picking skins and choosing a few starter chores. That takes
 about five minutes.
 
 **Using Portainer?** Paste [`compose.portainer.yaml`](compose.portainer.yaml) into a
-new stack. It needs no local files.
+new stack. It uses port 8090 and keeps data in `/volume1/docker/openchore-fork/`;
+create its `openchore-data` and `config` folders first.
 
 > [!TIP]
 > **Set your time zone.** Deadlines and morning/evening chores depend on it.

@@ -3,6 +3,7 @@ name: Build and Push Images
 on:
   push:
     branches: [main, 'release/**']
+  workflow_dispatch:
   pull_request:
     branches: [main, 'release/**']
 
@@ -11,8 +12,8 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  API_IMAGE: ghcr.io/liftedkilt/openchore/api
-  WEB_IMAGE: ghcr.io/liftedkilt/openchore/web
+  API_IMAGE: ghcr.io/fallenicarus/openchore/api
+  WEB_IMAGE: ghcr.io/fallenicarus/openchore/web
 
 jobs:
   test:
@@ -68,7 +69,7 @@ jobs:
   build-api:
     needs: [test, test-e2e]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
@@ -105,7 +106,7 @@ jobs:
   build-web:
     needs: [test, test-e2e]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write

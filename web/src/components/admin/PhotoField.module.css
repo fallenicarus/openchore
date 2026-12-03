@@ -1,0 +1,15 @@
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px); }
+.frame {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 320px);
+  aspect-ratio: 1;
+  margin: 0 auto 12px;
+  border-radius: 12px;
+  background: var(--surface-sunk);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.frame:active { cursor: grabbing; }
+.frame img { position: absolute; max-width: none; height: auto; pointer-events: none; }

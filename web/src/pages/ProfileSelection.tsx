@@ -299,6 +299,7 @@ export const ProfileSelection: React.FC = () => {
                   key={u.id}
                   name={u.name}
                   color={u.color}
+                  src={u.avatar_url || null}
                   done={today[u.id].done}
                   total={today[u.id].total}
                 />

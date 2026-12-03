@@ -155,7 +155,7 @@ export function CategoryLabel({ category }: { category: string }) {
 export function PersonToggle({ user, pressed, onClick }: { user: User; pressed: boolean; onClick: () => void }) {
   return (
     <button type="button" className={styles.personChip} aria-pressed={pressed} onClick={onClick}>
-      <Avatar name={user.name} color={personColor(user)} size="sm" />
+      <Avatar name={user.name} color={personColor(user)} size="sm" src={user.avatar_url || null} />
       {user.name}
     </button>
   );
@@ -166,7 +166,7 @@ export function PersonName({ user, name, size = 'sm' }: { user?: User | null; na
   const display = user?.name ?? name ?? '';
   return (
     <span className={styles.person} data-person={personColor(user)}>
-      <Avatar name={display} color={personColor(user)} size={size} />
+      <Avatar name={display} color={personColor(user)} size={size} src={user?.avatar_url || null} />
       <span className={styles.personName}>{display}</span>
     </span>
   );

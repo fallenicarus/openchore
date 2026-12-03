@@ -167,6 +167,8 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Post("/users", users.Create)
 				r.Put("/users/{id}", users.Update)
 				r.Delete("/users/{id}", users.DeleteUser)
+				r.Put("/users/{id}/photo", users.SetPhoto)
+				r.Delete("/users/{id}/photo", users.RemovePhoto)
 				r.Put("/users/{id}/pause", users.Pause)
 				r.Put("/users/{id}/unpause", users.Unpause)
 

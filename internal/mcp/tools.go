@@ -55,7 +55,7 @@ func allTools() []*Tool {
 			"theme":      enum("App look.", "sunroom", "blocks", "tint"),
 			"color":      enum("Person colour.", "coral", "mint", "butter", "sky", "rose", "leaf", "lilac", "sand"),
 		}})
-	ts = append(ts, updatePersonTool())
+	ts = append(ts, updatePersonTool(), removePersonPhotoTool())
 	add(endpoint{name: "delete_person", title: "Remove a person",
 		desc:   "Delete a person and all of their schedules, completions and points. The last parent can't be removed. Prefer pause_person for a temporary break.",
 		method: http.MethodDelete, path: "/users/{id}", props: map[string]any{"id": integer("Person id.")}})

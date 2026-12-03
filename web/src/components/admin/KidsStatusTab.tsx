@@ -293,7 +293,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
                 aria-controls={detailsId}
               >
                 <span className={styles.who}>
-                  <Avatar name={kid.user.name} color={color} size="md" />
+                  <Avatar name={kid.user.name} color={color} size="md" src={kid.user.avatar_url || null} />
                   <span className={styles.nameBlock}>
                     <span className={styles.name}>{kid.user.name}</span>
                     <span className={styles.tags}>

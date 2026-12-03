@@ -957,6 +957,19 @@
       "layout_listHelp": "Chores grouped in a list, with times and details.",
       "layout_gridHelp": "Big cards side by side, easy to tap on a tablet.",
       "layout_bigHelp": "One huge button per chore with its picture and few words. Best for kids who don't read yet.",
+      "fieldPhoto": "Photo",
+      "photoAdd": "Add photo",
+      "photoChange": "Change photo",
+      "photoRemove": "Remove photo",
+      "photoConfirmRemove": "Remove {{name}}'s photo?",
+      "photoHelp": "Saved right away. They can switch to a generated picture and back; only a parent can add or remove a photo.",
+      "photoAfterCreate": "To add a photo, create the person first, then edit them.",
+      "photoCropTitle": "Position the photo",
+      "photoCropArea": "Photo position: drag, or use the arrow keys",
+      "photoZoom": "Zoom",
+      "photoSave": "Use photo",
+      "photoUnreadable": "That file couldn't be read as a picture. Try a JPEG or PNG.",
+      "photoFailed": "Couldn't save the photo.",
       "fieldBehaviours": "See behaviours",
       "fieldBehavioursHelp": "Shows the behaviours and their points on their Today screen. They can ask for one; you approve it."
     }
@@ -1220,6 +1233,7 @@
       "you": "You"
     },
     "me": {
+      "picturePhoto": "Your photo",
       "changePicture": "Change picture",
       "changePin": "Change PIN",
       "color": "Your colour",

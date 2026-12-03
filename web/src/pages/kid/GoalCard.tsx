@@ -129,7 +129,7 @@ export function GoalCard({ c, me, people, balance, transactions, busy, redeeming
         <ul className={s.savers} aria-label={t('kid.goal.savers')}>
           {c.pool.contributors.map(x => (
             <li key={x.user_id} className={s.saver}>
-              <Avatar name={x.user_name} color={colorOf(x.user_id)} size="sm" />
+              <Avatar name={x.user_name} color={colorOf(x.user_id)} size="sm" src={people.find(u => u.id === x.user_id)?.avatar_url || null} />
               <span className={s.saverName}>{x.user_id === me.id ? t('kid.goal.you') : x.user_name}</span>
               <span className={s.saverAmt}>{t('kid.goal.saverAmount', { count: x.amount_saved })}</span>
             </li>

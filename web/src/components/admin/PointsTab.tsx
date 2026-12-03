@@ -71,7 +71,7 @@ export const PointsTab: React.FC = () => {
           return (
             <div key={user.id} className={ui.card} data-person={personColor(user)}>
               <div className={styles.head}>
-                <Avatar name={user.name} color={personColor(user)} size="md" />
+                <Avatar name={user.name} color={personColor(user)} size="md" src={user.avatar_url || null} />
                 <span className={styles.name}>{user.name}</span>
                 <span className={styles.balance}>
                   <Icon name="star" fill />

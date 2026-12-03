@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -34,6 +35,10 @@ func Export(ctx context.Context, s *store.Store, sections []string) (*Config, er
 				Theme:  u.Theme,
 				Color:  u.Color,
 				Avatar: u.AvatarURL,
+			}
+			// Photo files aren't part of the export, so neither is their path.
+			if strings.HasPrefix(u.AvatarURL, "/uploads/avatars/") {
+				uc.Avatar = ""
 			}
 			if u.Age != nil {
 				uc.Age = *u.Age

@@ -165,7 +165,7 @@ export const ActivityTab: React.FC = () => {
             return (
               <li key={`${txn.user_id}-${txn.id}`} className={ui.row}>
                 <span className={styles.avatar}>
-                  <Avatar name={name} color={personColor(user)} size="sm" />
+                  <Avatar name={name} color={personColor(user)} size="sm" src={user?.avatar_url || null} />
                   <span className={styles.reasonIcon} aria-hidden>
                     <Icon name={REASON_ICON[txn.reason] ?? 'star'} />
                   </span>

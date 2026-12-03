@@ -603,7 +603,7 @@ func TestMCPCoversAPI(t *testing.T) {
 		"POST /auth/upload-link": "QR photo upload for a kid's device",
 		"POST /setup":            "first-run setup",
 		// Binary uploads can't travel through tool arguments.
-		"POST /upload": "photo upload", "PUT /completions/{}/photo": "photo upload", "POST /admin/ai/test": "photo upload",
+		"POST /upload": "photo upload", "PUT /users/{}/photo": "photo upload", "PUT /completions/{}/photo": "photo upload", "POST /admin/ai/test": "photo upload",
 		// These act as the signed-in kid; an API token has no person behind it.
 		"POST /rewards/{}/redeem": "kid action", "POST /rewards/{}/commit": "kid action",
 		"POST /commitments/{}/contribute": "kid action", "PUT /commitments/{}/auto-contribute": "kid action",

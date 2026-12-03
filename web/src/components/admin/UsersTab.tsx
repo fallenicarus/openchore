@@ -8,6 +8,7 @@ import { Avatar, Icon, resolveSkin, type PersonColor, type Skin } from '../../de
 import LinkedAccountsModal from '../LinkedAccounts/LinkedAccountsModal';
 import { useAuth } from '../../AuthContext';
 import { DeletePersonDialog } from './DeletePersonDialog';
+import { PhotoField } from './PhotoField';
 import { ColorPicker, SkinPicker, personColor } from './pickers';
 import ui from './ui.module.css';
 import styles from './UsersTab.module.css';
@@ -81,8 +82,11 @@ const UserForm: React.FC<{
   user: User | null;
   onSave: () => void;
   onCancel: () => void;
-}> = ({ user, onSave, onCancel }) => {
+  onPhotoChanged: () => void;
+}> = ({ user, onSave, onCancel, onPhotoChanged }) => {
   const { t } = useTranslation();
+  // The photo saves on its own, ahead of the rest of the form.
+  const [person, setPerson] = useState(user);
   const [name, setName] = useState(user?.name || '');
   const [role, setRole] = useState<'admin' | 'child'>(user?.role || 'child');
   const [age, setAge] = useState(user?.age?.toString() || '');
@@ -124,7 +128,9 @@ const UserForm: React.FC<{
         behaviours_visible: behaviours,
         // Empty on create: the server assigns the next free colour.
         ...(color ? { color } : {}),
-        avatar_url: `https://api.dicebear.com/9.x/avataaars-neutral/svg?seed=${encodeURIComponent(name)}`,
+        // A new profile starts with a generated picture; an edit leaves
+        // whatever they show now.
+        ...(user ? {} : { avatar_url: `https://api.dicebear.com/9.x/avataaars-neutral/svg?seed=${encodeURIComponent(name)}` }),
       };
       if (user) {
         // Promoting someone without a credential: give them the PIN first.
@@ -145,7 +151,7 @@ const UserForm: React.FC<{
     <form className={clsx(ui.card, ui.formGrid)} onSubmit={handleSubmit}>
       <div className={ui.sectionHead}>
         <h3 className={ui.sectionTitle}>
-          <Avatar name={name || '?'} color={color} size="sm" />
+          <Avatar name={name || '?'} color={color} size="sm" src={person?.avatar_url || null} />
           {user ? t('admin.usersTab.formEditTitle') : t('admin.usersTab.formNewTitle')}
         </h3>
         <button type="button" className={ui.iconBtn} onClick={onCancel} aria-label={t('admin.usersTab.cancelBtn')}><X aria-hidden /></button>
@@ -186,6 +192,12 @@ const UserForm: React.FC<{
           />
           <span className={ui.help}>{t('admin.usersTab.fieldPinHelp')}</span>
         </label>
+      )}
+
+      {person ? (
+        <PhotoField user={person} color={color} onChanged={(u) => { setPerson(u); onPhotoChanged(); }} />
+      ) : (
+        <p className={ui.help}>{t('admin.usersTab.photoAfterCreate')}</p>
       )}
 
       <ColorPicker value={color} onChange={setColor} label={t('admin.usersTab.fieldColor')} />
@@ -294,6 +306,7 @@ export const UsersTab: React.FC = () => {
           key={editingUser?.id ?? 'new'}
           user={editingUser}
           onSave={handleSaved}
+          onPhotoChanged={load}
           onCancel={() => { setShowForm(false); setEditingUser(null); }}
         />
       )}
@@ -318,7 +331,7 @@ export const UsersTab: React.FC = () => {
           return (
             <div key={u.id} className={styles.item}>
               <div className={clsx(ui.row, ui.rowWrap, u.paused && ui.rowMuted)}>
-                <Avatar name={u.name} color={color} size="md" />
+                <Avatar name={u.name} color={color} size="md" src={u.avatar_url || null} />
                 <div className={ui.rowMain}>
                   <span className={ui.rowTitle}>{u.name}</span>
                   <span className={ui.rowMeta}>

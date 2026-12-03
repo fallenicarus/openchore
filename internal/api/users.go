@@ -3,6 +3,8 @@ package api
 import (
 	"log"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -15,6 +17,7 @@ import (
 type UserHandler struct {
 	store      *store.Store
 	dispatcher *webhook.Dispatcher
+	photoMu    sync.Mutex // serializes profile photo changes
 }
 
 func NewUserHandler(s *store.Store, dispatcher *webhook.Dispatcher) *UserHandler {
@@ -102,6 +105,11 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if isUploadURL(req.AvatarURL) {
+		writeError(w, http.StatusBadRequest, "add the photo after creating the profile")
+		return
+	}
+
 	user := &model.User{
 		Name:        req.Name,
 		AvatarURL:   req.AvatarURL,
@@ -158,6 +166,11 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "today_layout must be list, grid or big")
 		return
 	}
+	// A photo can only be shown by the person it was set for.
+	if isUploadURL(req.AvatarURL) && req.AvatarURL != existing.PhotoURL && req.AvatarURL != existing.AvatarURL {
+		writeError(w, http.StatusBadRequest, "that photo doesn't belong to this profile")
+		return
+	}
 	if req.Name != "" {
 		existing.Name = req.Name
 	}
@@ -204,6 +217,12 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if err := h.store.UpdateUser(r.Context(), existing); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update user")
 		return
+	}
+	if req.AvatarURL != "" {
+		if err := h.store.SetUserAvatar(r.Context(), id, req.AvatarURL); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to update avatar")
+			return
+		}
 	}
 	if req.BehavioursVisible != nil {
 		if err := h.store.SetBehavioursVisible(r.Context(), existing.ID, *req.BehavioursVisible); err != nil {
@@ -294,8 +313,17 @@ func (h *UserHandler) UpdateAvatar(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "user not found")
 		return
 	}
+	// People pick a generated style or the photo a parent set for them. Their
+	// own pictures and files come from a parent (SetPhoto).
+	allowed := strings.HasPrefix(req.AvatarURL, generatedAvatarPrefix) ||
+		req.AvatarURL == existing.AvatarURL ||
+		(existing.PhotoURL != "" && req.AvatarURL == existing.PhotoURL)
+	if !allowed {
+		writeError(w, http.StatusForbidden, "only a parent can add a photo")
+		return
+	}
 	existing.AvatarURL = req.AvatarURL
-	if err := h.store.UpdateUser(r.Context(), existing); err != nil {
+	if err := h.store.SetUserAvatar(r.Context(), id, req.AvatarURL); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update avatar")
 		return
 	}
@@ -474,6 +502,13 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Not while their photo is being changed, or the new file would be left.
+	h.photoMu.Lock()
+	defer h.photoMu.Unlock()
+	if latest, err := h.store.GetUser(r.Context(), id); err == nil && latest != nil {
+		user = latest
+	}
+
 	// Their farm animal goes with them (the rows cascade); so should its pictures.
 	pet, _ := h.store.GetPetForUser(r.Context(), id)
 	if err := h.store.DeleteUser(r.Context(), id); err != nil {
@@ -481,6 +516,7 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	removePetFiles(pet)
+	removePhotoFile(user.PhotoURL)
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -204,8 +204,10 @@ function AvatarPicker({ user, onBack, onClose, onSave }: {
   const current = user.avatar_url || '';
   const [style, setStyle] = useState<string>(() => current.match(/dicebear\.com\/\d+\.x\/([^/]+)\//)?.[1] || AVATAR_STYLES[0]);
   const [seed, setSeed] = useState(user.name);
+  const photo = user.photo_url || '';
+  const [usePhoto, setUsePhoto] = useState(!!photo && current === photo);
   const [saving, setSaving] = useState(false);
-  const preview = avatarUrl(style, seed);
+  const preview = usePhoto ? photo : avatarUrl(style, seed);
   const color = isPersonColor(user.color) ? user.color : null;
 
   const save = async () => {
@@ -232,22 +234,34 @@ function AvatarPicker({ user, onBack, onClose, onSave }: {
         <Avatar name={user.name} color={color} size="lg" src={preview} />
       </div>
       <div className={s.pickerGrid} role="radiogroup" aria-label={t('kid.me.pictureStyles')}>
+        {photo && (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={usePhoto}
+            aria-label={t('kid.me.picturePhoto')}
+            className={clsx(s.pickerItem, usePhoto && s.pickerItemOn)}
+            onClick={() => setUsePhoto(true)}
+          >
+            <Avatar name={user.name} color={color} size="md" src={photo} />
+          </button>
+        )}
         {AVATAR_STYLES.map((st, i) => (
           <button
             key={st}
             type="button"
             role="radio"
-            aria-checked={st === style}
+            aria-checked={!usePhoto && st === style}
             aria-label={t('kid.me.pictureStyle', { n: i + 1 })}
-            className={clsx(s.pickerItem, st === style && s.pickerItemOn)}
-            onClick={() => setStyle(st)}
+            className={clsx(s.pickerItem, !usePhoto && st === style && s.pickerItemOn)}
+            onClick={() => { setStyle(st); setUsePhoto(false); }}
           >
             <Avatar name={user.name} color={color} size="md" src={avatarUrl(st, seed)} />
           </button>
         ))}
       </div>
       <div className={s.sheetActions}>
-        <button type="button" className={s.secondaryAction} onClick={() => setSeed(`${user.name}-${Math.random().toString(36).slice(2, 8)}`)}>
+        <button type="button" className={s.secondaryAction} onClick={() => { setSeed(`${user.name}-${Math.random().toString(36).slice(2, 8)}`); setUsePhoto(false); }}>
           {t('kid.me.shuffle')}
         </button>
         <button type="button" className={s.primaryAction} onClick={save} disabled={saving || preview === current}>

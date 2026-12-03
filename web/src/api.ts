@@ -155,6 +155,13 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify({ avatar_url }),
       }),
+    /** Parents only. The photo is already cropped square and shrunk. */
+    setPhoto: (id: number, photo: Blob) => {
+      const formData = new FormData();
+      formData.append('photo', photo, 'photo.jpg');
+      return fetchWithAuth<User>(`/users/${id}/photo`, { method: 'PUT', body: formData }, true);
+    },
+    removePhoto: (id: number) => fetchWithAuth<User>(`/users/${id}/photo`, { method: 'DELETE' }),
     updateLineColor: (id: number, line_color: string) =>
       fetchWithAuth<User>(`/users/${id}/line-color`, {
         method: 'PUT',

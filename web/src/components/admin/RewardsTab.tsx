@@ -70,7 +70,7 @@ const RewardAssignmentEditor: React.FC<{
           <div key={a.user_id} className={styles.assignRow}>
             <label className={ui.check}>
               <input type="checkbox" checked={a.enabled} onChange={() => toggle(a.user_id)} />
-              <Avatar name={user.name} color={personColor(user)} size="sm" />
+              <Avatar name={user.name} color={personColor(user)} size="sm" src={user.avatar_url || null} />
               <span className={ui.checkLabel}>{user.name}</span>
             </label>
             {a.enabled && (
@@ -383,7 +383,7 @@ export const RewardsTab: React.FC = () => {
                     <button type="button" className={styles.assignToggle} aria-expanded={open} onClick={() => toggleAssignments(r.id)}>
                       {assigned.length > 0 ? (
                         <span className={styles.stack} aria-hidden>
-                          {assigned.slice(0, 5).map(u => <Avatar key={u.id} name={u.name} color={personColor(u)} size="sm" />)}
+                          {assigned.slice(0, 5).map(u => <Avatar key={u.id} name={u.name} color={personColor(u)} src={u.avatar_url || null} size="sm" />)}
                         </span>
                       ) : <Icon name="people" />}
                       {assigned.length > 0

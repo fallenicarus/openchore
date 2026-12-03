@@ -144,6 +144,7 @@ export const Reports: React.FC = () => {
   const [data, setData] = useState<ReportsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [colors, setColors] = useState<Record<number, PersonColor | undefined>>({});
+  const [pictures, setPictures] = useState<Record<number, string>>({});
   const [aiSummaries, setAiSummaries] = useState<Record<number, string>>({});
   const [summaryLoading, setSummaryLoading] = useState<Record<number, boolean>>({});
   // Summaries need an AI model on the server; without one the button goes.
@@ -152,7 +153,10 @@ export const Reports: React.FC = () => {
   // People's colours: every per-person series is drawn in its person's colour.
   useEffect(() => {
     api.users.list()
-      .then((users: User[]) => setColors(Object.fromEntries(users.map((u) => [u.id, u.color]))))
+      .then((users: User[]) => {
+        setColors(Object.fromEntries(users.map((u) => [u.id, u.color])));
+        setPictures(Object.fromEntries(users.map((u) => [u.id, u.avatar_url])));
+      })
       .catch(() => setColors({}));
   }, []);
 
@@ -248,6 +252,7 @@ export const Reports: React.FC = () => {
           <ReportBody
             data={data}
             colors={colors}
+            pictures={pictures}
             aiSummaries={aiSummaries}
             summaryLoading={summaryLoading}
             onSummary={aiStatus.ai.configured ? handleGenerateSummary : undefined}
@@ -262,13 +267,14 @@ export const Reports: React.FC = () => {
 interface ReportBodyProps {
   data: ReportsData;
   colors: Record<number, PersonColor | undefined>;
+  pictures: Record<number, string>;
   aiSummaries: Record<number, string>;
   summaryLoading: Record<number, boolean>;
   /** Writes a person's AI summary; absent when no AI is configured. */
   onSummary?: (userId: number) => void;
 }
 
-function ReportBody({ data, colors, aiSummaries, summaryLoading, onSummary }: ReportBodyProps) {
+function ReportBody({ data, colors, pictures, aiSummaries, summaryLoading, onSummary }: ReportBodyProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const empty = <p className={styles.empty}>{t('reports.noData')}</p>;
@@ -371,7 +377,7 @@ function ReportBody({ data, colors, aiSummaries, summaryLoading, onSummary }: Re
             items={data.kids.map((k) => ({
               key: k.user_id,
               label: k.name,
-              lead: <Avatar name={k.name} color={colors[k.user_id]} size="sm" />,
+              lead: <Avatar name={k.name} color={colors[k.user_id]} src={pictures[k.user_id] || null} size="sm" />,
               value: k.completion_rate,
               valueLabel: pct(k.completion_rate),
               color: personColorVar(colors[k.user_id]),
@@ -388,7 +394,7 @@ function ReportBody({ data, colors, aiSummaries, summaryLoading, onSummary }: Re
             items={data.points.map((p) => ({
               key: p.user_id,
               label: p.name,
-              lead: <Avatar name={p.name} color={colors[p.user_id]} size="sm" />,
+              lead: <Avatar name={p.name} color={colors[p.user_id]} src={pictures[p.user_id] || null} size="sm" />,
               value: Math.max(0, p.points_net),
               valueLabel: signed(p.points_net),
               color: personColorVar(colors[p.user_id]),

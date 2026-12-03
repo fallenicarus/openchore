@@ -101,6 +101,9 @@ type User struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
 	AvatarURL string `json:"avatar_url"`
+	// PhotoURL is a picture a parent set for them. They can show it or
+	// another one (AvatarURL is what's on show); only a parent changes it.
+	PhotoURL  string `json:"photo_url"`
 	Role      string `json:"role"`
 	Age       *int   `json:"age,omitempty"`
 	Theme     string `json:"theme,omitempty"`

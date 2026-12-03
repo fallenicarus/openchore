@@ -87,8 +87,8 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 	u := &model.User{}
 	var paused int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
+		`SELECT id, name, avatar_url, photo_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.PhotoURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -115,7 +115,7 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 
 func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
+		`SELECT id, name, avatar_url, photo_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	for rows.Next() {
 		var u model.User
 		var paused int
-		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.PhotoURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -1328,10 +1328,21 @@ func (s *Store) ApplyBehaviour(ctx context.Context, userID int64, b *model.Behav
 func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	paused := boolToInt(u.Paused)
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE users SET name=?, avatar_url=?, role=?, age=?, theme=?, line_color=?, color=?, paused=?,
+		`UPDATE users SET name=?, role=?, age=?, theme=?, line_color=?, color=?, paused=?,
 		        today_layout = CASE WHEN ? = '' THEN today_layout ELSE ? END
 		 WHERE id=?`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.ID)
+		u.Name, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.ID)
+	return err
+}
+
+// SetUserAvatar sets the picture a person shows. It's apart from UpdateUser so
+// that a profile change saved from a row read earlier can't bring back a photo
+// that has since been replaced or removed; for the same reason a photo path is
+// only stored while it is still that person's photo.
+func (s *Store) SetUserAvatar(ctx context.Context, userID int64, avatarURL string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE users SET avatar_url = ? WHERE id = ? AND (? NOT LIKE '/uploads/avatars/%' OR photo_url = ?)`,
+		avatarURL, userID, avatarURL, avatarURL)
 	return err
 }
 
@@ -1340,6 +1351,14 @@ func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 // earlier, can't undo a parent switching it off.
 func (s *Store) SetBehavioursVisible(ctx context.Context, userID int64, on bool) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE users SET behaviours_visible = ? WHERE id = ?`, on, userID)
+	return err
+}
+
+// SetUserPhoto stores a person's parent-set photo together with the picture
+// they now show. Apart from UpdateUser so that a profile change saved from a
+// row read earlier can't bring a removed photo back.
+func (s *Store) SetUserPhoto(ctx context.Context, userID int64, photoURL, avatarURL string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE users SET photo_url = ?, avatar_url = ? WHERE id = ?`, photoURL, avatarURL, userID)
 	return err
 }
 

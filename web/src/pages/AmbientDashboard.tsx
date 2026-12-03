@@ -252,7 +252,7 @@ export const AmbientDashboard: React.FC = () => {
                 <h2 id="wall-family" className={styles.label}>{t('wall.familyToday')}</h2>
                 <div className={styles.memberGrid}>
                   {people.map((p) => (
-                    <FamilyMember key={p.user.id} name={p.user.name} color={p.user.color} done={p.completed} total={p.total} />
+                    <FamilyMember key={p.user.id} name={p.user.name} color={p.user.color} src={p.user.avatar_url || null} done={p.completed} total={p.total} />
                   ))}
                 </div>
                 {board?.enabled && board.entries.some((e) => e.rank > 0) && (

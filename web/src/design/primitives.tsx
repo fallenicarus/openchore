@@ -165,18 +165,19 @@ export function Button({ variant = 'primary', block, icon, className, children, 
 export interface FamilyMemberProps {
   name: string;
   color?: PersonColor | null;
+  src?: string | null;
   done: number;
   total: number;
   className?: string;
 }
 
 /** One person's progress today, for family views. Never a ranking. */
-export function FamilyMember({ name, color, done, total, className }: FamilyMemberProps) {
+export function FamilyMember({ name, color, src, done, total, className }: FamilyMemberProps) {
   const { t } = useTranslation();
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
   return (
     <div className={clsx('oc-member', className)} data-person={color || undefined}>
-      <Avatar name={name} color={color} size="sm" />
+      <Avatar name={name} color={color} size="sm" src={src} />
       <span className="oc-member__n" aria-hidden>{name}</span>
       <span className="oc-member__bar" aria-hidden>
         <i style={{ width: `${pct}%` }} />

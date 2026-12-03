@@ -469,6 +469,20 @@ func set(list []int64) map[int64]bool {
 	return m
 }
 
+func removePersonPhotoTool() *Tool {
+	return &Tool{
+		Name:        "remove_person_photo",
+		Covers:      []string{"DELETE /users/{}/photo"},
+		Title:       "Remove a person's photo",
+		Description: "Delete the profile photo a parent set for someone. Photos can only be added in the app.",
+		Schema:      obj(map[string]any{"id": integer("Person id.")}, "id"),
+		Run: func(ctx context.Context, c *caller, a Args) (any, error) {
+			id, _ := a.Int("id")
+			return c.do(ctx, http.MethodDelete, fmt.Sprintf("/users/%d/photo", id), nil, nil)
+		},
+	}
+}
+
 func updatePersonTool() *Tool {
 	return &Tool{
 		Name:   "update_person",

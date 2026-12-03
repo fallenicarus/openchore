@@ -957,6 +957,19 @@
       "layout_listHelp": "Aufgaben in einer Liste, mit Zeiten und Details.",
       "layout_gridHelp": "Große Karten nebeneinander, gut auf dem Tablet zu tippen.",
       "layout_bigHelp": "Ein riesiger Knopf pro Aufgabe mit Bild und wenig Text. Ideal für Kinder, die noch nicht lesen.",
+      "fieldPhoto": "Foto",
+      "photoAdd": "Foto hinzufügen",
+      "photoChange": "Foto ändern",
+      "photoRemove": "Foto entfernen",
+      "photoConfirmRemove": "Foto von {{name}} entfernen?",
+      "photoHelp": "Wird sofort gespeichert. Die Person kann zu einem erzeugten Bild und zurück wechseln; nur Eltern können ein Foto hinzufügen oder entfernen.",
+      "photoAfterCreate": "Für ein Foto zuerst die Person anlegen und dann bearbeiten.",
+      "photoCropTitle": "Foto ausrichten",
+      "photoCropArea": "Fotoposition: ziehen oder Pfeiltasten verwenden",
+      "photoZoom": "Zoom",
+      "photoSave": "Foto verwenden",
+      "photoUnreadable": "Die Datei konnte nicht als Bild gelesen werden. Versuche JPEG oder PNG.",
+      "photoFailed": "Das Foto konnte nicht gespeichert werden.",
       "fieldBehaviours": "Verhalten sehen",
       "fieldBehavioursHelp": "Zeigt die Verhalten und ihre Punkte auf dem Heute-Bildschirm. Anfragen sind möglich; du genehmigst sie."
     }
@@ -1220,6 +1233,7 @@
       "you": "Du"
     },
     "me": {
+      "picturePhoto": "Dein Foto",
       "changePicture": "Bild ändern",
       "changePin": "PIN ändern",
       "color": "Deine Farbe",

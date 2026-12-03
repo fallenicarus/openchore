@@ -142,6 +142,8 @@ export interface User {
   id: number;
   name: string;
   avatar_url: string;
+  /** A picture a parent set for them; avatar_url is the one on show. */
+  photo_url?: string;
   role: 'admin' | 'child';
   age?: number;
   theme: Theme;

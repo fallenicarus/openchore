@@ -1,13 +1,13 @@
 services:
   api:
-    image: ghcr.io/liftedkilt/openchore/api:latest
+    image: ghcr.io/fallenicarus/openchore/api:latest
     build:
       context: .
       dockerfile: Containerfile
     container_name: openchore-api
     restart: unless-stopped
     environment:
-      - TZ=America/Los_Angeles
+      - TZ=America/New_York
       - CONFIG_PATH=/app/config/config.yaml
       # Optional AI and read-aloud audio: both are off unless a base URL is
       # set. Any OpenAI-compatible server works; see docs/ai.md.
@@ -30,7 +30,7 @@ services:
       start_period: 10s
 
   web:
-    image: ghcr.io/liftedkilt/openchore/web:latest
+    image: ghcr.io/fallenicarus/openchore/web:latest
     build:
       context: ./web
       dockerfile: Containerfile

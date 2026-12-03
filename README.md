@@ -8,11 +8,9 @@ A self-hosted family chore tracker for the kitchen wall. Kids earn points,
 keep streaks and spend points in a rewards store. Parents set the rules once
 and stop nagging.
 
-[![Release](https://img.shields.io/github/v/release/liftedkilt/openchore)](https://github.com/liftedkilt/openchore/releases)
-[![Build](https://github.com/liftedkilt/openchore/actions/workflows/build.yml/badge.svg)](https://github.com/liftedkilt/openchore/actions/workflows/build.yml)
+[![Build](https://github.com/fallenicarus/openchore/actions/workflows/build.yml/badge.svg)](https://github.com/fallenicarus/openchore/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[**Website**](https://liftedkilt.github.io/openchore/) ·
 [**Quick start**](#quick-start) ·
 [**Screenshots**](#a-look-around) ·
 [**Docs**](#documentation)
@@ -49,7 +47,7 @@ front of them.
 You need [Docker](https://docs.docker.com/get-docker/).
 
 ```bash
-git clone https://github.com/liftedkilt/openchore.git
+git clone https://github.com/fallenicarus/openchore.git
 cd openchore
 docker compose up -d
 ```
@@ -58,9 +56,12 @@ Open **http://localhost:8080**. A setup wizard walks you through adding
 parents and kids, picking skins and choosing a few starter chores. That takes
 about five minutes.
 
+**Using Portainer?** Paste [`compose.portainer.yaml`](compose.portainer.yaml) into a
+new stack. It needs no local files.
+
 > [!TIP]
 > **Set your time zone.** Deadlines and morning/evening chores depend on it.
-> Change `TZ=America/Los_Angeles` in `compose.yaml` to
+> Change `TZ=America/New_York` in `compose.yaml` to
 > [your zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)
 > before you start.
 

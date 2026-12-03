@@ -278,7 +278,7 @@ but the invite.
 ```yaml
 services:
   hub:
-    image: ghcr.io/liftedkilt/openchore/api:latest
+    image: ghcr.io/fallenicarus/openchore/api:latest
     entrypoint: ["openchore-hub"]
     restart: unless-stopped
     environment:

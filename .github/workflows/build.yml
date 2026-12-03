@@ -66,8 +66,23 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
 
+  test-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install frontend dependencies
+        run: cd web && npm ci
+
+      - name: Run frontend unit tests
+        run: cd web && npm test
+
   build-api:
-    needs: [test, test-e2e]
+    needs: [test, test-e2e, test-web]
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
@@ -104,7 +119,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
 
   build-web:
-    needs: [test, test-e2e]
+    needs: [test, test-e2e, test-web]
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:

@@ -956,7 +956,9 @@
       "layout_big": "Große Knöpfe (kleine Kinder)",
       "layout_listHelp": "Aufgaben in einer Liste, mit Zeiten und Details.",
       "layout_gridHelp": "Große Karten nebeneinander, gut auf dem Tablet zu tippen.",
-      "layout_bigHelp": "Ein riesiger Knopf pro Aufgabe mit Bild und wenig Text. Ideal für Kinder, die noch nicht lesen."
+      "layout_bigHelp": "Ein riesiger Knopf pro Aufgabe mit Bild und wenig Text. Ideal für Kinder, die noch nicht lesen.",
+      "fieldBehaviours": "Verhalten sehen",
+      "fieldBehavioursHelp": "Zeigt die Verhalten und ihre Punkte auf dem Heute-Bildschirm. Anfragen sind möglich; du genehmigst sie."
     }
   },
   "common": {
@@ -1863,6 +1865,32 @@
     "undo": "Rückgängig",
     "failed": "Konnte nicht speichern. Versuch es nochmal.",
     "panelTitle": "Verhalten",
-    "panelPerson": "Für wen?"
+    "panelPerson": "Für wen?",
+    "requests": {
+      "title": "Verhaltensanfragen",
+      "cardLabel": "{{title}} für {{name}}",
+      "approve": "Genehmigen",
+      "decline": "Ablehnen",
+      "addNote": "Notiz hinzufügen",
+      "noteLabel": "Notiz für {{name}} (optional)",
+      "nowWorth": "Jetzt {{points}} wert. Beim Genehmigen zählt der angefragte Wert.",
+      "removed": "Dieses Verhalten wurde inzwischen entfernt."
+    },
+    "mine": {
+      "listLabel": "Verhalten und ihre Punkte",
+      "confirm": "Einen Erwachsenen um {{name}} ({{points}}) bitten?",
+      "ask": "Anfragen",
+      "title": "Meine Anfragen",
+      "waiting_one": "{{count}} wartet",
+      "waiting_other": "{{count}} warten",
+      "note": "Notiz: {{note}}",
+      "cancelLabel": "Anfrage abbrechen: {{name}}",
+      "status": {
+        "pending": "Wartet",
+        "approved": "Genehmigt",
+        "declined": "Abgelehnt",
+        "undone": "Rückgängig gemacht"
+      }
+    }
   }
 }

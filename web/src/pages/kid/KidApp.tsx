@@ -24,6 +24,7 @@ import { OwnTasksSheet } from './OwnTasksSheet';
 import { CelebrationLayer } from './CelebrationLayer';
 import { LayoutSwitch } from './ChoreTiles';
 import { ParentPanel } from './ParentPanel';
+import { BehaviourCard } from './BehaviourCard';
 import { FarmSheet } from './farm/FarmSheet';
 import { LeaderboardSheet } from './board/Leaderboard';
 import { choreDomId } from './ChoreItem';
@@ -247,13 +248,15 @@ export const KidApp: React.FC = () => {
               onBoard={() => setBoardOpen(true)}
               layout={layout}
               layoutSwitch={canSwitch ? <LayoutSwitch value={layout === 'grid' ? 'grid' : 'list'} onChange={switchLayout} /> : undefined}
-              parentPanel={isAdmin ? (
+              panel={isAdmin ? (
                 <ParentPanel
                   me={user}
                   showBehaviours={display.behaviours_on_today}
                   refreshKey={resumeKey}
                   onChanged={() => { data.refreshAll(); }}
                 />
+              ) : user.behaviours_visible ? (
+                <BehaviourCard key={user.id} me={user} refreshKey={resumeKey} onChanged={() => { data.refreshAll(); }} />
               ) : undefined}
             />
           )} />

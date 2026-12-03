@@ -113,6 +113,23 @@ export interface DisplaySettings {
 }
 
 /** A parent-defined behaviour worth a fixed number of points (negative for misbehaviour). */
+export interface BehaviourRequest {
+  id: number;
+  user_id: number;
+  behaviour_id?: number;
+  /** The behaviour's name and points when it was asked for; approving applies these. */
+  name: string;
+  points: number;
+  status: 'pending' | 'approved' | 'declined';
+  parent_note: string;
+  created_at: string;
+  decided_at?: string;
+  /** What the behaviour is worth now; absent once it's deleted. */
+  current_points?: number;
+  /** Approved, then the points were undone from the history. */
+  undone: boolean;
+}
+
 export interface Behaviour {
   id: number;
   name: string;
@@ -133,6 +150,8 @@ export interface User {
   paused: boolean;
   /** How their Today screen lays out chores; set by a parent. */
   today_layout?: TodayLayout;
+  /** Sees the behaviour list on their own screens and can ask for one. */
+  behaviours_visible?: boolean;
   has_pin: boolean;
   // Digits in the PIN, so the PIN pad submits on the last one. Absent when
   // there's no PIN or it was set before lengths were recorded.

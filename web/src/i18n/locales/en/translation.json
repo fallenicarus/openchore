@@ -956,7 +956,9 @@
       "layout_big": "Big buttons (little kids)",
       "layout_listHelp": "Chores grouped in a list, with times and details.",
       "layout_gridHelp": "Big cards side by side, easy to tap on a tablet.",
-      "layout_bigHelp": "One huge button per chore with its picture and few words. Best for kids who don't read yet."
+      "layout_bigHelp": "One huge button per chore with its picture and few words. Best for kids who don't read yet.",
+      "fieldBehaviours": "See behaviours",
+      "fieldBehavioursHelp": "Shows the behaviours and their points on their Today screen. They can ask for one; you approve it."
     }
   },
   "common": {
@@ -1863,6 +1865,32 @@
     "undo": "Undo",
     "failed": "Couldn't save. Try again.",
     "panelTitle": "Behaviours",
-    "panelPerson": "Who for?"
+    "panelPerson": "Who for?",
+    "requests": {
+      "title": "Behaviour requests",
+      "cardLabel": "{{title}} for {{name}}",
+      "approve": "Approve",
+      "decline": "Decline",
+      "addNote": "Add a note",
+      "noteLabel": "Note for {{name}} (optional)",
+      "nowWorth": "Now worth {{points}}. Approving gives the value asked for.",
+      "removed": "This behaviour has since been removed."
+    },
+    "mine": {
+      "listLabel": "Behaviours and their points",
+      "confirm": "Ask a grown-up for {{name}} ({{points}})?",
+      "ask": "Ask",
+      "title": "My requests",
+      "waiting_one": "{{count}} waiting",
+      "waiting_other": "{{count}} waiting",
+      "note": "Note: {{note}}",
+      "cancelLabel": "Cancel request: {{name}}",
+      "status": {
+        "pending": "Waiting",
+        "approved": "Approved",
+        "declined": "Declined",
+        "undone": "Undone"
+      }
+    }
   }
 }

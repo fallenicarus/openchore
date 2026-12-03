@@ -1,0 +1,16 @@
+.what { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.points { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.changed { margin: 0; font-size: 13px; color: var(--ink-muted); }
+.addNote {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}

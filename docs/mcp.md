@@ -66,7 +66,8 @@ how the person screens are set up.
 manual adjustments, behaviours (`list_behaviours`, `create_behaviour`,
 `update_behaviour`, `delete_behaviour`, `apply_behaviour`: a fixed list of good
 and bad behaviours worth set points, given in one call and undone with
-`undo_points_entry`), decay, rewards with per-kid visibility and prices,
+`undo_points_entry`), kids' behaviour requests (`list_behaviour_requests`,
+`approve_behaviour_request`, `decline_behaviour_request`), decay, rewards with per-kid visibility and prices,
 redemptions, savings goals, streak milestones.
 
 **Farm pets**: turn them on or off, see every animal and its mood, remove an

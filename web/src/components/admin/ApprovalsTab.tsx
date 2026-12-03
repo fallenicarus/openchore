@@ -2,22 +2,27 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api';
 import { Icon } from '../../design';
-import type { PendingCompletion, User } from '../../types';
+import type { BehaviourRequest, PendingCompletion, User } from '../../types';
 import { ApprovalList } from './ApprovalList';
+import { RequestList } from '../Behaviours/RequestList';
 import ui from './ui.module.css';
 
 export const ApprovalsTab: React.FC<{ onCountChange: (count: number) => void }> = ({ onCountChange }) => {
   const { t } = useTranslation();
   const [pending, setPending] = useState<PendingCompletion[]>([]);
+  const [requests, setRequests] = useState<BehaviourRequest[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
-      const [data, u] = await Promise.all([api.chores.listPending(), api.users.list().catch(() => [] as User[])]);
+      const [data, asked, u] = await Promise.all([
+        api.chores.listPending(), api.behaviours.pendingRequests().catch(() => [] as BehaviourRequest[]), api.users.list().catch(() => [] as User[]),
+      ]);
       setPending(data);
+      setRequests(asked);
       setUsers(u);
-      onCountChange(data.length);
+      onCountChange(data.length + asked.length);
     } catch (e) {
       console.error(e);
     } finally {
@@ -38,13 +43,21 @@ export const ApprovalsTab: React.FC<{ onCountChange: (count: number) => void }> 
         </div>
       </div>
 
-      {pending.length === 0 ? (
+      {pending.length === 0 && requests.length === 0 ? (
         <div className={ui.empty}>
           <Icon name="check" />
           <p>{t('admin.approvalsTab.emptyState')}</p>
         </div>
       ) : (
-        <ApprovalList pending={pending} users={users} onChanged={load} />
+        <>
+          {pending.length > 0 && <ApprovalList pending={pending} users={users} onChanged={load} />}
+          {requests.length > 0 && (
+            <>
+              <h3 className={ui.pageSub}>{t('behaviours.requests.title')}</h3>
+              <RequestList requests={requests} users={users} onChanged={load} />
+            </>
+          )}
+        </>
       )}
     </div>
   );

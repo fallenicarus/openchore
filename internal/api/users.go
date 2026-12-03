@@ -61,6 +61,8 @@ type createUserRequest struct {
 	// TodayLayout is list, grid or big (see model.TodayLayout*); empty keeps
 	// the current one (list for a new profile).
 	TodayLayout string `json:"today_layout"`
+	// BehavioursVisible: omitted keeps the current value (off for a new profile).
+	BehavioursVisible *bool `json:"behaviours_visible"`
 	// Pin sets an initial profile PIN on create. Required for admin profiles,
 	// which must always have a PIN or a linked account.
 	Pin string `json:"pin"`
@@ -108,6 +110,8 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Theme:       req.Theme,
 		Color:       req.Color, // empty: the store assigns the next free colour
 		TodayLayout: req.TodayLayout,
+
+		BehavioursVisible: req.BehavioursVisible != nil && *req.BehavioursVisible,
 	}
 	if req.Pin != "" {
 		hash, err := bcrypt.GenerateFromPassword([]byte(req.Pin), bcrypt.DefaultCost)
@@ -200,6 +204,13 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if err := h.store.UpdateUser(r.Context(), existing); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update user")
 		return
+	}
+	if req.BehavioursVisible != nil {
+		if err := h.store.SetBehavioursVisible(r.Context(), existing.ID, *req.BehavioursVisible); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to update user")
+			return
+		}
+		existing.BehavioursVisible = *req.BehavioursVisible
 	}
 	if roleChanged {
 		// Sessions carry no role, but revoke them anyway so a demoted admin's

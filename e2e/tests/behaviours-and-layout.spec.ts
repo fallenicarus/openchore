@@ -52,6 +52,64 @@ test.describe('Behaviours', () => {
   });
 });
 
+test.describe('Behaviour requests', () => {
+  test('a kid asks, a parent approves with a note, and the kid sees it', async ({ page }) => {
+    const lily = await userId(page, 'Lily');
+    const admin = await authHeaders(1);
+    await page.request.post('/api/behaviours', { headers: admin, data: { name: 'E2E Helped', points: 6 } });
+    const balance = async () => (await (await page.request.get(`/api/users/${lily}/points`)).json()).balance as number;
+
+    // Switched on in Manage, People.
+    await loginAsAdmin(page);
+    await openAdminTab(page, 'People');
+    await page.getByText('Lily', { exact: true }).first()
+      .locator('xpath=ancestor::*[.//button[@aria-label="Edit user"]][1]')
+      .getByRole('button', { name: 'Edit user' }).click();
+    await page.getByLabel('See behaviours').check();
+    await page.getByRole('button', { name: /Update/ }).click();
+    await expect(page.getByLabel('See behaviours')).toHaveCount(0);
+
+    await selectUser(page, 'Lily');
+    const before = await balance();
+    await page.getByRole('button', { name: /^Behaviours/ }).click();
+    await page.getByRole('button', { name: 'E2E Helped +6' }).click();
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(page.getByText('Waiting', { exact: true })).toBeVisible();
+    await page.screenshot({ path: 'test-results/kid-waiting.png', fullPage: true });
+    expect(await balance()).toBe(before);
+
+    await page.context().clearCookies();
+    await page.goto('/login');
+    await profileButton(page, 'Alex').click();
+    await enterPin(page, SEEDED_PINS[1]);
+    await page.waitForURL('/');
+    const card = page.getByRole('article', { name: 'E2E Helped for Lily' });
+    await card.getByRole('button', { name: 'Add a note' }).click();
+    await card.getByLabel(/Note for Lily/).fill('Nice work');
+    await page.screenshot({ path: 'test-results/parent-today.png', fullPage: true });
+    await page.getByRole('button', { name: 'Manage' }).click();
+    await openAdminTab(page, /^Approvals/i);
+    await expect(card).toBeVisible();
+    await card.getByRole('button', { name: 'Add a note' }).click();
+    await card.getByLabel(/Note for Lily/).fill('Nice work');
+    await page.screenshot({ path: 'test-results/manage-approvals.png', fullPage: true });
+    await card.getByRole('button', { name: 'Approve' }).click();
+    await expect(card).toHaveCount(0);
+    expect(await balance()).toBe(before + 6);
+
+    await page.context().clearCookies();
+    await selectUser(page, 'Lily');
+    await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+    await expect(page.getByText('Note: Nice work')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: 'test-results/kid-approved-phone.png' });
+    await page.request.put(`/api/users/${lily}`, { headers: admin, data: { behaviours_visible: false } });
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('button', { name: /^Behaviours/ })).toHaveCount(0);
+  });
+});
+
 test.describe('Today layouts', () => {
   test('a parent sets Big buttons for a kid; the kid sees tiles', async ({ page }) => {
     const noah = await userId(page, 'Noah');

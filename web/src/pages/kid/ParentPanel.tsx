@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { api } from '../../api';
-import type { Behaviour, PendingCompletion, User } from '../../types';
+import type { Behaviour, BehaviourRequest, PendingCompletion, User } from '../../types';
 import { Avatar, isPersonColor } from '../../design';
 import { ApprovalList } from '../../components/admin/ApprovalList';
 import { BehaviourChips } from '../../components/Behaviours/BehaviourChips';
+import { RequestList } from '../../components/Behaviours/RequestList';
 import s from './ParentPanel.module.css';
 
 const SHOWN = 3;
@@ -25,6 +26,7 @@ interface Props {
 export function ParentPanel({ me, showBehaviours, refreshKey, onChanged }: Props) {
   const { t } = useTranslation();
   const [pending, setPending] = useState<PendingCompletion[] | null>(null);
+  const [requests, setRequests] = useState<BehaviourRequest[]>([]);
   const [people, setPeople] = useState<User[]>([]);
   const [behaviours, setBehaviours] = useState<Behaviour[]>([]);
   const [expanded, setExpanded] = useState(false);
@@ -32,6 +34,7 @@ export function ParentPanel({ me, showBehaviours, refreshKey, onChanged }: Props
 
   const loadPending = useCallback(() => {
     api.chores.listPending().then(setPending).catch(() => setPending(prev => prev ?? []));
+    api.behaviours.pendingRequests().then(setRequests).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -53,7 +56,7 @@ export function ParentPanel({ me, showBehaviours, refreshKey, onChanged }: Props
   const waiting = pending ?? [];
   const shown = expanded ? waiting : waiting.slice(0, SHOWN);
   const behavioursOn = showBehaviours && behaviours.length > 0 && !!target;
-  if (waiting.length === 0 && !behavioursOn) return null;
+  if (waiting.length === 0 && requests.length === 0 && !behavioursOn) return null;
 
   return (
     <div className={s.panel}>
@@ -71,6 +74,18 @@ export function ParentPanel({ me, showBehaviours, refreshKey, onChanged }: Props
               {expanded ? t('kid.parent.showFewer') : t('kid.parent.showAll', { count: waiting.length })}
             </button>
           )}
+        </section>
+      )}
+
+      {requests.length > 0 && (
+        <section className={s.card} aria-labelledby="parent-requests">
+          <div className={s.head}>
+            <h2 className={s.title} id="parent-requests">
+              {t('behaviours.requests.title')} <span className={s.count}>{requests.length}</span>
+            </h2>
+            <Link className={s.link} to="/admin/dashboard?tab=approvals">{t('kid.parent.manage')}</Link>
+          </div>
+          <RequestList requests={requests} users={people} onChanged={() => { loadPending(); onChanged(); }} />
         </section>
       )}
 

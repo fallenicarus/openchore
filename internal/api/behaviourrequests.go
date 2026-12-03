@@ -52,6 +52,8 @@ func (h *BehaviourHandler) CreateMyRequest(w http.ResponseWriter, r *http.Reques
 	}
 	var req struct {
 		BehaviourID int64 `json:"behaviour_id"`
+		// Points, if sent, is the value the person was shown.
+		Points *int `json:"points"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -64,6 +66,10 @@ func (h *BehaviourHandler) CreateMyRequest(w http.ResponseWriter, r *http.Reques
 	}
 	if b == nil {
 		writeError(w, http.StatusNotFound, "behaviour not found")
+		return
+	}
+	if req.Points != nil && *req.Points != b.Points {
+		writeError(w, http.StatusConflict, "the points for that behaviour just changed, check and ask again")
 		return
 	}
 	id, err := h.store.CreateBehaviourRequest(r.Context(), u.ID, b)

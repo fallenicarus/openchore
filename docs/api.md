@@ -183,6 +183,11 @@ Requires an authenticated caller with the `admin` role.
 | `GET` `POST` | `/api/behaviours` | List / create behaviours (`name`, signed `points`, `sort_order`) |
 | `PUT` `DELETE` | `/api/behaviours/{id}` | Update / delete a behaviour; points already given keep their history row |
 | `POST` | `/api/behaviours/{id}/apply` | Give `user_id` the behaviour's points (optional `note`); writes a `behaviour` ledger row that Undo in the history can cancel |
+| `GET` | `/api/behaviour-requests/pending` | Behaviours people have asked for, with `current_points` (absent once the behaviour is deleted) |
+| `POST` | `/api/behaviour-requests/{id}/approve` · `/decline` | Decide a waiting request (optional `note`, shown to the person); approving applies the requested `points` |
+| `GET` | `/api/me/behaviours` | Signed-in person with `behaviours_visible`: the behaviour list |
+| `GET` `POST` | `/api/me/behaviour-requests` | Their waiting and recently decided requests / ask for one (`behaviour_id`, optional `points` seen: 409 if it changed; at most 10 waiting) |
+| `DELETE` | `/api/me/behaviour-requests/{id}` | Cancel their own waiting request |
 | `GET` `PUT` | `/api/admin/users/{id}/decay` | Per-user decay configuration |
 | `GET` | `/api/rewards/all` | All rewards, including hidden ones |
 | `POST` | `/api/rewards` | Create a reward |

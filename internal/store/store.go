@@ -1329,10 +1329,17 @@ func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	paused := boolToInt(u.Paused)
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE users SET name=?, avatar_url=?, role=?, age=?, theme=?, line_color=?, color=?, paused=?,
-		        today_layout = CASE WHEN ? = '' THEN today_layout ELSE ? END,
-		        behaviours_visible = ?
+		        today_layout = CASE WHEN ? = '' THEN today_layout ELSE ? END
 		 WHERE id=?`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.BehavioursVisible, u.ID)
+		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.TodayLayout, u.ID)
+	return err
+}
+
+// SetBehavioursVisible sets whether a person sees behaviours. It's apart from
+// UpdateUser so that a profile change they make themselves, saving a row read
+// earlier, can't undo a parent switching it off.
+func (s *Store) SetBehavioursVisible(ctx context.Context, userID int64, on bool) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE users SET behaviours_visible = ? WHERE id = ?`, on, userID)
 	return err
 }
 

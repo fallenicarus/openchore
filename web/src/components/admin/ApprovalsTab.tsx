@@ -17,7 +17,7 @@ export const ApprovalsTab: React.FC<{ onCountChange: (count: number) => void }> 
   const load = useCallback(async () => {
     try {
       const [data, asked, u] = await Promise.all([
-        api.chores.listPending(), api.behaviours.pendingRequests(), api.users.list().catch(() => [] as User[]),
+        api.chores.listPending(), api.behaviours.pendingRequests().catch(() => [] as BehaviourRequest[]), api.users.list().catch(() => [] as User[]),
       ]);
       setPending(data);
       setRequests(asked);

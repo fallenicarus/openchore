@@ -78,6 +78,12 @@ A signed-in parent can also apply behaviours from their own **Today** screen.
 To keep them on the Points tab only, turn off **Manage → Settings → Person
 screens → Show behaviours on a parent's Today screen**.
 
+To let a kid see the list, edit them in **Manage → People** and turn on **See
+behaviours** (off by default). Their Today screen gets a Behaviours card where
+they can ask for one. You approve or decline on your Today screen or in
+**Manage → Approvals**, with an optional note they'll see. Points change only
+when you approve, at the value shown when they asked.
+
 ## Quick start
 
 You need [Docker](https://docs.docker.com/get-docker/).

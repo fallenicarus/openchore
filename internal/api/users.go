@@ -200,13 +200,17 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if req.TodayLayout != "" {
 		existing.TodayLayout = req.TodayLayout
 	}
-	if req.BehavioursVisible != nil {
-		existing.BehavioursVisible = *req.BehavioursVisible
-	}
 
 	if err := h.store.UpdateUser(r.Context(), existing); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update user")
 		return
+	}
+	if req.BehavioursVisible != nil {
+		if err := h.store.SetBehavioursVisible(r.Context(), existing.ID, *req.BehavioursVisible); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to update user")
+			return
+		}
+		existing.BehavioursVisible = *req.BehavioursVisible
 	}
 	if roleChanged {
 		// Sessions carry no role, but revoke them anyway so a demoted admin's

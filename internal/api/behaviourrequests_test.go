@@ -52,6 +52,9 @@ func TestBehaviourSwitchGatesKidRoutes(t *testing.T) {
 	denied() // off by default
 	env.showBehaviours(t, kid, true)
 	env.expectStatus(t, "GET", "/api/me/behaviours", nil, childHeaders(kid), http.StatusOK).Body.Close()
+	// A kid's own profile change leaves it alone.
+	env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d/theme", kid), map[string]any{"theme": "blocks"}, childHeaders(kid), http.StatusOK).Body.Close()
+	env.expectStatus(t, "GET", "/api/me/behaviours", nil, childHeaders(kid), http.StatusOK).Body.Close()
 	// An unrelated edit keeps the switch.
 	env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d", kid), map[string]any{"name": "Kid B"}, adminHeaders(), http.StatusOK).Body.Close()
 	r := env.ask(t, kid, bid)
@@ -152,6 +155,8 @@ func TestBehaviourRequestCapAndCancel(t *testing.T) {
 	for range model.MaxPendingBehaviourRequests {
 		last = env.ask(t, kid, bid)
 	}
+	// A value the person saw that is out of date files nothing.
+	env.expectStatus(t, "POST", "/api/me/behaviour-requests", map[string]any{"behaviour_id": bid, "points": 9}, childHeaders(other), http.StatusConflict).Body.Close()
 	body := map[string]any{"behaviour_id": bid}
 	env.expectStatus(t, "POST", "/api/me/behaviour-requests", body, childHeaders(kid), http.StatusConflict).Body.Close()
 	env.ask(t, other, bid) // the cap is per person

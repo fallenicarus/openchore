@@ -29,7 +29,7 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
   const [behaviours, setBehaviours] = useState<Behaviour[]>([]);
   const [requests, setRequests] = useState<BehaviourRequest[]>([]);
   const [open, setOpen] = useState(() => readOpen(me.id));
-  const [asking, setAsking] = useState<Behaviour | null>(null);
+  const [askingId, setAskingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const seen = useRef<string | null>(null);
@@ -57,11 +57,14 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
     return () => clearInterval(id);
   }, [load]);
 
+  // Looked up each time, so the question shows what the behaviour is worth now.
+  const asking = behaviours.find(b => b.id === askingId);
+
   if (behaviours.length === 0 && requests.length === 0) return null;
 
   const toggle = () => {
     setOpen(!open);
-    setAsking(null);
+    setAskingId(null);
     try { localStorage.setItem(openKey(me.id), open ? '0' : '1'); } catch { /* storage blocked */ }
   };
 
@@ -70,7 +73,7 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
     setError('');
     try {
       await action();
-      setAsking(null);
+      setAskingId(null);
     } catch (e) {
       setError(e instanceof APIError ? e.message : t('behaviours.failed'));
     }
@@ -100,7 +103,7 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
                 className={clsx(chips.chip, b.points > 0 ? chips.good : chips.bad)}
                 aria-pressed={asking?.id === b.id}
                 disabled={busy}
-                onClick={() => { setAsking(b); setError(''); }}
+                onClick={() => { setAskingId(b.id); setError(''); }}
               >
                 <span>{b.name}</span>
                 <span className={chips.pts}>{signedPoints(b.points)}</span>
@@ -110,10 +113,10 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
           {asking && (
             <div className={s.confirm}>
               <p>{t('behaviours.mine.confirm', { name: asking.name, points: signedPoints(asking.points) })}</p>
-              <button type="button" className={clsx(s.button, s.primary)} disabled={busy} onClick={() => run(() => api.behaviours.ask(asking.id))}>
+              <button type="button" className={clsx(s.button, s.primary)} disabled={busy} onClick={() => run(() => api.behaviours.ask(asking.id, asking.points))}>
                 {t('behaviours.mine.ask')}
               </button>
-              <button type="button" className={s.button} onClick={() => setAsking(null)}>{t('behaviours.cancel')}</button>
+              <button type="button" className={s.button} onClick={() => setAskingId(null)}>{t('behaviours.cancel')}</button>
             </div>
           )}
           {error && <p className={s.error} role="alert">{error}</p>}

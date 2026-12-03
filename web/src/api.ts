@@ -285,8 +285,8 @@ export const api = {
     // A signed-in person with behaviours switched on: the list and their requests.
     mine: () => fetchWithAuth<Behaviour[]>('/me/behaviours'),
     myRequests: () => fetchWithAuth<BehaviourRequest[]>('/me/behaviour-requests'),
-    ask: (behaviourId: number) =>
-      fetchWithAuth<BehaviourRequest>('/me/behaviour-requests', { method: 'POST', body: JSON.stringify({ behaviour_id: behaviourId }) }),
+    ask: (behaviourId: number, points: number) =>
+      fetchWithAuth<BehaviourRequest>('/me/behaviour-requests', { method: 'POST', body: JSON.stringify({ behaviour_id: behaviourId, points }) }),
     cancelRequest: (id: number) => fetchWithAuth<void>(`/me/behaviour-requests/${id}`, { method: 'DELETE' }),
     // Parents.
     pendingRequests: () => fetchWithAuth<BehaviourRequest[]>('/behaviour-requests/pending'),

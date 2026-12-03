@@ -1,14 +1,21 @@
-# For a Portainer stack (Web editor): uses the published images only, so it
-# needs no checkout, build or local config folder. The setup wizard runs on
-# first start. See compose.yaml for the optional AI and read-aloud services.
+# For the "openchore-fork" Portainer stack (Web editor) on Synology: uses the
+# published images, so it needs no checkout or build. It runs on port 8090,
+# beside a base OpenChore stack on 8080. Create both folders under
+# /volume1/docker/openchore-fork/ before deploying. config/config.yaml is
+# optional and only read into an empty database; without it the setup wizard
+# runs. See compose.yaml for the optional AI and read-aloud services.
 services:
   api:
     image: ghcr.io/fallenicarus/openchore/api:latest
+    container_name: openchore-fork-api
     restart: unless-stopped
     environment:
       - TZ=America/New_York
+      - CONFIG_PATH=/app/config/config.yaml
+      - DB_PATH=/data/openchore.db
     volumes:
-      - openchore-data:/data
+      - /volume1/docker/openchore-fork/openchore-data:/data
+      - /volume1/docker/openchore-fork/config:/app/config:ro
     expose:
       - "8080"
     healthcheck:
@@ -20,12 +27,10 @@ services:
 
   web:
     image: ghcr.io/fallenicarus/openchore/web:latest
+    container_name: openchore-fork-web
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${WEB_PORT:-8090}:80"
     depends_on:
       api:
         condition: service_healthy
-
-volumes:
-  openchore-data:

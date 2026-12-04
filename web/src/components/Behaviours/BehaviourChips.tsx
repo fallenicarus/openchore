@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { api, APIError } from '../../api';
 import type { Behaviour, PointTransaction } from '../../types';
+import { Points, withPoints } from './Points';
+import { signedPoints } from './signedPoints';
 import s from './BehaviourChips.module.css';
 
 interface Props {
@@ -14,11 +15,6 @@ interface Props {
 }
 
 interface Applied { tx: PointTransaction; name: string }
-
-/** "+5" / "−10" (a real minus sign). */
-export function signedPoints(n: number): string {
-  return n > 0 ? `+${n}` : `−${Math.abs(n)}`;
-}
 
 /**
  * One tap per behaviour: writes a ledger row for the person straight away,
@@ -73,20 +69,20 @@ export const BehaviourChips: React.FC<Props> = ({ behaviours, userId, userName, 
           <button
             key={b.id}
             type="button"
-            className={clsx(s.chip, b.points > 0 ? s.good : s.bad)}
+            className={s.chip}
             disabled={busy !== null}
             onClick={() => apply(b)}
             aria-label={t('behaviours.applyLabel', { name: b.name, points: signedPoints(b.points), person: userName })}
           >
             <span>{b.name}</span>
-            <span className={s.pts} aria-hidden>{signedPoints(b.points)}</span>
+            <span aria-hidden><Points value={b.points} /></span>
           </button>
         ))}
       </div>
       <div className={s.feedback} role="status">
         {applied && (
           <>
-            <span>{t('behaviours.applied', { points: signedPoints(applied.tx.amount), name: applied.name, person: userName })}</span>
+            <span>{withPoints(applied.tx.amount, points => t('behaviours.applied', { points, name: applied.name, person: userName }))}</span>
             <button type="button" className={s.undo} onClick={undo}>{t('behaviours.undo')}</button>
           </>
         )}

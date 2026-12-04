@@ -6,7 +6,7 @@ import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { api, APIError } from '../../api';
 import type { Behaviour, BehaviourRequest, User } from '../../types';
-import { signedPoints } from '../../components/Behaviours/BehaviourChips';
+import { Points, withPoints } from '../../components/Behaviours/Points';
 import chips from '../../components/Behaviours/BehaviourChips.module.css';
 import panel from './ParentPanel.module.css';
 import s from './BehaviourCard.module.css';
@@ -100,19 +100,19 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
               <button
                 key={b.id}
                 type="button"
-                className={clsx(chips.chip, b.points > 0 ? chips.good : chips.bad)}
+                className={chips.chip}
                 aria-pressed={asking?.id === b.id}
                 disabled={busy}
                 onClick={() => { setAskingId(b.id); setError(''); }}
               >
                 <span>{b.name}</span>
-                <span className={chips.pts}>{signedPoints(b.points)}</span>
+                <Points value={b.points} />
               </button>
             ))}
           </div>
           {asking && (
             <div className={s.confirm}>
-              <p>{t('behaviours.mine.confirm', { name: asking.name, points: signedPoints(asking.points) })}</p>
+              <p>{withPoints(asking.points, points => t('behaviours.mine.confirm', { name: asking.name, points }))}</p>
               <button type="button" className={clsx(s.button, s.primary)} disabled={busy} onClick={() => run(() => api.behaviours.ask(asking.id, asking.points))}>
                 {t('behaviours.mine.ask')}
               </button>
@@ -127,7 +127,7 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
                 {requests.map(r => (
                   <li key={r.id} className={s.request}>
                     <div className={s.what}>
-                      <span>{r.name} <strong>{signedPoints(r.points)}</strong></span>
+                      <span>{r.name} <Points value={r.points} /></span>
                       <span className={s.status}>{status(r)}</span>
                       {r.parent_note && <span className={s.note}>{t('behaviours.mine.note', { note: r.parent_note })}</span>}
                     </div>

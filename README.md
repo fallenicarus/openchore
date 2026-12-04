@@ -61,6 +61,13 @@ authors.
 | **Streak bar** on the kid's Today screen. | [spk-os](https://github.com/spk-os/openchore) |
 | **Today layouts:** List, Grid for tablets, or Big buttons for little kids. | [hernandos](https://github.com/hernandos/openchore) |
 
+Also new in this fork:
+
+- **Behaviours on kid accounts**, with requests a parent approves
+  ([how](#using-behaviours)).
+- **Quick account switcher** ([how](#switching-person)).
+- **Profile photos** set by parents ([how](#profile-photos)).
+
 ### Using behaviours
 
 1. Sign in as a parent and open **Manage → Points**.
@@ -70,6 +77,9 @@ authors.
    (`Hitting`, `-10`).
 4. Tap the behaviour on a person's card to apply it. **Undo** appears for a few
    seconds, and you can also undo it later from the points history.
+
+Points you give show in green with a smiling face. Points you take away show as
+a minus number with a sad face.
 
 Use the pencil or trash icon in the Behaviours list to edit or delete one.
 Points already given don't change.
@@ -83,6 +93,25 @@ behaviours** (off by default). Their Today screen gets a Behaviours card where
 they can ask for one. You approve or decline on your Today screen or in
 **Manage → Approvals**, with an optional note they'll see. Points change only
 when you approve, at the value shown when they asked.
+
+### Switching person
+
+Tap your picture or name on Today, Week, Rewards, Manage or Reports to open
+**Switch person**. People without a PIN switch in one tap; everyone else enters
+their PIN. **Wall display** signs out and opens the family wall. Give every
+parent a PIN.
+
+### Profile photos
+
+In **Manage → People**, a parent can add, change or remove a photo for anyone,
+dragging and zooming to crop it square. The server saves a new small JPEG
+without location data. The person can switch between the photo and the
+generated styles; the photo is kept.
+
+### Upgrading an existing install
+
+Back up your data folder before deploying: these features add database
+migrations 034 and 035.
 
 ## Quick start
 

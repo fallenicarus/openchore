@@ -9,7 +9,7 @@ import type { BehaviourRequest, User } from '../../types';
 import { PersonName } from '../admin/pickers';
 import ui from '../admin/ui.module.css';
 import list from '../admin/ApprovalList.module.css';
-import { signedPoints } from './BehaviourChips';
+import { Points, withPoints } from './Points';
 import s from './RequestList.module.css';
 
 interface Props {
@@ -49,12 +49,12 @@ export const RequestList: React.FC<Props> = ({ requests, users, onChanged }) => 
             <PersonName user={who} name={name} />
             <div className={s.what}>
               <h3 className={list.title}>{r.name}</h3>
-              <span className={s.points}>{signedPoints(r.points)}</span>
+              <Points value={r.points} />
             </div>
             {r.current_points == null ? (
               <p className={s.changed}>{t('behaviours.requests.removed')}</p>
             ) : r.current_points !== r.points && (
-              <p className={s.changed}>{t('behaviours.requests.nowWorth', { points: signedPoints(r.current_points) })}</p>
+              <p className={s.changed}>{withPoints(r.current_points, points => t('behaviours.requests.nowWorth', { points }))}</p>
             )}
             {note === undefined ? (
               <button type="button" className={s.addNote} onClick={() => setNotes(n => ({ ...n, [r.id]: '' }))}>

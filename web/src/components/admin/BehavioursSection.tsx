@@ -4,7 +4,8 @@ import { Pencil, Trash2, X } from 'lucide-react';
 import { api, APIError } from '../../api';
 import type { Behaviour } from '../../types';
 import { Icon } from '../../design';
-import { signedPoints } from '../Behaviours/BehaviourChips';
+import { Points } from '../Behaviours/Points';
+import { signedPoints } from '../Behaviours/signedPoints';
 import ui from './ui.module.css';
 
 interface Props {
@@ -117,7 +118,7 @@ export const BehavioursSection: React.FC<Props> = ({ behaviours, onChanged }) =>
             <div key={b.id} className={ui.row}>
               <div className={ui.rowMain}>
                 <span className={ui.rowTitle}>{b.name}</span>
-                <span className={ui.rowMeta}>{t('behaviours.pointsValue', { points: signedPoints(b.points) })}</span>
+                <span className={ui.rowMeta}><Points value={b.points}>{t('behaviours.pointsValue', { points: signedPoints(b.points) })}</Points></span>
               </div>
               <div className={ui.rowActions}>
                 <button

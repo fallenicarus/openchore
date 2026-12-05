@@ -32,6 +32,8 @@ export interface PersonDay {
 }
 
 const REFRESH_MS = 45_000;
+/** The longest the first paint waits to learn which wall to draw. */
+const WALL_WAIT_MS = 3_000;
 const MAX_CHART_LINES = 6;
 /** The most rows a door lists; fewer show when fewer whole rows fit. */
 const NEXT_ROWS = 4;
@@ -172,7 +174,8 @@ export const AmbientDashboard: React.FC = () => {
       const users: User[] = await api.users.list();
       const today = localDateStr(new Date());
       const results = await Promise.allSettled(users.filter((u) => !u.paused).map((u) => loadPerson(u, today)));
-      await wallRead;
+      // A slow answer must not hold up the chores; it applies when it lands.
+      await Promise.race([wallRead, new Promise((done) => setTimeout(done, WALL_WAIT_MS))]);
       setPeople(
         results
           .filter((r): r is PromiseFulfilledResult<PersonDay> => r.status === 'fulfilled')

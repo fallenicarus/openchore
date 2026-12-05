@@ -54,6 +54,7 @@ const (
 	bingMaxList   = 1 << 20
 	bingMaxCount  = 8
 	bingInterval  = 3 * time.Hour
+	bingRetry     = 10 * time.Minute
 	bingTimeout   = 30 * time.Second
 	bingIndexFile = "index.json"
 )
@@ -84,18 +85,19 @@ func NewBing(dir, baseURL string, transport http.RoundTripper, enabled func(cont
 // Start refreshes now and every few hours, and whenever Kick is called,
 // until ctx ends. It does nothing while Bing is not the chosen source.
 func (b *Bing) Start(ctx context.Context) {
-	ticker := time.NewTicker(bingInterval)
-	defer ticker.Stop()
 	for {
+		wait := bingInterval
 		if b.enabled(ctx) {
 			if err := b.Refresh(ctx); err != nil {
 				log.Printf("wallpaper: bing refresh: %v", err)
+				// The network may just not be up yet (a NAS rebooting).
+				wait = bingRetry
 			}
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-time.After(wait):
 		case <-b.kick:
 		}
 	}
@@ -236,10 +238,14 @@ func (b *Bing) file(id string) string { return filepath.Join(b.dir, id+".jpg") }
 // write replaces a cache file in one step, so readers never see half a file.
 func (b *Bing) write(name string, data []byte) error {
 	tmp := filepath.Join(b.dir, name+".tmp")
-	if err := os.WriteFile(tmp, data, 0o640); err != nil {
-		return err
+	err := os.WriteFile(tmp, data, 0o640)
+	if err == nil {
+		err = os.Rename(tmp, filepath.Join(b.dir, name))
 	}
-	return os.Rename(tmp, filepath.Join(b.dir, name))
+	if err != nil {
+		_ = os.Remove(tmp)
+	}
+	return err
 }
 
 func (b *Bing) load() {

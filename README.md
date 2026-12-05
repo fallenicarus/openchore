@@ -108,6 +108,19 @@ dragging and zooming to crop it square. The server saves a new small JPEG
 without location data. The person can switch between the photo and the
 generated styles; the photo is kept.
 
+### Wall display style
+
+**Manage → Settings → Wall display** switches the shared wall (`/ambient`)
+between **Classic** (a column per person) and **Wallpaper**: a full-screen
+picture with a large clock and everyone's chores as category shapes. Pictures
+change every hour.
+
+- **Bundled landscapes** (default): six US National Park Service photos, no
+  internet needed ([sources](web/public/wallpapers/CREDITS.md)).
+- **Bing daily pictures** (optional): the server downloads the last few from
+  bing.com into `data/wallpapers/` and serves them itself. It is an unofficial
+  service that may stop working, and the pictures belong to their owners.
+
 ### Upgrading an existing install
 
 Back up your data folder before deploying: these features add database

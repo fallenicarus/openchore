@@ -1,0 +1,88 @@
+/* The wallpaper wall: white on a photograph, whatever the house theme. The
+   shade keeps text readable over bright pictures. */
+.wall {
+  position: relative;
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: clamp(20px, 4vw, 56px);
+  /* Shown until a picture loads. */
+  background: linear-gradient(160deg, #1d2733, #0d1116);
+  color: #fff;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.55);
+  cursor: none;
+  user-select: none;
+}
+
+.picture, .shade { position: absolute; inset: 0; }
+.picture { background-size: cover; background-position: center; animation: appear 1.5s ease; }
+.shade {
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgb(0 0 0 / 0.5), transparent 60%),
+    radial-gradient(110% 100% at 100% 100%, rgb(0 0 0 / 0.65), transparent 65%),
+    linear-gradient(to top, rgb(0 0 0 / 0.45), transparent 40%);
+}
+@keyframes appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .picture { animation: none; } }
+
+.when, .foot { position: relative; }
+.date { font-size: clamp(18px, 2vw, 28px); font-weight: 500; }
+.clock {
+  display: block;
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(72px, 13vw, 190px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.clock small { font-size: 0.35em; letter-spacing: 0; }
+
+.foot { min-height: 0; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.about { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); max-width: 40ch; }
+.start {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  text-shadow: inherit;
+  cursor: inherit;
+}
+.start:focus-visible { outline: 2.5px solid #fff; outline-offset: 4px; }
+.credit { margin: 0; font-size: 12px; opacity: 0.8; }
+
+.chores { margin-left: auto; min-width: 0; max-width: 100%; max-height: 55vh; overflow: hidden; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-3); }
+.label { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+.people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  font-size: clamp(17px, 1.8vw, 26px);
+}
+.person { display: contents; }
+.name { display: flex; align-items: center; gap: 10px; font-weight: 600; white-space: nowrap; }
+.dot { width: 0.6em; height: 0.6em; flex: none; border-radius: 50%; background: #fff; }
+.shapes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; max-width: min(40vw, 420px); }
+.shapes .mark { width: 0.85em; height: 0.85em; filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.6)); }
+.shapes .mark * { fill: transparent; stroke: #fff; stroke-width: 2.5; }
+.shapes .mark:global(.is-done) * { fill: #fff; }
+.count { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 600px) {
+  .people { grid-template-columns: minmax(0, 1fr); }
+  .person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--space-3); }
+  .shapes { grid-column: 1 / -1; order: 3; justify-content: flex-start; max-width: none; }
+  .chores { width: 100%; align-items: stretch; }
+}

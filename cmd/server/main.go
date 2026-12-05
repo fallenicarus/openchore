@@ -117,7 +117,11 @@ func main() {
 	friendsSvc := friends.New(s)
 	go friendsSvc.Start(context.Background())
 
-	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc})
+	// Bing wallpapers: fetched only while chosen under Manage → Settings.
+	bingWallpapers := api.NewBingWallpapers(s)
+	go bingWallpapers.Start(context.Background())
+
+	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc, Wallpapers: bingWallpapers})
 
 	// Optional AI and read-aloud audio: off unless a base URL is set, either
 	// in the environment or under Manage → Settings → AI.

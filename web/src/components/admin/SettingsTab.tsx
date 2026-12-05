@@ -8,6 +8,7 @@ import { Icon } from '../../design';
 import { ExportConfigSection } from './ExportConfigSection';
 import { FarmPetsSection } from './FarmPetsSection';
 import { PersonScreensSection } from './PersonScreensSection';
+import { WallDisplaySection } from './WallDisplaySection';
 import { FriendFamiliesSection } from './FriendFamiliesSection';
 import { APITokensSection } from './APITokensSection';
 import { PhotoReviewTester } from './PhotoReviewTester';
@@ -486,6 +487,8 @@ export const SettingsTab: React.FC = () => {
           <APITokensSection />
 
           <PersonScreensSection />
+
+          <WallDisplaySection />
 
           <FarmPetsSection />
 

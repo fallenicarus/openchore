@@ -22,6 +22,8 @@ var writableSettings = map[string]bool{
 	"discord_webhook_url":       true,
 	settingTodayLayoutMode:      true,
 	settingBehavioursOnToday:    true,
+	settingWallStyle:            true,
+	settingWallSource:           true,
 }
 
 // Display settings (Manage -> Settings), readable by anyone signed in.
@@ -54,6 +56,8 @@ func (h *AdminHandler) DisplaySettings(w http.ResponseWriter, r *http.Request) {
 type AdminHandler struct {
 	store      *store.Store
 	dispatcher *webhook.Dispatcher
+	// wallChanged, when set, is told that the wall settings were saved.
+	wallChanged func()
 }
 
 func NewAdminHandler(s *store.Store, dispatcher *webhook.Dispatcher) *AdminHandler {
@@ -115,10 +119,23 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "behaviours_on_today must be true or false")
 			return
 		}
+	case settingWallStyle:
+		if req.Value != wallStyleClassic && req.Value != wallStyleWallpaper {
+			writeError(w, http.StatusBadRequest, "wall_style must be classic or wallpaper")
+			return
+		}
+	case settingWallSource:
+		if req.Value != wallSourceBundled && req.Value != wallSourceBing {
+			writeError(w, http.StatusBadRequest, "wall_source must be bundled or bing")
+			return
+		}
 	}
 	if err := h.store.SetSetting(r.Context(), key, req.Value); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update setting")
 		return
+	}
+	if (key == settingWallStyle || key == settingWallSource) && h.wallChanged != nil {
+		h.wallChanged()
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"key": key, "value": req.Value})
 }

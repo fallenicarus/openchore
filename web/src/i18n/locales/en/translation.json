@@ -836,6 +836,22 @@
         "behavioursOnTodayHelp": "Turn off to keep them on the Points tab only.",
         "saved": "Saved",
         "failed": "Couldn't save. Try again."
+      },
+      "wall": {
+        "title": "Wall display",
+        "description": "How the shared wall screen (/ambient) looks.",
+        "styleLegend": "Style",
+        "style_classic": "Classic",
+        "style_classicHelp": "A column per person, with the family's day below.",
+        "style_wallpaper": "Wallpaper",
+        "style_wallpaperHelp": "A full-screen picture with a large clock and today's chores.",
+        "sourceLegend": "Pictures (change every hour)",
+        "source_bundled": "Bundled landscapes",
+        "source_bundledHelp": "Six national park photos. Works offline.",
+        "source_bing": "Bing daily pictures",
+        "source_bingHelp": "Recent Bing pictures, downloaded by your server from bing.com. An unofficial service that may stop working; the pictures belong to their owners. Bundled landscapes show until the first download.",
+        "saved": "Saved",
+        "failed": "Couldn't save. Try again."
       }
     },
     "skins": {
@@ -1850,7 +1866,9 @@
     "chartDesc": "How much of their day each person has done, hour by hour. Now: {{summary}}.",
     "chartPerson": "{{name}} {{pct}}%",
     "farm": "The farm",
-    "week": "This week"
+    "week": "This week",
+    "chores": "Today's chores",
+    "count": "{{done}} of {{total}}"
   },
   "behaviours": {
     "title": "Behaviours",

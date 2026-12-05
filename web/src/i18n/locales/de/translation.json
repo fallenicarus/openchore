@@ -836,6 +836,22 @@
         "behavioursOnTodayHelp": "Ausschalten, um es nur im Punkte-Tab zu haben.",
         "saved": "Gespeichert",
         "failed": "Konnte nicht speichern. Versuch es nochmal."
+      },
+      "wall": {
+        "title": "Wandanzeige",
+        "description": "So sieht der gemeinsame Wandbildschirm (/ambient) aus.",
+        "styleLegend": "Stil",
+        "style_classic": "Klassisch",
+        "style_classicHelp": "Eine Spalte pro Person, darunter der Tag der Familie.",
+        "style_wallpaper": "Hintergrundbild",
+        "style_wallpaperHelp": "Ein Bild im Vollbild mit großer Uhr und den Aufgaben von heute.",
+        "sourceLegend": "Bilder (wechseln stündlich)",
+        "source_bundled": "Mitgelieferte Landschaften",
+        "source_bundledHelp": "Sechs Fotos aus US-Nationalparks. Funktioniert offline.",
+        "source_bing": "Tägliche Bing-Bilder",
+        "source_bingHelp": "Aktuelle Bing-Bilder, die dein Server von bing.com lädt. Ein inoffizieller Dienst, der ausfallen kann; die Bilder gehören ihren Urhebern. Bis zum ersten Download werden die mitgelieferten Landschaften gezeigt.",
+        "saved": "Gespeichert",
+        "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen."
       }
     },
     "skins": {
@@ -1850,7 +1866,9 @@
     "chartDesc": "Wie viel jede Person von ihrem Tag geschafft hat, Stunde für Stunde. Jetzt: {{summary}}.",
     "chartPerson": "{{name}} {{pct}} %",
     "farm": "Der Bauernhof",
-    "week": "Diese Woche"
+    "week": "Diese Woche",
+    "chores": "Aufgaben heute",
+    "count": "{{done}} von {{total}}"
   },
   "behaviours": {
     "title": "Verhalten",

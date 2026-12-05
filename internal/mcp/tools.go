@@ -486,17 +486,20 @@ func allTools() []*Tool {
 	add(endpoint{name: "get_setting", title: "Read a setting", readOnly: true,
 		desc: "Read a setting. Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, " +
 			"today_layout_mode (parent: a parent sets each person's Today layout; toggle: people can switch list/grid on their Today screen), " +
-			"behaviours_on_today (true/false: the behaviours panel on a signed-in parent's Today screen).",
+			"behaviours_on_today (true/false: the behaviours panel on a signed-in parent's Today screen), wall_style (classic or wallpaper: the wall display), wall_source (bundled or bing: its pictures).",
 		method: http.MethodGet, path: "/admin/settings/{key}", props: map[string]any{"key": str("Setting key.")}})
 	add(endpoint{name: "set_setting", title: "Change a setting",
 		desc: "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, " +
 			"today_layout_mode (parent: a parent sets each person's Today layout; toggle: people can switch list/grid on their Today screen), " +
-			"behaviours_on_today (true/false: the behaviours panel on a signed-in parent's Today screen).",
+			"behaviours_on_today (true/false: the behaviours panel on a signed-in parent's Today screen), wall_style (classic or wallpaper: the wall display), wall_source (bundled or bing: its pictures).",
 		method: http.MethodPut, path: "/admin/settings/{key}", required: []string{"value"},
 		props: map[string]any{"key": str("Setting key."), "value": str("New value.")}})
 	add(endpoint{name: "get_display_settings", title: "Person screen settings", readOnly: true,
 		desc:   "How the person screens are set up: today_layout_mode and behaviours_on_today (see set_setting).",
 		method: http.MethodGet, path: "/display-settings"})
+	add(endpoint{name: "get_wall_settings", title: "Wall display style", readOnly: true,
+		desc:   "The wall display's style and the background pictures it is cycling (see set_setting: wall_style, wall_source).",
+		method: http.MethodGet, path: "/wallpapers"})
 	add(endpoint{name: "export_config", title: "Export configuration", readOnly: true,
 		desc:   "The household's setup as config.yaml text: a readable backup of people, chores, schedules, rewards and settings.",
 		method: http.MethodGet, path: "/admin/export-config", query: []string{"sections"},

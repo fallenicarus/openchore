@@ -482,6 +482,47 @@ func allTools() []*Tool {
 			"date":    str("Any day in the period, YYYY-MM-DD."),
 		}})
 
+	// ---- Calendar (read-only feeds) ----
+	feedProps := func() map[string]any {
+		return map[string]any{
+			"label":   str("Name of the calendar (up to 40 characters)."),
+			"color":   str("Colour of its events, like #8fc3f5."),
+			"user_id": integer("Whose calendar it is; 0 for the whole family."),
+			"url":     str("Secret iCal address (https:// or webcal://). Write-only: it is never shown again."),
+			"enabled": boolean("Show its events."),
+		}
+	}
+	add(endpoint{name: "get_calendar", title: "This week's events", readOnly: true,
+		desc:   "Events from today through the next six days, as shown on the wall display.",
+		method: http.MethodGet, path: "/calendar"})
+	add(endpoint{name: "get_my_calendar", title: "My calendar", readOnly: true,
+		desc:   "The calendar on the signed-in person's own screen. Needs a person's session, not an API token.",
+		method: http.MethodGet, path: "/me/calendar"})
+	add(endpoint{name: "list_calendar_feeds", title: "List calendars", readOnly: true,
+		desc:   "The subscribed calendars and whether each could be read. Their addresses are never shown.",
+		method: http.MethodGet, path: "/admin/calendars"})
+	add(endpoint{name: "add_calendar_feed", title: "Add a calendar",
+		desc:   "Subscribe to a calendar by its secret iCal address.",
+		method: http.MethodPost, path: "/admin/calendars", required: []string{"label", "url"}, props: feedProps()})
+	updateProps := feedProps()
+	updateProps["id"] = integer("Calendar id.")
+	add(endpoint{name: "update_calendar_feed", title: "Edit a calendar",
+		desc:   "Change a calendar; omitted fields are kept.",
+		method: http.MethodPut, path: "/admin/calendars/{id}", props: updateProps})
+	add(endpoint{name: "delete_calendar_feed", title: "Remove a calendar",
+		desc:   "Unsubscribe from a calendar and drop its events.",
+		method: http.MethodDelete, path: "/admin/calendars/{id}", props: map[string]any{"id": integer("Calendar id.")}})
+	add(endpoint{name: "refresh_calendars", title: "Read calendars now",
+		desc:   "Read every calendar now instead of waiting for the timer.",
+		method: http.MethodPost, path: "/admin/calendars/refresh"})
+	add(endpoint{name: "list_calendar_viewers", title: "Who sees the calendar", readOnly: true,
+		desc:   "Whose own screen shows the calendar.",
+		method: http.MethodGet, path: "/admin/calendar-viewers"})
+	add(endpoint{name: "set_calendar_viewer", title: "Show someone the calendar",
+		desc:   "Switch the calendar on or off on a person's own screen.",
+		method: http.MethodPut, path: "/users/{id}/calendar", required: []string{"visible"},
+		props: map[string]any{"id": integer("Person id."), "visible": boolean("Show it.")}})
+
 	// ---- Settings ----
 	add(endpoint{name: "get_setting", title: "Read a setting", readOnly: true,
 		desc: "Read a setting. Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, " +

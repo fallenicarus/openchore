@@ -22,7 +22,7 @@ export default defineConfig({
     {
       name: 'main',
       use: { browserName: 'chromium' },
-      testIgnore: /admin-pin-change|sign-in-options|leaderboard|custom-animal|team-goal-decoration|behaviours-and-layout|wall-wallpaper/,
+      testIgnore: /admin-pin-change|sign-in-options|leaderboard|custom-animal|team-goal-decoration|behaviours-and-layout|wall-wallpaper|calendar/,
     },
     {
       // Specs that turn a household-wide feature on (farm pets, the
@@ -30,7 +30,7 @@ export default defineConfig({
       // can't change the screens other specs are looking at.
       name: 'shared-state',
       use: { browserName: 'chromium' },
-      testMatch: /leaderboard|custom-animal|behaviours-and-layout|wall-wallpaper/,
+      testMatch: /leaderboard|custom-animal|behaviours-and-layout|wall-wallpaper|calendar/,
       dependencies: ['main'],
     },
     {

@@ -1,4 +1,5 @@
-import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction } from './types';
+import type {
+  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction } from './types';
 
 const API_BASE = '/api';
 
@@ -416,6 +417,19 @@ export const api = {
   reports: {
     get: (period: string, date: string) =>
       fetchWithAuth<any>(`/admin/reports?period=${period}&date=${date}`),
+  },
+  calendar: {
+    mine: () => fetchWithAuth<CalendarView>('/me/calendar'),
+    // Parents.
+    feeds: () => fetchWithAuth<CalendarFeed[]>('/admin/calendars'),
+    create: (data: CalendarFeedInput) => fetchWithAuth<CalendarFeed>('/admin/calendars', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: CalendarFeedInput) =>
+      fetchWithAuth<CalendarFeed>(`/admin/calendars/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id: number) => fetchWithAuth<void>(`/admin/calendars/${id}`, { method: 'DELETE' }),
+    refresh: () => fetchWithAuth<CalendarFeed[]>('/admin/calendars/refresh', { method: 'POST' }),
+    viewers: () => fetchWithAuth<{ user_id: number; visible: boolean }[]>('/admin/calendar-viewers'),
+    setViewer: (userId: number, visible: boolean) =>
+      fetchWithAuth(`/users/${userId}/calendar`, { method: 'PUT', body: JSON.stringify({ visible }) }),
   },
   admin: {
     getSetting: (key: string) => fetchWithAuth<{ key: string; value: string }>(`/admin/settings/${key}`),

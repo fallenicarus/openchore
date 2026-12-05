@@ -9,6 +9,7 @@ import { ExportConfigSection } from './ExportConfigSection';
 import { FarmPetsSection } from './FarmPetsSection';
 import { PersonScreensSection } from './PersonScreensSection';
 import { WallDisplaySection } from './WallDisplaySection';
+import { CalendarSection } from './CalendarSection';
 import { FriendFamiliesSection } from './FriendFamiliesSection';
 import { APITokensSection } from './APITokensSection';
 import { PhotoReviewTester } from './PhotoReviewTester';
@@ -489,6 +490,8 @@ export const SettingsTab: React.FC = () => {
           <PersonScreensSection />
 
           <WallDisplaySection />
+
+          <CalendarSection />
 
           <FarmPetsSection />
 

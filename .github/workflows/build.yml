@@ -78,6 +78,9 @@ jobs:
       - name: Install frontend dependencies
         run: cd web && npm ci
 
+      - name: Type-check the frontend
+        run: cd web && npm run typecheck
+
       - name: Run frontend unit tests
         run: cd web && npm test
 

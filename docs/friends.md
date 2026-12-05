@@ -351,6 +351,10 @@ joining).
 Back up the SQLite file and `hub.key` together. If the hub's data is lost,
 linked families see the link as ended and need a new invite.
 
+## Rules for contributors
+
+Score rules in `internal/score` (the share of assigned chore points earned; never a points total), sync and snapshots in `internal/friends`, API `internal/api/friends.go`. Linked families are also teams with an optional weekly goal (a combined score), last week's winner wears a ribbon, and kids can spend points on a `gift` or `playdate` for a friend's animal (sent in the snapshot, applied once on arrival, between people both parents picked). Instances never call each other: both call the hub (`internal/hub`, `cmd/hub`), which only holds encrypted snapshots. Sharing is per linked family and two-way (`friend_link_shares` = who we send, `friend_link_accepts` = who we show); a person is visible only when both sides picked them, and data for anyone not accepted is dropped on arrival. A snapshot carries only what the other family's screens show (weekly score as a share plus chore counts, streak, the animal's look and mood): never chore names, photos, point values or balances, rewards, daily breakdowns or pet meters; keep it that way.
+
 ## API
 
 - `GET /api/leaderboard?week=this|last` – the standings, friends included.

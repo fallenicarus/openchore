@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { api, fetchPublicUserData } from '../api';
-import type { Farm, Leaderboard, User, ScheduledChore, UserStreakData, PointsData } from '../types';
+import type { Farm, Leaderboard, User, ScheduledChore, UserStreakData, PointsData, WallSettings } from '../types';
+import { WallpaperWall } from './WallpaperWall';
 import { FarmScene } from './kid/farm/FarmScene';
 import { localDateStr } from '../utils';
 import {
@@ -18,7 +19,7 @@ import { CAT_ORDER, nextRows, type NextRow } from './AmbientDashboard.data';
 import { isChoreDone } from '../choreRules';
 import styles from './AmbientDashboard.module.css';
 
-interface PersonDay {
+export interface PersonDay {
   user: User;
   chores: ScheduledChore[];
   completed: number;
@@ -31,6 +32,8 @@ interface PersonDay {
 }
 
 const REFRESH_MS = 45_000;
+/** The longest the first paint waits to learn which wall to draw. */
+const WALL_WAIT_MS = 3_000;
 const MAX_CHART_LINES = 6;
 /** The most rows a door lists; fewer show when fewer whole rows fit. */
 const NEXT_ROWS = 4;
@@ -158,15 +161,21 @@ export const AmbientDashboard: React.FC = () => {
   // This week's leaderboard (optional), for this household only: the wall isn't signed in.
   const [board, setBoard] = useState<Leaderboard | null>(null);
   const [loading, setLoading] = useState(true);
+  // Which wall to draw (Manage → Settings → Wall display). If it can't be
+  // read, the last answer stands; the classic wall before any.
+  const [wall, setWall] = useState<WallSettings | null>(null);
   const now = useMinuteClock();
 
   const fetchData = useCallback(async () => {
     try {
       fetchPublicUserData<Farm>('/pets').then(setFarm).catch(() => setFarm(null));
       fetchPublicUserData<Leaderboard>('/leaderboard/household').then(setBoard).catch(() => setBoard(null));
+      const wallRead = fetchPublicUserData<WallSettings>('/wallpapers').then(setWall).catch(() => {});
       const users: User[] = await api.users.list();
       const today = localDateStr(new Date());
       const results = await Promise.allSettled(users.filter((u) => !u.paused).map((u) => loadPerson(u, today)));
+      // A slow answer must not hold up the chores; it applies when it lands.
+      await Promise.race([wallRead, new Promise((done) => setTimeout(done, WALL_WAIT_MS))]);
       setPeople(
         results
           .filter((r): r is PromiseFulfilledResult<PersonDay> => r.status === 'fulfilled')
@@ -212,6 +221,10 @@ export const AmbientDashboard: React.FC = () => {
   // Past a handful of lines the chart stops being readable; the strip stays.
   const showFarm = !!farm?.enabled && (farm.pets.length > 0 || (farm.graves?.length ?? 0) > 0);
   const showChart = !showFarm && people.filter((p) => p.total > 0).length <= MAX_CHART_LINES;
+
+  if (!loading && wall?.style === 'wallpaper') {
+    return <WallpaperWall wallpapers={wall.wallpapers} people={people} now={now} onStart={start} />;
+  }
 
   return (
     <HouseScope mode="auto" persistent={false} className={styles.wall} onClick={start}>

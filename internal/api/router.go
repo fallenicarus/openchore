@@ -10,6 +10,7 @@ import (
 	"github.com/liftedkilt/openchore/internal/friends"
 	"github.com/liftedkilt/openchore/internal/mcp"
 	"github.com/liftedkilt/openchore/internal/store"
+	"github.com/liftedkilt/openchore/internal/wallpaper"
 	"github.com/liftedkilt/openchore/internal/webhook"
 )
 
@@ -20,6 +21,9 @@ type Auth struct {
 	// Friends is the friend-families service; nil makes one (the caller
 	// that wants its background sync passes its own and starts it).
 	Friends *friends.Service
+	// Wallpapers is the Bing picture cache; nil makes one that is never
+	// refreshed (the caller that wants fetching passes its own and starts it).
+	Wallpapers *wallpaper.Bing
 }
 
 func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.Mux, *ChoreHandler, *ReportsHandler) {
@@ -42,6 +46,11 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		auth.Friends = friends.New(s)
 	}
 	friendsH := NewFriendsHandler(s, auth.Friends)
+	if auth.Wallpapers == nil {
+		auth.Wallpapers = NewBingWallpapers(s)
+	}
+	wallpapers := &WallpaperHandler{store: s, bing: auth.Wallpapers}
+	admin.wallChanged = auth.Wallpapers.Kick
 	chores.friends = auth.Friends
 	pets.Ribbons = friendsH.Ribbons // last week's leaderboard winner wears a ribbon on the farm
 	pets.Friends = auth.Friends     // gifts and playdates to linked families
@@ -81,6 +90,9 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		// This household's own leaderboard, for the same reason. The one
 		// with friend families' kids on it needs a sign-in (below).
 		r.Get("/leaderboard/household", friendsH.HouseholdLeaderboard)
+		// The wall display's style and background pictures.
+		r.Get("/wallpapers", wallpapers.List)
+		r.Get("/wallpapers/{id}", wallpapers.Picture)
 
 		// Sign-in: tap a profile (PIN when set) or continue with an OIDC provider
 		r.Post("/auth/login", authH.Login)

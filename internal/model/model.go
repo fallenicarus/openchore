@@ -952,3 +952,23 @@ type FriendPet struct {
 	Picture []byte `json:"picture,omitempty"`
 	Frames  int    `json:"frames,omitempty"`
 }
+
+// Wallpaper is one background picture for the wall display. ID is opaque:
+// clients never send paths or addresses.
+type Wallpaper struct {
+	ID     string `json:"id"`
+	URL    string `json:"url"`
+	Title  string `json:"title"`
+	Credit string `json:"credit"`
+}
+
+// WallSettings is what the wall display needs to draw itself
+// (GET /api/wallpapers, public).
+type WallSettings struct {
+	// Style: classic (doors) or wallpaper.
+	Style string `json:"style"`
+	// Source: bundled or bing. Wallpapers are the bundled set while Bing
+	// has nothing cached.
+	Source     string      `json:"source"`
+	Wallpapers []Wallpaper `json:"wallpapers"`
+}

@@ -104,6 +104,21 @@ export const THEME_CONFIG: Record<Theme, ThemeConfig> = {
 /** list: the usual grouped list; grid: big cards for tablets; big: few huge buttons for little kids. */
 export type TodayLayout = 'list' | 'grid' | 'big';
 
+/** One background picture for the wall display. */
+export interface Wallpaper {
+  id: string;
+  url: string;
+  title: string;
+  credit: string;
+}
+
+/** How the wall display draws itself (GET /wallpapers, public). */
+export interface WallSettings {
+  style: 'classic' | 'wallpaper';
+  source: 'bundled' | 'bing';
+  wallpapers: Wallpaper[];
+}
+
 /** Family-wide choices the person screens follow (GET /display-settings). */
 export interface DisplaySettings {
   /** parent: each person's layout is set by a parent; toggle: a list/grid switch on Today. */

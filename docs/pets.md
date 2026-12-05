@@ -10,6 +10,10 @@ or the `set_farm_pets` MCP tool). The first time, a starter set of pet-care
 rewards is added to the store: Feed, Treat, Play, five accessories, Restyle coat
 and New animal.
 
+## Rules for contributors
+
+Rules in `internal/pet`, daily checker `internal/webhook/pets.go`, API `internal/api/pets.go`. Points never buy health. A person can show their own picture in place of the drawn animal (`pet_action` `picture`, `pets.sprite`, `docs/custom-animals.md`); it goes to a friend family only if a parent approved it (`sprite_approved`) and the receiving parent turned on `show_pictures` for that link, and it is re-checked on arrival (`internal/sprite`). Pet care is an ordinary reward with `pet_action`; check pet rules in `checkPetReward` *before* `RedeemReward` so a refusal costs nothing. Optional pet deaths (`pets_death_days`, off by default): the checker counts `pets.sick_days` (nights ending sick after missed chores; a day with every chore done resets it) and `BuryPet` swaps the animal for a `pet_graves` row. Never let a death happen without a night's warning: caps go with the settings in `SetPetSettings`, a multi-day catch-up can't kill, and `SavePetDay`/`BuryPet` are guarded on the `sick_days` the check read.
+
 ## The one rule
 
 **Chores keep the animal healthy; points only buy food, play and

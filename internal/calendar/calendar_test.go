@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -109,4 +110,31 @@ func TestAddressGuard(t *testing.T) {
 	if checkRedirect(plain, nil) == nil {
 		t.Error("redirect to http allowed")
 	}
+}
+
+func TestOldAndCostlyRules(t *testing.T) {
+	// Skipping ahead keeps the pattern of rules that began long ago.
+	expect(t, parse(t, "2026-12-07", 21,
+		event("UID:w", "SUMMARY:Fortnightly", "DTSTART;TZID=America/New_York:19000101T090000", "RRULE:FREQ=WEEKLY;INTERVAL=2"),
+	), "2026-12-14 09:00 Fortnightly")
+	expect(t, parse(t, "2026-12-07", 3,
+		event("UID:d", "SUMMARY:Daily", "DTSTART;VALUE=DATE:17000101", "RRULE:FREQ=DAILY;INTERVAL=3"),
+	), "2026-12-07..2026-12-07 Daily")
+	var many []string
+	for i := 0; i < 2000; i++ {
+		many = append(many, event(fmt.Sprintf("UID:%d", i), "SUMMARY:Never", "DTSTART:19000101T000000Z", "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=31"))
+	}
+	start := time.Now()
+	_, err := Parse(feed(many...), start, start.AddDate(0, 0, 35), time.UTC)
+	if err != errTooComplex || time.Since(start) > 3*parseBudget {
+		t.Errorf("costly feed: %v after %s", err, time.Since(start))
+	}
+}
+
+func TestUnknownZoneUsesTheCalendars(t *testing.T) {
+	expect(t, parse(t, "2026-12-07", 2,
+		"X-WR-TIMEZONE:Asia/Tokyo\n",
+		event("UID:z", "SUMMARY:Call", "DTSTART;TZID=Customized Time Zone:20261208T090000"),
+		event("UID:t", "SUMMARY:Tokyo", "DTSTART;TZID=Tokyo Standard Time:20261208T100000"),
+	), "2026-12-07 19:00 Call", "2026-12-07 20:00 Tokyo")
 }

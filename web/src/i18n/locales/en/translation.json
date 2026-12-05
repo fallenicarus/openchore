@@ -1905,7 +1905,8 @@
     "nothingElse": "Nothing else today",
     "nothingPlanned": "Nothing planned",
     "more": "+{{count}} more",
-    "calendarStale": "Calendar may be out of date"
+    "calendarStale": "Calendar may be out of date",
+    "until": "Until {{time}}"
   },
   "behaviours": {
     "title": "Behaviours",

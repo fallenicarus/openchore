@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { CalendarEvent, CalendarView } from '../types';
-import { addDays, comingDays, shareRows, startOn, todayParts } from './WallCalendar.data';
+import { addDays, comingDays, endOn, shareRows, startOn, todayParts } from './WallCalendar.data';
 
 const ev = (title: string, start_date: string, from?: string, to?: string, end_date = start_date): CalendarEvent => ({
   title, start_date, end_date, color: '#000000', user_id: null,
@@ -31,6 +31,8 @@ describe('calendar days', () => {
   it('counts days across clock changes and gives no time to carried-over events', () => {
     expect(addDays('2027-03-13', 2)).toBe('2027-03-15');
     expect(startOn(ev('Night', '2026-12-04', '23:00', '01:00', '2026-12-05'), '2026-12-05')).toBeNull();
+    expect(endOn(ev('Night', '2026-12-04', '23:00', '01:00', '2026-12-05'), '2026-12-05')?.toISOString()).toBe('2026-12-05T01:00:00.000Z');
+    expect(endOn(ev('Long', '2026-12-04', '23:00', '01:00', '2026-12-06'), '2026-12-05')).toBeNull();
   });
 
   it('keeps every day on screen when some are busy', () => {

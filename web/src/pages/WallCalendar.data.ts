@@ -21,6 +21,11 @@ export function startOn(e: CalendarEvent, day: string): Date | null {
   return !e.all_day && e.start && e.start_date === day ? new Date(e.start) : null;
 }
 
+/** When a timed event carried over from an earlier day ends on `day`, if it does. */
+export function endOn(e: CalendarEvent, day: string): Date | null {
+  return !e.all_day && e.end && e.start_date < day && e.end_date === day ? new Date(e.end) : null;
+}
+
 /**
  * Today's events that aren't over. `next` is the first one still to start;
  * `rest` the others: all-day and already-running ones, then later ones.

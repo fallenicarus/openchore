@@ -72,6 +72,20 @@ func (c *Service) Start(ctx context.Context) {
 	}
 }
 
+// RefreshWithin starts a refresh and waits for it at most d, so a request
+// isn't held while slow feeds are read. The refresh carries on regardless.
+func (c *Service) RefreshWithin(d time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c.Refresh(context.Background())
+	}()
+	select {
+	case <-done:
+	case <-time.After(d):
+	}
+}
+
 // Refresh reads every enabled feed.
 func (c *Service) Refresh(ctx context.Context) {
 	c.mu.Lock()

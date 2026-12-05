@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/liftedkilt/openchore/internal/calendar"
@@ -203,9 +204,10 @@ func (h *CalendarHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Refresh reads every feed now and returns them with the outcome.
+// Refresh reads every feed now and returns them with the outcome, or as they
+// stand if reading takes long.
 func (h *CalendarHandler) Refresh(w http.ResponseWriter, r *http.Request) {
-	h.calendar.Refresh(r.Context())
+	h.calendar.RefreshWithin(20 * time.Second)
 	h.List(w, r)
 }
 

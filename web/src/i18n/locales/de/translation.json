@@ -1905,7 +1905,8 @@
     "nothingElse": "Heute nichts mehr",
     "nothingPlanned": "Nichts geplant",
     "more": "+{{count}} weitere",
-    "calendarStale": "Kalender evtl. nicht aktuell"
+    "calendarStale": "Kalender evtl. nicht aktuell",
+    "until": "Bis {{time}}"
   },
   "behaviours": {
     "title": "Verhalten",

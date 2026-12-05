@@ -18,6 +18,8 @@ var notPublic = func() []netip.Prefix {
 		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15",
 		"198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
 		"::/128", "::1/128", "100::/64", "2001:db8::/32",
+		// Local-use NAT64 and Teredo carry another address inside.
+		"64:ff9b:1::/48", "2001::/32",
 	} {
 		out = append(out, netip.MustParsePrefix(p))
 	}

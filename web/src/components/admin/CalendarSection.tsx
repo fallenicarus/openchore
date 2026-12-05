@@ -80,7 +80,7 @@ export const CalendarSection: React.FC = () => {
             <button type="button" className={ui.btn} onClick={() => setReplacing(replacing?.id === f.id ? null : { id: f.id, url: '' })}>{k('replace')}</button>
             <button type="button" className={ui.btn} disabled={busy} aria-label={k('remove', { name: f.label })}
               onClick={() => { if (window.confirm(k('confirmRemove', { name: f.label }))) run(() => api.calendar.delete(f.id)); }}>
-              <Icon name="trash" />
+              <Icon name="bin" />
             </button>
           </div>
           <span className={ui.help}>{status(f)}</span>

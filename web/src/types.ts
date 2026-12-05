@@ -105,6 +105,47 @@ export const THEME_CONFIG: Record<Theme, ThemeConfig> = {
 export type TodayLayout = 'list' | 'grid' | 'big';
 
 /** One background picture for the wall display. */
+export interface CalendarEvent {
+  title: string;
+  all_day: boolean;
+  /** Timed events only. */
+  start?: string;
+  end?: string;
+  start_date: string;
+  /** The last day it covers. */
+  end_date: string;
+  color: string;
+  user_id: number | null;
+}
+
+export interface CalendarView {
+  visible: boolean;
+  today: string;
+  configured: boolean;
+  stale: boolean;
+  events: CalendarEvent[];
+}
+
+export interface CalendarFeed {
+  id: number;
+  label: string;
+  color: string;
+  user_id: number | null;
+  enabled: boolean;
+  last_ok_at: string | null;
+  last_error: string;
+}
+
+export interface CalendarFeedInput {
+  label?: string;
+  color?: string;
+  /** 0: the whole family's. */
+  user_id?: number;
+  /** Write-only: never sent back. */
+  url?: string;
+  enabled?: boolean;
+}
+
 export interface Wallpaper {
   id: string;
   url: string;

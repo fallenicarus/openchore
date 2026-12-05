@@ -3,7 +3,8 @@
 // right.
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Wallpaper } from '../types';
+import type { CalendarView, Wallpaper } from '../types';
+import { ComingDays, TodayEvents } from './WallCalendar';
 import { CategoryMark, HouseScope } from '../design';
 import { isPersonColor } from '../design/types';
 import type { PersonDay } from './AmbientDashboard';
@@ -34,17 +35,27 @@ function useLoadedPicture(target: Wallpaper | undefined) {
 
 interface Props {
   wallpapers: Wallpaper[];
+  calendar: CalendarView | null;
   people: PersonDay[];
   now: Date;
   onStart: () => void;
 }
 
-export function WallpaperWall({ wallpapers, people, now, onStart }: Props) {
+export function WallpaperWall({ wallpapers, calendar, people, now, onStart }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const layers = useLoadedPicture(wallpaperAt(wallpapers, now));
   const shown = layers[layers.length - 1];
+  // With no calendars the wall keeps its plain layout.
+  const events = calendar?.configured ? calendar : null;
   const time = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).formatToParts(now);
+
+  const start = (
+    <button type="button" className={styles.start} onClick={(e) => { e.stopPropagation(); onStart(); }}>
+      {t('wall.tapToStart')}
+    </button>
+  );
+  const credit = shown && <p className={styles.credit}>{[shown.title, shown.credit].filter(Boolean).join(' · ')}</p>;
 
   return (
     <HouseScope mode="dark" persistent={false} className={styles.wall} onClick={onStart} data-testid="wallpaper-wall">
@@ -53,21 +64,21 @@ export function WallpaperWall({ wallpapers, people, now, onStart }: Props) {
       ))}
       <div className={styles.shade} aria-hidden />
 
-      <header className={styles.when}>
-        <div className={styles.date}>{now.toLocaleDateString(lang, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-        <time className={styles.clock} dateTime={now.toISOString()} data-testid="wall-clock">
-          {time.map((part, i) => (part.type === 'dayPeriod' ? <small key={i}>{part.value}</small> : <React.Fragment key={i}>{part.value}</React.Fragment>))}
-        </time>
+      <header className={styles.top}>
+        <div className={styles.when}>
+          <div className={styles.date}>{now.toLocaleDateString(lang, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+          <time className={styles.clock} dateTime={now.toISOString()} data-testid="wall-clock">
+            {time.map((part, i) => (part.type === 'dayPeriod' ? <small key={i}>{part.value}</small> : <React.Fragment key={i}>{part.value}</React.Fragment>))}
+          </time>
+          {events && <TodayEvents view={events} now={now} />}
+        </div>
+        {events && start}
       </header>
 
       <footer className={styles.foot}>
-        <div className={styles.about}>
-          <button type="button" className={styles.start} onClick={(e) => { e.stopPropagation(); onStart(); }}>
-            {t('wall.tapToStart')}
-          </button>
-          {shown && <p className={styles.credit}>{[shown.title, shown.credit].filter(Boolean).join(' · ')}</p>}
-        </div>
+        {events ? <ComingDays view={events} /> : <div className={styles.about}>{start}{credit}</div>}
 
+        <div className={styles.right}>
         {people.length > 0 && (
           <section className={styles.chores} aria-labelledby="wall-chores">
             <h2 id="wall-chores" className={styles.label}>{t('wall.chores')}</h2>
@@ -89,6 +100,8 @@ export function WallpaperWall({ wallpapers, people, now, onStart }: Props) {
             </ul>
           </section>
         )}
+          {events && credit}
+        </div>
       </footer>
     </HouseScope>
   );

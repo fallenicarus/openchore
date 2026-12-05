@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/liftedkilt/openchore/internal/calendar"
 	"github.com/liftedkilt/openchore/internal/discord"
 	"github.com/liftedkilt/openchore/internal/friends"
 	"github.com/liftedkilt/openchore/internal/mcp"
@@ -24,6 +25,8 @@ type Auth struct {
 	// Wallpapers is the Bing picture cache; nil makes one that is never
 	// refreshed (the caller that wants fetching passes its own and starts it).
 	Wallpapers *wallpaper.Bing
+	// Calendar keeps the calendar feeds fresh; one is made when nil.
+	Calendar *calendar.Service
 }
 
 func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.Mux, *ChoreHandler, *ReportsHandler) {
@@ -51,6 +54,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	}
 	wallpapers := &WallpaperHandler{store: s, bing: auth.Wallpapers}
 	admin.wallChanged = auth.Wallpapers.Kick
+	if auth.Calendar == nil {
+		auth.Calendar = calendar.New(s)
+	}
+	calendarH := &CalendarHandler{store: s, calendar: auth.Calendar}
 	chores.friends = auth.Friends
 	pets.Ribbons = friendsH.Ribbons // last week's leaderboard winner wears a ribbon on the farm
 	pets.Friends = auth.Friends     // gifts and playdates to linked families
@@ -93,6 +100,8 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		// The wall display's style and background pictures.
 		r.Get("/wallpapers", wallpapers.List)
 		r.Get("/wallpapers/{id}", wallpapers.Picture)
+		// This week's events on the wall display.
+		r.Get("/calendar", calendarH.Wall)
 
 		// Sign-in: tap a profile (PIN when set) or continue with an OIDC provider
 		r.Post("/auth/login", authH.Login)
@@ -143,6 +152,9 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 			r.Post("/me/behaviour-requests", behaviours.CreateMyRequest)
 			r.Delete("/me/behaviour-requests/{id}", behaviours.CancelMyRequest)
 
+			// The calendar on a person's own screen (when switched on for them)
+			r.Get("/me/calendar", calendarH.Mine)
+
 			// Anyone can add Optional, 0-point tasks to their own list
 			r.Get("/me/chores", chores.ListOwn)
 			r.Post("/me/chores", chores.CreateOwn)
@@ -183,6 +195,14 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Delete("/users/{id}/photo", users.RemovePhoto)
 				r.Put("/users/{id}/pause", users.Pause)
 				r.Put("/users/{id}/unpause", users.Unpause)
+
+				r.Get("/admin/calendars", calendarH.List)
+				r.Post("/admin/calendars", calendarH.Create)
+				r.Put("/admin/calendars/{id}", calendarH.Update)
+				r.Delete("/admin/calendars/{id}", calendarH.Delete)
+				r.Post("/admin/calendars/refresh", calendarH.Refresh)
+				r.Get("/admin/calendar-viewers", calendarH.Viewers)
+				r.Put("/users/{id}/calendar", calendarH.SetViewer)
 
 				r.Get("/chores", chores.List)
 				r.Post("/chores", chores.Create)

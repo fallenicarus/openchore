@@ -22,7 +22,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"sort"
@@ -33,6 +32,7 @@ import (
 	"time"
 
 	"github.com/liftedkilt/openchore/internal/model"
+	"github.com/liftedkilt/openchore/internal/netguard"
 	"github.com/liftedkilt/openchore/internal/pet"
 	"github.com/liftedkilt/openchore/internal/score"
 	"github.com/liftedkilt/openchore/internal/sprite"
@@ -104,7 +104,7 @@ func hubClient(guard bool) *http.Client {
 			if err != nil {
 				return err
 			}
-			if ip := net.ParseIP(host); ip == nil || !publicIP(ip) {
+			if ip := net.ParseIP(host); ip == nil || !netguard.PublicIP(ip) {
 				return errPrivateHub
 			}
 			return nil
@@ -118,59 +118,6 @@ func hubClient(guard bool) *http.Client {
 }
 
 var errPrivateHub = errors.New("that invite points at a private network address, which isn't allowed")
-
-// notPublic lists address ranges that are not ordinary internet hosts but
-// that net.IP's own checks let through: carrier-grade NAT (also used by
-// overlay networks), benchmarking and protocol-assignment blocks, reserved
-// space and broadcast.
-var notPublic = func() []netip.Prefix {
-	var out []netip.Prefix
-	for _, p := range []string{
-		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15",
-		"198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
-		"::/128", "::1/128", "100::/64", "2001:db8::/32",
-	} {
-		out = append(out, netip.MustParsePrefix(p))
-	}
-	return out
-}()
-
-// publicIP reports whether ip is an ordinary address on the public internet.
-// IPv6 forms that carry an IPv4 address (mapped, compatible, NAT64, 6to4) are
-// judged by the address inside them.
-func publicIP(ip net.IP) bool {
-	addr, ok := netip.AddrFromSlice(ip)
-	if !ok {
-		return false
-	}
-	addr = addr.Unmap()
-	if addr.Is6() {
-		b := addr.As16()
-		var inner []byte
-		switch {
-		case bytes.Equal(b[:12], make([]byte, 12)): // ::a.b.c.d
-			inner = b[12:]
-		case bytes.Equal(b[:12], []byte{0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0}): // 64:ff9b::/96
-			inner = b[12:]
-		case b[0] == 0x20 && b[1] == 0x02: // 2002::/16
-			inner = b[2:6]
-		}
-		if inner != nil {
-			v4, _ := netip.AddrFromSlice(inner)
-			return publicIP(v4.AsSlice())
-		}
-	}
-	if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
-		addr.IsMulticast() || addr.IsUnspecified() || addr.IsInterfaceLocalMulticast() {
-		return false
-	}
-	for _, p := range notPublic {
-		if p.Contains(addr) {
-			return false
-		}
-	}
-	return true
-}
 
 // trusts reports whether a hub may be on a private address: this
 // household's own configured hub (it may well be on the home network), or
@@ -634,7 +581,7 @@ func cleanHubURL(raw string) (string, error) {
 	if u.Scheme == "http" {
 		host := u.Hostname()
 		ip := net.ParseIP(host)
-		if host != "localhost" && (ip == nil || publicIP(ip)) {
+		if host != "localhost" && (ip == nil || netguard.PublicIP(ip)) {
 			return "", errors.New("the coordination server address must start with https://")
 		}
 	}

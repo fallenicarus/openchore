@@ -972,3 +972,49 @@ type WallSettings struct {
 	Source     string      `json:"source"`
 	Wallpapers []Wallpaper `json:"wallpapers"`
 }
+
+// CalendarFeed is a read-only iCal subscription. Its address is a secret:
+// it is accepted from a parent and never sent back or logged.
+type CalendarFeed struct {
+	ID    int64  `json:"id"`
+	Label string `json:"label"`
+	Color string `json:"color"`
+	// UserID is whose calendar it is; nil means the whole family's.
+	UserID  *int64 `json:"user_id"`
+	URL     string `json:"-"`
+	Enabled bool   `json:"enabled"`
+	// LastOKAt is when it was last read; LastError why the latest try failed.
+	LastOKAt  *time.Time `json:"last_ok_at"`
+	LastError string     `json:"last_error"`
+}
+
+// CalendarEvent is one occurrence of an event. Timed events carry Start and
+// End; all-day ones only the dates. EndDate is the last day it covers.
+type CalendarEvent struct {
+	Title     string     `json:"title"`
+	AllDay    bool       `json:"all_day"`
+	Start     *time.Time `json:"start,omitempty"`
+	End       *time.Time `json:"end,omitempty"`
+	StartDate string     `json:"start_date"`
+	EndDate   string     `json:"end_date"`
+	Color     string     `json:"color"`
+	UserID    *int64     `json:"user_id"`
+}
+
+// CalendarView is the events from today through the next six days.
+type CalendarView struct {
+	// Visible is false for a person whose screen doesn't show the calendar.
+	Visible bool   `json:"visible"`
+	Today   string `json:"today"`
+	// Configured: at least one of the feeds this view draws on is enabled.
+	Configured bool `json:"configured"`
+	// Stale: a feed couldn't be read lately, so events may be out of date.
+	Stale  bool            `json:"stale"`
+	Events []CalendarEvent `json:"events"`
+}
+
+// CalendarViewer is whether a person's own screen shows the calendar.
+type CalendarViewer struct {
+	UserID  int64 `json:"user_id"`
+	Visible bool  `json:"visible"`
+}

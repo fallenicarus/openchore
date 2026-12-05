@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { api, fetchPublicUserData } from '../api';
-import type { Farm, Leaderboard, User, ScheduledChore, UserStreakData, PointsData, WallSettings } from '../types';
+import type { Farm, Leaderboard, User, ScheduledChore, UserStreakData, PointsData, WallSettings, CalendarView } from '../types';
 import { WallpaperWall } from './WallpaperWall';
 import { FarmScene } from './kid/farm/FarmScene';
 import { localDateStr } from '../utils';
@@ -164,6 +164,8 @@ export const AmbientDashboard: React.FC = () => {
   // Which wall to draw (Manage → Settings → Wall display). If it can't be
   // read, the last answer stands; the classic wall before any.
   const [wall, setWall] = useState<WallSettings | null>(null);
+  // This week's events, for the wallpaper wall; the last answer stands.
+  const [calendar, setCalendar] = useState<CalendarView | null>(null);
   const now = useMinuteClock();
 
   const fetchData = useCallback(async () => {
@@ -171,6 +173,7 @@ export const AmbientDashboard: React.FC = () => {
       fetchPublicUserData<Farm>('/pets').then(setFarm).catch(() => setFarm(null));
       fetchPublicUserData<Leaderboard>('/leaderboard/household').then(setBoard).catch(() => setBoard(null));
       const wallRead = fetchPublicUserData<WallSettings>('/wallpapers').then(setWall).catch(() => {});
+      fetchPublicUserData<CalendarView>('/calendar').then(setCalendar).catch(() => {});
       const users: User[] = await api.users.list();
       const today = localDateStr(new Date());
       const results = await Promise.allSettled(users.filter((u) => !u.paused).map((u) => loadPerson(u, today)));
@@ -223,7 +226,7 @@ export const AmbientDashboard: React.FC = () => {
   const showChart = !showFarm && people.filter((p) => p.total > 0).length <= MAX_CHART_LINES;
 
   if (!loading && wall?.style === 'wallpaper') {
-    return <WallpaperWall wallpapers={wall.wallpapers} people={people} now={now} onStart={start} />;
+    return <WallpaperWall wallpapers={wall.wallpapers} calendar={calendar} people={people} now={now} onStart={start} />;
   }
 
   return (

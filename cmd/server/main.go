@@ -13,6 +13,7 @@ import (
 	msqlite "github.com/golang-migrate/migrate/v4/database/sqlite"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/liftedkilt/openchore/internal/api"
+	"github.com/liftedkilt/openchore/internal/calendar"
 	"github.com/liftedkilt/openchore/internal/config"
 	"github.com/liftedkilt/openchore/internal/friends"
 	"github.com/liftedkilt/openchore/internal/store"
@@ -121,7 +122,11 @@ func main() {
 	bingWallpapers := api.NewBingWallpapers(s)
 	go bingWallpapers.Start(context.Background())
 
-	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc, Wallpapers: bingWallpapers})
+	// Calendar feeds (Manage → Settings → Calendars): re-read on a timer.
+	calendarSvc := calendar.New(s)
+	go calendarSvc.Start(context.Background())
+
+	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc, Wallpapers: bingWallpapers, Calendar: calendarSvc})
 
 	// Optional AI and read-aloud audio: off unless a base URL is set, either
 	// in the environment or under Manage → Settings → AI.

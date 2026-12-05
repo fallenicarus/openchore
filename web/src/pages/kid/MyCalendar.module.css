@@ -1,0 +1,5 @@
+.card { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-5); }
+.heading { margin: 0; font-size: 17px; line-height: 22px; }
+.list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.quiet { margin: 0; font-size: 14px; color: var(--ink-muted); }
+.coming { display: grid; grid-template-columns: 3em minmax(0, 1fr); align-items: baseline; gap: var(--space-2); }

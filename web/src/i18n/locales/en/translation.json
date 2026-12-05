@@ -852,6 +852,31 @@
         "source_bingHelp": "Recent Bing pictures, downloaded by your server from bing.com. An unofficial service that may stop working; the pictures belong to their owners. Bundled landscapes show until the first download.",
         "saved": "Saved",
         "failed": "Couldn't save. Try again."
+      },
+      "calendar": {
+        "title": "Calendars",
+        "description": "Show events from Google, iCloud or Outlook calendars. Read-only: use the calendar's secret iCal address. Event titles show on the wall display without signing in.",
+        "name": "Name",
+        "address": "Secret iCal address",
+        "addressHelp": "Starts with https:// or webcal://. It is saved but never shown again.",
+        "newAddress": "New address",
+        "colour": "Colour",
+        "owner": "Whose calendar",
+        "family": "Whole family",
+        "add": "Add calendar",
+        "enabled": "Show",
+        "replace": "Replace address",
+        "saveAddress": "Save address",
+        "remove": "Remove {{name}}",
+        "confirmRemove": "Remove “{{name}}” and its events?",
+        "refresh": "Read now",
+        "waiting": "Not read yet",
+        "readAt": "Read {{time}}",
+        "error": "Couldn’t read: {{error}}",
+        "viewers": "Show on their own screen",
+        "viewersHelp": "Parents see every calendar; others see theirs and the family’s. The wall display shows all of them.",
+        "failed": "That didn’t work.",
+        "saved": "Saved"
       }
     },
     "skins": {
@@ -1717,6 +1742,9 @@
       "showFewer": "Show fewer",
       "manage": "Open approvals",
       "nothingWaiting": "Nothing waiting for you."
+    },
+    "calendar": {
+      "title": "My calendar"
     }
   },
   "linkedAccounts": {
@@ -1868,7 +1896,16 @@
     "farm": "The farm",
     "week": "This week",
     "chores": "Today's chores",
-    "count": "{{done}} of {{total}}"
+    "count": "{{done}} of {{total}}",
+    "next": "Next",
+    "laterToday": "Later today",
+    "today": "Today",
+    "comingDays": "Coming days",
+    "allDay": "All day",
+    "nothingElse": "Nothing else today",
+    "nothingPlanned": "Nothing planned",
+    "more": "+{{count}} more",
+    "calendarStale": "Calendar may be out of date"
   },
   "behaviours": {
     "title": "Behaviours",

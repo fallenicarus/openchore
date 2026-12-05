@@ -1,6 +1,7 @@
 package friends
 
 import (
+	"github.com/liftedkilt/openchore/internal/netguard"
 	"net"
 	"strings"
 	"testing"
@@ -96,8 +97,8 @@ func TestPublicIP(t *testing.T) {
 		"64:ff9b::7f00:1": false, "64:ff9b::5db8:d822": true, // NAT64 of 127.0.0.1 and of a public address
 		"2002:7f00:1::": false, "2002:c0a8:101::1": false, // 6to4 of 127.0.0.1 and 192.168.1.1
 	} {
-		if got := publicIP(net.ParseIP(addr)); got != want {
-			t.Errorf("publicIP(%s) = %v, want %v", addr, got, want)
+		if got := netguard.PublicIP(net.ParseIP(addr)); got != want {
+			t.Errorf("netguard.PublicIP(%s) = %v, want %v", addr, got, want)
 		}
 	}
 }

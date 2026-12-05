@@ -852,6 +852,31 @@
         "source_bingHelp": "Aktuelle Bing-Bilder, die dein Server von bing.com lädt. Ein inoffizieller Dienst, der ausfallen kann; die Bilder gehören ihren Urhebern. Bis zum ersten Download werden die mitgelieferten Landschaften gezeigt.",
         "saved": "Gespeichert",
         "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen."
+      },
+      "calendar": {
+        "title": "Kalender",
+        "description": "Termine aus Google-, iCloud- oder Outlook-Kalendern anzeigen. Nur lesend: die geheime iCal-Adresse des Kalenders verwenden. Termintitel sind auf der Wandanzeige ohne Anmeldung sichtbar.",
+        "name": "Name",
+        "address": "Geheime iCal-Adresse",
+        "addressHelp": "Beginnt mit https:// oder webcal://. Sie wird gespeichert, aber nie wieder angezeigt.",
+        "newAddress": "Neue Adresse",
+        "colour": "Farbe",
+        "owner": "Wessen Kalender",
+        "family": "Ganze Familie",
+        "add": "Kalender hinzufügen",
+        "enabled": "Anzeigen",
+        "replace": "Adresse ersetzen",
+        "saveAddress": "Adresse speichern",
+        "remove": "{{name}} entfernen",
+        "confirmRemove": "„{{name}}“ samt Terminen entfernen?",
+        "refresh": "Jetzt lesen",
+        "waiting": "Noch nicht gelesen",
+        "readAt": "Gelesen {{time}}",
+        "error": "Nicht lesbar: {{error}}",
+        "viewers": "Auf dem eigenen Bildschirm zeigen",
+        "viewersHelp": "Eltern sehen alle Kalender; andere ihre eigenen und die der Familie. Die Wandanzeige zeigt alle.",
+        "failed": "Das hat nicht geklappt.",
+        "saved": "Gespeichert"
       }
     },
     "skins": {
@@ -1717,6 +1742,9 @@
       "showFewer": "Weniger zeigen",
       "manage": "Freigaben öffnen",
       "nothingWaiting": "Nichts wartet auf dich."
+    },
+    "calendar": {
+      "title": "Mein Kalender"
     }
   },
   "linkedAccounts": {
@@ -1868,7 +1896,16 @@
     "farm": "Der Bauernhof",
     "week": "Diese Woche",
     "chores": "Aufgaben heute",
-    "count": "{{done}} von {{total}}"
+    "count": "{{done}} von {{total}}",
+    "next": "Als Nächstes",
+    "laterToday": "Später heute",
+    "today": "Heute",
+    "comingDays": "Nächste Tage",
+    "allDay": "Ganztägig",
+    "nothingElse": "Heute nichts mehr",
+    "nothingPlanned": "Nichts geplant",
+    "more": "+{{count}} weitere",
+    "calendarStale": "Kalender evtl. nicht aktuell"
   },
   "behaviours": {
     "title": "Verhalten",

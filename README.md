@@ -121,10 +121,16 @@ change every hour.
   bing.com into `data/wallpapers/` and serves them itself. It is an unofficial
   service that may stop working, and the pictures belong to their owners.
 
+### Calendars
+
+**Manage → Settings → Calendars** shows events from Google, iCloud or Outlook
+calendars, read-only, on the wallpaper wall and on chosen people's screens.
+See [docs/calendar.md](docs/calendar.md).
+
 ### Upgrading an existing install
 
 Back up your data folder before deploying: these features add database
-migrations 034 and 035.
+migrations 034, 035 and 036.
 
 ## Quick start
 

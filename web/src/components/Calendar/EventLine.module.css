@@ -1,0 +1,4 @@
+.line { display: flex; align-items: baseline; gap: 0.6em; min-width: 0; }
+.dot { width: 0.6em; height: 0.6em; flex: none; border-radius: 50%; }
+.when { flex: none; min-width: 4.8em; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }

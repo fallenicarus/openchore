@@ -1,0 +1,107 @@
+import { test, expect, type Page } from '@playwright/test';
+import { enterPin, loginAsAdmin, profileButton, selectUser } from './helpers/setup';
+
+const home = (page: Page) => page.getByRole('button', { name: 'Home', exact: true });
+const sessionStatus = async (page: Page) => (await page.request.get('/api/auth/me')).status();
+
+/** The button is big enough for small hands: at least 44px each way. */
+const expectBigTarget = async (page: Page) => {
+  const box = await home(page).boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+};
+
+test.describe('Home button', () => {
+  test('on a kid\'s screens it is big, sits by the switcher, and signs out to the wall', async ({ page }) => {
+    await selectUser(page, 'Emma');
+    for (const path of ['/', '/week']) {
+      await page.goto(path);
+      await expect(home(page)).toBeVisible();
+      await expectBigTarget(page);
+      // Beside the account switcher, not somewhere else on the page.
+      const switcher = await page.getByRole('button', { name: 'Emma: switch person' }).boundingBox();
+      const button = await home(page).boundingBox();
+      expect(Math.abs((button!.y + button!.height / 2) - (switcher!.y + switcher!.height / 2))).toBeLessThan(40);
+    }
+
+    await page.goto('/');
+    await home(page).click();
+    await expect(page).toHaveURL('/ambient');
+    await expect.poll(() => sessionStatus(page)).toBe(401);
+    await expect(page).toHaveURL('/ambient');
+    // Nobody is signed in on the wall, so there is nothing to go home from.
+    await expect(home(page)).toHaveCount(0);
+  });
+
+  test('the wall no longer hides the mouse pointer', async ({ page }) => {
+    await page.goto('/ambient');
+    await expect(page.getByText('Tap anywhere to start').first()).toBeVisible();
+    const hidden = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('body *')).some((el) => getComputedStyle(el).cursor === 'none'));
+    expect(hidden).toBe(false);
+  });
+
+  test('on Manage and Reports it asks first; Stay keeps the session, Sign out goes home', async ({ page }) => {
+    await loginAsAdmin(page);
+    for (const path of ['/admin/dashboard', '/admin/reports']) {
+      await page.goto(path);
+      await expect(home(page)).toBeVisible();
+      await expectBigTarget(page);
+    }
+
+    // Stay here: the dialog closes and nothing changes.
+    await home(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Leave and sign out?' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Stay here' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL('/admin/reports');
+    expect(await sessionStatus(page)).toBe(200);
+
+    // Sign out and go home: the wall, with the session gone.
+    await home(page).click();
+    await page.getByRole('dialog', { name: 'Leave and sign out?' }).getByRole('button', { name: 'Sign out and go home' }).click();
+    await expect(page).toHaveURL('/ambient');
+    await expect.poll(() => sessionStatus(page)).toBe(401);
+    await expect(page).toHaveURL('/ambient');
+  });
+
+  test('it stays off the sign-in, PIN and setup screens', async ({ page }) => {
+    await page.goto('/login');
+    await expect(profileButton(page, 'Alex')).toBeVisible();
+    await expect(home(page)).toHaveCount(0);
+
+    // The PIN pad for a parent.
+    await profileButton(page, 'Alex').click();
+    await expect(page.getByRole('button', { name: '1', exact: true })).toBeVisible();
+    await expect(home(page)).toHaveCount(0);
+    await enterPin(page, '1234');
+    await page.waitForURL('/');
+    await expect(home(page)).toBeVisible();
+    await page.request.post('/api/auth/logout');
+
+    await page.goto('/setup');
+    await page.waitForLoadState('networkidle');
+    await expect(home(page)).toHaveCount(0);
+  });
+
+  test('on a phone it fits beside the title and the switcher', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await selectUser(page, 'Emma');
+    const inView = async () => {
+      const box = await home(page).boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    };
+    await inView();
+    await page.request.post('/api/auth/logout');
+
+    await loginAsAdmin(page);
+    const title = page.getByRole('heading', { level: 1, name: 'Manage' });
+    expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await inView();
+    await page.goto('/admin/reports');
+    await inView();
+  });
+});

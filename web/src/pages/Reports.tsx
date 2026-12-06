@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import clsx from 'clsx';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import { HomeButton } from '../components/HomeButton/HomeButton';
 import { AccountButton } from '../components/AccountSwitcher/AccountButton';
 import { AccountSwitcher } from '../components/AccountSwitcher/AccountSwitcher';
 import type { User } from '../types';
@@ -209,7 +210,10 @@ export const Reports: React.FC = () => {
             <Icon name="back" />
           </button>
           <h1 className={styles.title}>{t('reports.title')}</h1>
-          <span className={styles.account}><AccountButton onClick={() => setSwitchOpen(true)} /></span>
+          <span className={styles.account}>
+            <HomeButton confirm />
+            <AccountButton onClick={() => setSwitchOpen(true)} />
+          </span>
         </header>
 
         <div className={styles.periodBar}>

@@ -2032,6 +2032,13 @@
       }
     }
   },
+  "home": {
+    "confirmBody": "You'll be signed out and taken to the wall. Anything you haven't saved will be lost.",
+    "confirmTitle": "Leave and sign out?",
+    "confirmYes": "Sign out and go home",
+    "label": "Home",
+    "stay": "Stay here"
+  },
   "switcher": {
     "loadError": "Couldn't load the family. Close this and try again.",
     "mySettings": "My settings",

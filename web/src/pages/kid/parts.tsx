@@ -5,6 +5,7 @@ import { Avatar, CategoryHeader, Icon, PointsChip, catFromCategory, isPersonColo
 import type { ScheduledChore, User, UserStreakData } from '../../types';
 import { isDone, type ChoreView } from './choreView';
 import { ChoreItem } from './ChoreItem';
+import { HomeButton } from '../../components/HomeButton/HomeButton';
 import s from './kid.module.css';
 
 export const CAT_ORDER: readonly Cat[] = ['essential', 'daily', 'bonus', 'optional'];
@@ -21,13 +22,16 @@ export function TopBar({ user, balance, onSwitch, onManage }: {
   const weekday = new Date().toLocaleDateString(i18n.language, { weekday: 'long' });
   return (
     <div className={s.topbar}>
-      <button type="button" className={s.me} onClick={onSwitch} aria-label={t('switcher.open', { name: user.name })}>
-        <Avatar name={user.name} color={isPersonColor(user.color) ? user.color : null} src={user.avatar_url || null} />
-        <span className={s.meText}>
-          <span className={s.meFirst}>{user.name.split(' ')[0]}</span>
-          <span className={s.meDay}>{weekday}</span>
-        </span>
-      </button>
+      <div className={s.topbarStart}>
+        <button type="button" className={s.me} onClick={onSwitch} aria-label={t('switcher.open', { name: user.name })}>
+          <Avatar name={user.name} color={isPersonColor(user.color) ? user.color : null} src={user.avatar_url || null} />
+          <span className={s.meText}>
+            <span className={s.meFirst}>{user.name.split(' ')[0]}</span>
+            <span className={s.meDay}>{weekday}</span>
+          </span>
+        </button>
+        <HomeButton />
+      </div>
       <div className={s.topbarEnd}>
         {onManage && (
           <button type="button" className={s.manage} onClick={onManage}>

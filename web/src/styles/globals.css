@@ -13,13 +13,24 @@
   padding: 0;
 }
 
+/* Whole-app size for this device (see uiScale.ts). Zoom multiplies every
+   length, so viewport units are divided by it to keep 100vh the screen. */
+:root {
+  --ui-scale: 1;
+  --vw: calc(1vw / var(--ui-scale));
+  --vh: calc(1vh / var(--ui-scale));
+  --dvh: calc(1dvh / var(--ui-scale));
+  --svh: calc(1svh / var(--ui-scale));
+}
+
 html {
+  zoom: var(--ui-scale);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
 body {
-  min-height: 100vh;
+  min-height: calc(100 * var(--vh));
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-text);

@@ -6,8 +6,8 @@
 
 /* ---------- frame ---------- */
 .root {
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100 * var(--vh));
+  min-height: calc(100 * var(--dvh));
 }
 
 .main {
@@ -21,7 +21,7 @@
 /* A floating pill (Sunroom, House) stays phone-width on a tablet; a full bar
    (Blocks, Tint: inset 0) spans the screen. The inset dial tells them apart. */
 .tabs {
-  max-width: max(520px, calc(100vw - var(--tab-inset) * 1000));
+  max-width: max(520px, calc(calc(100 * var(--vw)) - var(--tab-inset) * 1000));
   margin-inline: auto;
 }
 
@@ -508,7 +508,7 @@
   left: 50%;
   bottom: calc(var(--tab-h) + var(--tab-bottom) + var(--space-4) + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  max-width: calc(100vw - 2 * var(--space-4));
+  max-width: calc(calc(100 * var(--vw)) - 2 * var(--space-4));
   box-sizing: border-box;
   padding: var(--space-3) var(--space-5);
   border-radius: var(--oc-radius-pill);

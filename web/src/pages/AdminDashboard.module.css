@@ -1,8 +1,8 @@
 /* The grown-up shell, in House / House Dark. */
 
 .shell {
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100 * var(--vh));
+  min-height: calc(100 * var(--dvh));
   --admin-max: 1120px;
   --admin-gutter: var(--space-5);
 }

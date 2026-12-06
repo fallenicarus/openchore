@@ -106,7 +106,9 @@ function useFitRows<T extends HTMLElement>(deps: unknown[]) {
       measure: () => {
         const rows = kids();
         // Rows may not reach into the padding kept for their shadows.
-        const bottom = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBottom || '0');
+        // Rects are enlarged by the app's zoom (uiScale.ts); the padding is not.
+        const zoom = box.offsetHeight > 0 ? box.getBoundingClientRect().height / box.offsetHeight : 1;
+        const bottom = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBottom || '0') * zoom;
         const spill = rows.findIndex((k) => k.getBoundingClientRect().bottom > bottom + 1);
         const shown = spill < 0 ? rows.length : spill;
         return () => {

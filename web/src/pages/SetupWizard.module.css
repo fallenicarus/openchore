@@ -1,8 +1,8 @@
 /* First-run setup (/setup), in the House frame. Tokens and dials only. */
 
 .screen {
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100 * var(--vh));
+  min-height: calc(100 * var(--dvh));
   box-sizing: border-box;
 }
 

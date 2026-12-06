@@ -11,7 +11,8 @@ export function useWidth<T extends HTMLElement>(fallback = 600) {
     const el = ref.current;
     if (!el) return;
     const read = () => {
-      const w = el.getBoundingClientRect().width;
+      // Layout pixels: getBoundingClientRect is enlarged by the app's zoom (uiScale.ts).
+      const w = el.offsetWidth;
       if (w > 0) setWidth(Math.round(w));
     };
     read();

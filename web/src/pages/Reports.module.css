@@ -1,5 +1,5 @@
 /* Reports: a grown-up screen in House / House Dark. Tokens only. */
-.page { min-height: 100vh; min-height: 100dvh; }
+.page { min-height: calc(100 * var(--vh)); min-height: calc(100 * var(--dvh)); }
 .inner { box-sizing: border-box; max-width: 1040px; margin: 0 auto; padding: var(--space-5) var(--space-5) var(--space-8); }
 
 .top { display: flex; align-items: center; gap: var(--space-3); }

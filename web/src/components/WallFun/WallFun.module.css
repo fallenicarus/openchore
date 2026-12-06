@@ -9,13 +9,13 @@
 .plain .label { color: var(--ink-muted); }
 
 .wordLine { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.word { font-size: clamp(24px, 2.4vw, 32px); font-weight: 650; line-height: 1.15; }
+.word { font-size: clamp(24px, calc(2.4 * var(--vw)), 32px); font-weight: 650; line-height: 1.15; }
 .part { font-size: 14px; opacity: 0.85; }
 .meaning, .example, .funText { margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
 .meaning { font-size: 16px; }
 .example { font-size: 15px; font-style: italic; opacity: 0.92; }
-.funText { font-size: clamp(18px, 1.7vw, 22px); }
-.answer { margin: 0; font-size: clamp(20px, 1.9vw, 24px); font-weight: 650; }
+.funText { font-size: clamp(18px, calc(1.7 * var(--vw)), 22px); }
+.answer { margin: 0; font-size: clamp(20px, calc(1.9 * var(--vw)), 24px); font-weight: 650; }
 .photo .answer { color: #ffd479; }
 .plain .answer { color: var(--ink); }
 

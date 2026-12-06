@@ -270,7 +270,7 @@
 /* Design an accessory. */
 .designRow { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: center; margin-top: var(--space-2); }
 .designCanvas {
-  width: min(256px, 70vw);
+  width: min(256px, calc(70 * var(--vw)));
   aspect-ratio: 1;
   border-radius: var(--r-well);
   touch-action: none;

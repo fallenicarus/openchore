@@ -141,7 +141,8 @@ function CropDialog({ file, busy, error, onCancel, onSave }: {
         onPointerMove={(e) => {
           const from = drag.current;
           if (!from || from.id !== e.pointerId || !img) return;
-          const size = e.currentTarget.clientWidth || 1;
+          // Same space as clientX, even when the app is zoomed (uiScale.ts).
+          const size = e.currentTarget.getBoundingClientRect().width || 1;
           drag.current = { id: from.id, x: e.clientX, y: e.clientY };
           // The picture follows the finger, so the square moves the other way.
           move((from.x - e.clientX) / size, (from.y - e.clientY) / size);

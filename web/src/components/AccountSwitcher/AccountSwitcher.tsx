@@ -13,6 +13,7 @@ import { orderFamily } from '../../pages/ProfileSelection.data';
 import { Sheet } from '../../pages/kid/Sheet';
 import k from '../../pages/kid/kid.module.css';
 import { PersonAvatar } from '../PersonAvatar/PersonAvatar';
+import { TextSizePicker } from '../TextSize/TextSizePicker';
 import { SignInStep } from '../SignIn/SignInStep';
 import { isLocked, useSignIn } from '../SignIn/useSignIn';
 import s from './AccountSwitcher.module.css';
@@ -114,6 +115,7 @@ export function AccountSwitcher({ onClose, onSettings }: AccountSwitcherProps) {
         {onSettings && action('pencil', t('switcher.mySettings'), t('switcher.mySettingsHint'), onSettings)}
         {action('screen', t('switcher.wall'), t('switcher.wallHint'), toWall)}
       </div>
+      <TextSizePicker />
     </Sheet>
   );
 }

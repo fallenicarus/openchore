@@ -1,0 +1,44 @@
+/* Word and joke cards. "photo" sits on the wallpaper wall (white on a dark
+   glass panel); "plain" uses the house tokens on a kid screen. */
+.card { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-4); border-radius: 16px; }
+.photo { background: rgb(10 14 24 / 0.55); border: 1px solid rgb(255 255 255 / 0.18); color: #fff; text-shadow: none; backdrop-filter: blur(6px); }
+.plain { background: var(--surface); border: var(--outline-w, 1px) solid var(--line); color: var(--ink); }
+
+.label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.photo .label { color: #cfd8ee; }
+.plain .label { color: var(--ink-muted); }
+
+.wordLine { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.word { font-size: clamp(24px, 2.4vw, 32px); font-weight: 650; line-height: 1.15; }
+.part { font-size: 14px; opacity: 0.85; }
+.meaning, .example, .funText { margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.meaning { font-size: 16px; }
+.example { font-size: 15px; font-style: italic; opacity: 0.92; }
+.funText { font-size: clamp(18px, 1.7vw, 22px); }
+.answer { margin: 0; font-size: clamp(20px, 1.9vw, 24px); font-weight: 650; }
+.photo .answer { color: #ffd479; }
+.plain .answer { color: var(--ink); }
+
+.buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--oc-radius-pill, 999px);
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  font-size: 16px;
+  cursor: pointer;
+}
+.btn:focus-visible { outline: 3px solid #ffd479; outline-offset: 2px; }
+.btn:disabled { cursor: not-allowed; opacity: 0.75; }
+.photo .primary { background: #ffd479; border-color: #ffd479; color: #1a1405; }
+.photo .primary:disabled { background: rgb(255 255 255 / 0.18); border-color: transparent; color: #e3e9f7; opacity: 1; }
+.plain .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.plain .primary:disabled { background: transparent; border-color: var(--line); color: var(--ink-muted); opacity: 1; }
+.note { margin: 0; font-size: 13px; }
+.photo .note { color: #cfd8ee; }
+.plain .note { color: var(--ink-muted); }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

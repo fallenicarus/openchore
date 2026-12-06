@@ -24,6 +24,14 @@ var writableSettings = map[string]bool{
 	settingBehavioursOnToday:    true,
 	settingWallStyle:            true,
 	settingWallSource:           true,
+	settingWallSummary:          true,
+	settingWallCoach:            true,
+	settingWallWord:             true,
+	settingWallTitles:           true,
+	settingWallTime:             true,
+	settingWallFun:              true,
+	settingWallReveal:           true,
+	settingWallRevealTime:       true,
 }
 
 // Display settings (Manage -> Settings), readable by anyone signed in.

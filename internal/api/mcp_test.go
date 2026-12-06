@@ -621,6 +621,12 @@ func TestMCPCoversAPI(t *testing.T) {
 		"GET /chores/possible-points": "the Chores tab's summary; get_person_chores has each person's week",
 		"GET /pets/characters/{}.png": "a picture file for the web app",
 		"GET /wallpapers/{}":          "a picture file for the web app",
+		// The wall page's daily text is made for the display, and each
+		// request can cost the family an AI call.
+		"GET /wall-ai": "the wall display's daily text", "POST /wall-ai/new": "the wall display's New one button",
+		"GET /me/coach": "the coach note on a person's own screen", "GET /admin/wall-ai": "settings page status",
+		"POST /admin/wall-ai/write": "settings page button (paid AI call)", "POST /admin/wall-ai/new": "settings page button (paid AI call)",
+		"PUT /admin/wall-ai/open-today": "settings page checkbox",
 		// The MCP endpoint itself.
 		"POST /mcp": "self", "GET /mcp": "self", "PUT /mcp": "self", "DELETE /mcp": "self", "PATCH /mcp": "self",
 		"HEAD /mcp": "self", "OPTIONS /mcp": "self", "CONNECT /mcp": "self", "TRACE /mcp": "self", "QUERY /mcp": "self",

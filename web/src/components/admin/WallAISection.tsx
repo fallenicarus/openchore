@@ -1,0 +1,149 @@
+// Settings → Wall AI: the daily note, coach notes, word of the day, and the
+// joke or riddle, and when answers may be shown.
+import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import clsx from 'clsx';
+import { api, APIError } from '../../api';
+import type { WallAIStatus } from '../../types';
+import { Icon } from '../../design';
+import { FormMessage, type Msg } from './FormMessage';
+import ui from './ui.module.css';
+
+const KEYS = ['wallai_summary', 'wallai_coach', 'wallai_word', 'wallai_titles', 'wallai_time', 'wallai_fun', 'wallai_reveal', 'wallai_reveal_time'] as const;
+type Key = (typeof KEYS)[number];
+type Values = Record<Key, string>;
+
+const DEFAULTS: Values = {
+  wallai_summary: 'true', wallai_coach: 'true', wallai_word: 'true', wallai_titles: 'false',
+  wallai_time: '06:30', wallai_fun: 'alternate', wallai_reveal: 'anytime', wallai_reveal_time: '16:00',
+};
+
+export const WallAISection: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const [values, setValues] = useState<Values | null>(null);
+  const [status, setStatus] = useState<WallAIStatus | null>(null);
+  const [message, setMessage] = useState<Msg>(null);
+  const [writing, setWriting] = useState(false);
+
+  const k = (key: string, vars?: Record<string, unknown>) => t(`admin.settingsTab.wallAI.${key}`, vars ?? {}) as string;
+
+  const loadStatus = useCallback(() => api.wallAI.status().then(setStatus).catch(() => {}), []);
+
+  useEffect(() => {
+    // Without the saved values, showing defaults would misreport them.
+    Promise.all(KEYS.map((key) => api.admin.getSetting(key).then((r) => r.value).catch(() => '')))
+      .then((vals) => setValues(Object.fromEntries(KEYS.map((key, i) => [key, vals[i] || DEFAULTS[key]])) as Values))
+      .catch(() => {});
+    loadStatus();
+  }, [loadStatus]);
+
+  if (!values) return null;
+
+  const save = async (key: Key, value: string) => {
+    const prev = values;
+    setValues({ ...values, [key]: value });
+    setMessage(null);
+    try {
+      await api.admin.setSetting(key, value);
+      setMessage({ type: 'success', text: k('saved') });
+    } catch {
+      setValues(prev);
+      setMessage({ type: 'error', text: k('failed') });
+    }
+  };
+  const flag = (key: Key, label: string, help?: string) => (
+    <div className={ui.field}>
+      <label className={ui.check}>
+        <input type="checkbox" checked={values[key] === 'true'} onChange={(e) => save(key, e.target.checked ? 'true' : 'false')} />
+        <span className={ui.checkLabel}>{label}</span>
+      </label>
+      {help && <span className={ui.help}>{help}</span>}
+    </div>
+  );
+  const choice = (key: Key, legend: string, options: string[], prefix: string) => (
+    <fieldset className={ui.field} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+      <legend className={ui.label}>{legend}</legend>
+      {options.map((o) => (
+        <label key={o} className={ui.check}>
+          <input type="radio" name={`wallai-${key}`} checked={values[key] === o} onChange={() => save(key, o)} />
+          <span className={ui.checkLabel}>{k(`${prefix}_${o}`)}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+  const timeField = (key: Key, label: string) => (
+    <div className={ui.field}>
+      <label className={ui.label} htmlFor={`wallai-${key}`}>{label}</label>
+      <input id={`wallai-${key}`} type="time" className={ui.input} style={{ maxWidth: '10rem' }} defaultValue={values[key]}
+        onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) save(key, e.target.value); }} />
+    </div>
+  );
+
+  const writeNow = async () => {
+    setWriting(true);
+    setMessage(null);
+    try {
+      const r = await api.wallAI.write();
+      const text = k(`ran_${r.summary}`);
+      setMessage({ type: r.summary === 'failed' ? 'error' : 'success', text });
+      await loadStatus();
+    } catch (e) {
+      setMessage({ type: 'error', text: e instanceof APIError ? e.message : k('failed') });
+    } finally {
+      setWriting(false);
+    }
+  };
+
+  const openToday = !!status?.reveal_open_today;
+  const setOpenToday = async (open: boolean) => {
+    setMessage(null);
+    try {
+      await api.wallAI.openToday(open);
+      await loadStatus();
+      setMessage({ type: 'success', text: k('saved') });
+    } catch {
+      setMessage({ type: 'error', text: k('failed') });
+    }
+  };
+
+  return (
+    <section className={clsx(ui.card, ui.section)} aria-labelledby="settings-wallai">
+      <h3 className={ui.sectionTitle} id="settings-wallai"><Icon name="screen" /> {k('title')}</h3>
+      <p className={ui.sectionDesc}>{k('description')}</p>
+      {status && !status.ai_configured && <p className={ui.help} role="status">{k('needsAI')}</p>}
+
+      {flag('wallai_summary', k('summary'), k('summaryHelp'))}
+      {flag('wallai_coach', k('coach'), k('coachHelp'))}
+      {timeField('wallai_time', k('time'))}
+      {flag('wallai_titles', k('titles'), k('titlesHelp'))}
+      <p className={ui.help}>{k('privacy')}</p>
+      <div className={ui.actions}>
+        <button type="button" className={ui.btn} disabled={writing} onClick={writeNow}>{writing ? k('writing') : k('writeNow')}</button>
+        <span className={ui.help}>
+          {status?.summary_written_at
+            ? k('lastWritten', { time: new Date(status.summary_written_at.replace(' ', 'T') + 'Z').toLocaleTimeString(i18n.language, { timeStyle: 'short' }), tokens: status.summary_tokens ?? 0 })
+            : k('notWritten')}
+        </span>
+      </div>
+
+      {flag('wallai_word', k('word'), k('wordHelp'))}
+      {choice('wallai_fun', k('funLegend'), ['joke', 'riddle', 'alternate', 'off'], 'fun')}
+      {values.wallai_fun !== 'off' && (
+        <>
+          {choice('wallai_reveal', k('revealLegend'), ['anytime', 'time', 'parent'], 'reveal')}
+          {values.wallai_reveal === 'time' && timeField('wallai_reveal_time', k('revealAt'))}
+          {values.wallai_reveal === 'parent' && (
+            <div className={ui.field}>
+              <label className={ui.check}>
+                <input type="checkbox" checked={openToday} onChange={(e) => setOpenToday(e.target.checked)} />
+                <span className={ui.checkLabel}>{k('openToday')}</span>
+              </label>
+            </div>
+          )}
+          <p className={ui.help}>{k('newOneHelp')}</p>
+        </>
+      )}
+      <FormMessage msg={message} />
+    </section>
+  );
+};

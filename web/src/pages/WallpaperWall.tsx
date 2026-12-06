@@ -9,6 +9,7 @@ import { CategoryMark, HouseScope } from '../design';
 import { isPersonColor } from '../design/types';
 import type { PersonDay } from './AmbientDashboard';
 import { shapesFor, wallpaperAt } from './WallpaperWall.data';
+import { FunCard, WordCard, useWallAI } from '../components/WallFun/WallFun';
 import styles from './WallpaperWall.module.css';
 
 /**
@@ -44,6 +45,7 @@ interface Props {
 export function WallpaperWall({ wallpapers, calendar, people, now, onStart }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const [ai, setAi] = useWallAI();
   const layers = useLoadedPicture(wallpaperAt(wallpapers, now));
   const shown = layers[layers.length - 1];
   // With no calendars the wall keeps its plain layout.
@@ -70,9 +72,21 @@ export function WallpaperWall({ wallpapers, calendar, people, now, onStart }: Pr
           <time className={styles.clock} dateTime={now.toISOString()} data-testid="wall-clock">
             {time.map((part, i) => (part.type === 'dayPeriod' ? <small key={i}>{part.value}</small> : <React.Fragment key={i}>{part.value}</React.Fragment>))}
           </time>
+          {ai?.summary && (
+            <section className={styles.summary} aria-labelledby="wall-summary">
+              <h2 id="wall-summary" className={styles.label}>{t('wall.summaryTitle')}</h2>
+              <p className={styles.summaryText} data-testid="wall-summary">{ai.summary}</p>
+            </section>
+          )}
           {events && <TodayEvents view={events} now={now} />}
         </div>
-        {events && start}
+        {(events || ai?.word || ai?.fun) && (
+          <div className={styles.aside}>
+            {events && start}
+            {ai?.word && <WordCard wall={ai} tone="photo" isolate />}
+            {ai?.fun && <FunCard key={ai.fun.text} wall={ai} onChange={setAi} tone="photo" isolate />}
+          </div>
+        )}
       </header>
 
       <footer className={styles.foot}>

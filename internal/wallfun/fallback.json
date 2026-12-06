@@ -1,0 +1,784 @@
+{
+ "words": [
+  {
+   "word": "curious",
+   "part": "adjective",
+   "meaning": "Wanting to learn or know more about something.",
+   "example": "The curious kitten sniffed every box in the room."
+  },
+  {
+   "word": "patient",
+   "part": "adjective",
+   "meaning": "Able to wait calmly without getting upset.",
+   "example": "She stayed patient while the cookies baked."
+  },
+  {
+   "word": "enormous",
+   "part": "adjective",
+   "meaning": "Very, very big in size.",
+   "example": "The elephant at the zoo looked enormous."
+  },
+  {
+   "word": "rely",
+   "part": "verb",
+   "meaning": "To count on someone or something to help you.",
+   "example": "You can rely on your dog to wag hello."
+  },
+  {
+   "word": "protect",
+   "part": "verb",
+   "meaning": "To keep someone or something safe from harm.",
+   "example": "Mom wears a helmet to protect her head."
+  },
+  {
+   "word": "generous",
+   "part": "adjective",
+   "meaning": "Happy to share things with other people.",
+   "example": "My grandpa is generous and always shares his snacks."
+  },
+  {
+   "word": "brave",
+   "part": "adjective",
+   "meaning": "Not afraid to do something hard or scary.",
+   "example": "The brave girl climbed to the top of the slide."
+  },
+  {
+   "word": "gentle",
+   "part": "adjective",
+   "meaning": "Soft, kind, and careful with people or things.",
+   "example": "Please be gentle when you pet the bunny."
+  },
+  {
+   "word": "wobble",
+   "part": "verb",
+   "meaning": "To move unsteadily from side to side.",
+   "example": "The tall tower began to wobble in the wind."
+  },
+  {
+   "word": "journey",
+   "part": "noun",
+   "meaning": "A trip from one place to another.",
+   "example": "Our journey to Grandma's house took two hours."
+  },
+  {
+   "word": "invent",
+   "part": "verb",
+   "meaning": "To create something new that did not exist before.",
+   "example": "She likes to invent new games with her friends."
+  },
+  {
+   "word": "scatter",
+   "part": "verb",
+   "meaning": "To throw or spread things in different directions.",
+   "example": "The birds scatter when the big dog runs by."
+  },
+  {
+   "word": "observe",
+   "part": "verb",
+   "meaning": "To watch carefully and notice details.",
+   "example": "Scientists observe bugs to learn how they move."
+  },
+  {
+   "word": "cheerful",
+   "part": "adjective",
+   "meaning": "Happy and full of good spirits.",
+   "example": "The cheerful puppy wagged its tail all morning."
+  },
+  {
+   "word": "hesitate",
+   "part": "verb",
+   "meaning": "To pause before doing something because you are unsure.",
+   "example": "I hesitate before jumping into the cold pool."
+  },
+  {
+   "word": "delicious",
+   "part": "adjective",
+   "meaning": "Tasting very good to eat or drink.",
+   "example": "The strawberry pancakes were delicious and sweet."
+  },
+  {
+   "word": "ancient",
+   "part": "adjective",
+   "meaning": "Very, very old, from long ago.",
+   "example": "We saw ancient rocks at the museum today."
+  },
+  {
+   "word": "select",
+   "part": "verb",
+   "meaning": "To choose carefully from a group.",
+   "example": "Please select one book for our bedtime story."
+  },
+  {
+   "word": "honest",
+   "part": "adjective",
+   "meaning": "Always tells the truth, even when it feels hard.",
+   "example": "Being honest means you tell the truth to your friends."
+  },
+  {
+   "word": "gleam",
+   "part": "verb",
+   "meaning": "To shine with a soft, bright light.",
+   "example": "The shiny coins gleam in the sunlight."
+  },
+  {
+   "word": "mischief",
+   "part": "noun",
+   "meaning": "Playful trouble, like a sneaky prank.",
+   "example": "The puppy got into mischief and chewed a sock."
+  },
+  {
+   "word": "peculiar",
+   "part": "adjective",
+   "meaning": "Strange or different from what is usual.",
+   "example": "The fish had a peculiar green spot on its fin."
+  },
+  {
+   "word": "borrow",
+   "part": "verb",
+   "meaning": "To take something and give it back later.",
+   "example": "May I borrow your crayons for my drawing?"
+  },
+  {
+   "word": "ordinary",
+   "part": "adjective",
+   "meaning": "Normal and not special or unusual.",
+   "example": "We had an ordinary lunch of soup and bread."
+  },
+  {
+   "word": "examine",
+   "part": "verb",
+   "meaning": "To look at something very closely.",
+   "example": "The detective will examine the footprints in the mud."
+  },
+  {
+   "word": "vivid",
+   "part": "adjective",
+   "meaning": "Very bright and clear, full of color.",
+   "example": "The rainbow painted the sky in vivid colors."
+  },
+  {
+   "word": "nervous",
+   "part": "adjective",
+   "meaning": "Feeling worried or jittery about something.",
+   "example": "I felt nervous before my first day at school."
+  },
+  {
+   "word": "fortunate",
+   "part": "adjective",
+   "meaning": "Lucky, or having good things happen.",
+   "example": "We are fortunate to have a big backyard to play in."
+  },
+  {
+   "word": "ingredient",
+   "part": "noun",
+   "meaning": "One of the items you mix together in a recipe.",
+   "example": "Flour is the main ingredient in our bread."
+  },
+  {
+   "word": "imagine",
+   "part": "verb",
+   "meaning": "To picture something in your mind.",
+   "example": "Close your eyes and imagine a purple unicorn."
+  },
+  {
+   "word": "quiver",
+   "part": "verb",
+   "meaning": "To shake a little, like a leaf in the breeze.",
+   "example": "The little leaf began to quiver in the breeze."
+  },
+  {
+   "word": "respect",
+   "part": "noun",
+   "meaning": "Showing kindness and care for others.",
+   "example": "We show respect by listening when others speak."
+  },
+  {
+   "word": "cautious",
+   "part": "adjective",
+   "meaning": "Careful to avoid danger or mistakes.",
+   "example": "Be cautious when you cross the busy street."
+  },
+  {
+   "word": "bustle",
+   "part": "noun",
+   "meaning": "Busy, lively movement and noise from many people.",
+   "example": "The market was full of bustle and friendly chatter."
+  },
+  {
+   "word": "harvest",
+   "part": "noun",
+   "meaning": "The gathering of crops when they are ripe.",
+   "example": "Farmers celebrate the harvest with a big party."
+  },
+  {
+   "word": "companion",
+   "part": "noun",
+   "meaning": "A friend who goes places with you.",
+   "example": "My dog is my loyal companion on walks."
+  },
+  {
+   "word": "measure",
+   "part": "verb",
+   "meaning": "To find out how big or long something is.",
+   "example": "Let's measure how tall the sunflower has grown."
+  },
+  {
+   "word": "mighty",
+   "part": "adjective",
+   "meaning": "Very strong or powerful.",
+   "example": "The mighty tractor pulled the heavy log."
+  },
+  {
+   "word": "hurry",
+   "part": "verb",
+   "meaning": "To move or do something very quickly.",
+   "example": "We need to hurry or we will miss the bus."
+  },
+  {
+   "word": "whisper",
+   "part": "verb",
+   "meaning": "To speak very quietly, using a soft voice.",
+   "example": "Please whisper so you do not wake the baby."
+  },
+  {
+   "word": "contribute",
+   "part": "verb",
+   "meaning": "To give help or add something useful.",
+   "example": "Everyone can contribute by setting the table."
+  },
+  {
+   "word": "swift",
+   "part": "adjective",
+   "meaning": "Very fast and quick.",
+   "example": "The swift rabbit hopped across the green field."
+  },
+  {
+   "word": "thoughtful",
+   "part": "adjective",
+   "meaning": "Caring about how others feel.",
+   "example": "It was thoughtful of you to make me a card."
+  },
+  {
+   "word": "eager",
+   "part": "adjective",
+   "meaning": "Excited and ready to do something.",
+   "example": "The eager students raised their hands to answer."
+  },
+  {
+   "word": "fragile",
+   "part": "adjective",
+   "meaning": "Easy to break or damage.",
+   "example": "Eggs are fragile, so carry them very carefully."
+  },
+  {
+   "word": "recycle",
+   "part": "verb",
+   "meaning": "To use old things again to make new ones.",
+   "example": "We recycle bottles and paper to help the Earth."
+  },
+  {
+   "word": "tidy",
+   "part": "adjective",
+   "meaning": "Neat and clean, with everything in its place.",
+   "example": "My room looks tidy after I put away my toys."
+  },
+  {
+   "word": "flourish",
+   "part": "verb",
+   "meaning": "To grow strong and healthy.",
+   "example": "Tomato plants flourish when they get lots of sunshine."
+  },
+  {
+   "word": "accomplish",
+   "part": "verb",
+   "meaning": "To finish something you worked hard to do.",
+   "example": "I was proud to accomplish my goal of reading ten books."
+  },
+  {
+   "word": "signal",
+   "part": "noun",
+   "meaning": "A sign or action that gives information.",
+   "example": "The green light is a signal to go."
+  },
+  {
+   "word": "tremendous",
+   "part": "adjective",
+   "meaning": "Extremely large, great, or impressive.",
+   "example": "The waterfall made a tremendous splash into the pool."
+  },
+  {
+   "word": "wander",
+   "part": "verb",
+   "meaning": "To walk around slowly without a set path.",
+   "example": "We like to wander through the park on Sundays."
+  },
+  {
+   "word": "exhausted",
+   "part": "adjective",
+   "meaning": "Very tired, with no energy left.",
+   "example": "After soccer practice, I felt completely exhausted."
+  },
+  {
+   "word": "fascinate",
+   "part": "verb",
+   "meaning": "To interest someone very much.",
+   "example": "Dinosaurs fascinate me, so I read about them often."
+  },
+  {
+   "word": "jolly",
+   "part": "adjective",
+   "meaning": "Happy, friendly, and full of laughter.",
+   "example": "Our jolly neighbor tells funny stories at dinner."
+  },
+  {
+   "word": "vocabulary",
+   "part": "noun",
+   "meaning": "All the words you know that help you speak and read.",
+   "example": "Reading books helps grow your vocabulary every day."
+  },
+  {
+   "word": "frost",
+   "part": "noun",
+   "meaning": "Thin white ice crystals that form on cold mornings.",
+   "example": "Frost covered the grass on the cold winter morning."
+  },
+  {
+   "word": "appreciate",
+   "part": "verb",
+   "meaning": "To feel thankful for something good.",
+   "example": "I appreciate all the help you gave me today."
+  },
+  {
+   "word": "cozy",
+   "part": "adjective",
+   "meaning": "Warm, comfortable, and snug.",
+   "example": "We curled up in a cozy blanket to read."
+  },
+  {
+   "word": "gather",
+   "part": "verb",
+   "meaning": "To bring people or things together in one place.",
+   "example": "Let's gather all the blocks into one box."
+  }
+ ],
+ "jokes": [
+  {
+   "text": "Why did the cookie go to the doctor? It felt crummy."
+  },
+  {
+   "text": "What do you call a sleeping dinosaur? A dino-snore."
+  },
+  {
+   "text": "Why did the scarecrow win an award? He was outstanding in his field."
+  },
+  {
+   "text": "Why don't eggs tell jokes? They'd crack each other up."
+  },
+  {
+   "text": "What did the ocean say to the beach? Nothing, it just waved."
+  },
+  {
+   "text": "Why did the bicycle fall over? It was two tired."
+  },
+  {
+   "text": "What has ears but cannot hear? A cornfield."
+  },
+  {
+   "text": "What do you call a bear with no teeth? A gummy bear."
+  },
+  {
+   "text": "Why did the math book look so sad? It had too many problems."
+  },
+  {
+   "text": "What kind of tree fits in your hand? A palm tree."
+  },
+  {
+   "text": "What do you call a pig that does karate? A pork chop."
+  },
+  {
+   "text": "Why was the broom late? It overslept."
+  },
+  {
+   "text": "Where do fish keep their money? In the riverbank."
+  },
+  {
+   "text": "Why did the banana go to the doctor? It was not peeling well."
+  },
+  {
+   "text": "What do you call a snowman in summer? A puddle."
+  },
+  {
+   "text": "What do you call a dog that does magic tricks? A labracadabrador."
+  },
+  {
+   "text": "Why did the golfer bring two pairs of pants? In case he got a hole in one."
+  },
+  {
+   "text": "What do you call a sleepy pirate? A dozy buccaneer."
+  },
+  {
+   "text": "Why did the teddy bear say no to dessert? It was already stuffed."
+  },
+  {
+   "text": "What is a cow's favorite game? Moo-sical chairs."
+  },
+  {
+   "text": "What did one wall say to the other? I'll meet you at the corner."
+  },
+  {
+   "text": "Why was the computer tired when it got home? It had a hard drive."
+  },
+  {
+   "text": "What do you call a lazy kangaroo? A pouch potato."
+  },
+  {
+   "text": "Why did the tomato turn red? It saw the salad dressing."
+  },
+  {
+   "text": "Why did the pencil go to school? To get sharp."
+  },
+  {
+   "text": "Why did the cat sit on the computer? To keep an eye on the mouse."
+  },
+  {
+   "text": "What kind of shoes do ninjas wear? Sneakers."
+  },
+  {
+   "text": "Why did the sun go to school? To get brighter."
+  },
+  {
+   "text": "What do you call a fly with no wings? A walk."
+  },
+  {
+   "text": "What did the grape say when the elephant stepped on it? Nothing, it just let out a little squeak."
+  },
+  {
+   "text": "Why did the orange stop in the middle of the road? It ran out of juice."
+  },
+  {
+   "text": "Why do bees have sticky hair? They use honeycombs."
+  },
+  {
+   "text": "What is a frog's favorite drink? Hot croak-oa."
+  },
+  {
+   "text": "Why did the cookie cry? Because its mother had been a wafer so long."
+  },
+  {
+   "text": "What time is it when an elephant sits on a fence? Time to get a new fence."
+  },
+  {
+   "text": "What do you call a belt made of watches? A waist of time."
+  },
+  {
+   "text": "Why did the boy bring a ladder to school? He wanted to reach the top grade."
+  },
+  {
+   "text": "What do you call a pony with a cough? A little hoarse."
+  },
+  {
+   "text": "How does a penguin build its house? Igloos it together."
+  },
+  {
+   "text": "What do you call a sleeping bull? A bulldozer."
+  },
+  {
+   "text": "Why do cows wear bells? Because their horns don't work."
+  },
+  {
+   "text": "What do you call a fish wearing a crown? A king fish."
+  },
+  {
+   "text": "What did the zero say to the eight? Nice belt!"
+  },
+  {
+   "text": "Why was six afraid of seven? Because seven ate nine."
+  },
+  {
+   "text": "What did the hamburger say to the tomato? Nothing, it just ketchup."
+  },
+  {
+   "text": "What do you call an alligator in a vest? An investigator."
+  },
+  {
+   "text": "Why did the bread get a good grade? It rose to the occasion."
+  },
+  {
+   "text": "Why did the teacher wear sunglasses? Her students were so bright."
+  },
+  {
+   "text": "How does a snail cross the road? It takes its time and carries its house."
+  },
+  {
+   "text": "What do you call a bee that cannot make up its mind? Ummm-bee."
+  },
+  {
+   "text": "Why did the cow go to the disco? To have a moo-ving good time."
+  },
+  {
+   "text": "What is a pirate's favorite letter? R, of course!"
+  },
+  {
+   "text": "Why did the robot go on vacation? It needed to recharge its batteries."
+  },
+  {
+   "text": "What do you call a pig that does magic? Hocus pork-us."
+  },
+  {
+   "text": "What do you get when you cross a sheep with a kangaroo? A woolly jumper."
+  },
+  {
+   "text": "What did the stamp say to the envelope? Stick with me and we'll go places."
+  },
+  {
+   "text": "What do you call a deer with no eyes? No idea."
+  },
+  {
+   "text": "What do you call a deer with no eyes and no legs? Still no idea."
+  },
+  {
+   "text": "What do you call a cat that loves to bowl? An alley cat."
+  },
+  {
+   "text": "Why do fish live in salt water? Because pepper makes them sneeze."
+  }
+ ],
+ "riddles": [
+  {
+   "question": "I have keys but no locks, and space but no room. What am I?",
+   "answer": "A keyboard"
+  },
+  {
+   "question": "What has hands but cannot clap?",
+   "answer": "A clock"
+  },
+  {
+   "question": "What gets wetter the more it dries?",
+   "answer": "A towel"
+  },
+  {
+   "question": "What has to be broken before you can use it?",
+   "answer": "An egg"
+  },
+  {
+   "question": "I go up and down but never move. What am I?",
+   "answer": "Stairs"
+  },
+  {
+   "question": "What is full of holes but still holds water?",
+   "answer": "A sponge"
+  },
+  {
+   "question": "What has a head and a tail but no body?",
+   "answer": "A coin"
+  },
+  {
+   "question": "What gets bigger the more you take away?",
+   "answer": "A hole"
+  },
+  {
+   "question": "I am tall when I am young and short when I am old. What am I?",
+   "answer": "A candle"
+  },
+  {
+   "question": "What has teeth but cannot bite?",
+   "answer": "A comb"
+  },
+  {
+   "question": "What can you catch but not throw?",
+   "answer": "A cold"
+  },
+  {
+   "question": "What runs but never walks?",
+   "answer": "Water"
+  },
+  {
+   "question": "What has an eye but cannot see?",
+   "answer": "A needle"
+  },
+  {
+   "question": "What has many keys but cannot open a single door?",
+   "answer": "A piano"
+  },
+  {
+   "question": "What goes up but never comes down?",
+   "answer": "Your age"
+  },
+  {
+   "question": "What has a bottom at the top?",
+   "answer": "Your legs"
+  },
+  {
+   "question": "What has legs but cannot walk?",
+   "answer": "A table"
+  },
+  {
+   "question": "What has a neck but no head?",
+   "answer": "A bottle"
+  },
+  {
+   "question": "What begins with T, ends with T, and has T in it?",
+   "answer": "A teapot"
+  },
+  {
+   "question": "What can fill a room but takes up no space?",
+   "answer": "Light"
+  },
+  {
+   "question": "What is black and white and read all over?",
+   "answer": "A newspaper"
+  },
+  {
+   "question": "What has a ring but no finger?",
+   "answer": "A telephone"
+  },
+  {
+   "question": "What has one foot but cannot walk?",
+   "answer": "A ruler"
+  },
+  {
+   "question": "What has many rings but holds no fingers?",
+   "answer": "A tree"
+  },
+  {
+   "question": "What is round, yellow, hot, and comes up every morning?",
+   "answer": "The sun"
+  },
+  {
+   "question": "What has a mouth but never eats?",
+   "answer": "A river"
+  },
+  {
+   "question": "What has a thumb and four fingers but is not alive?",
+   "answer": "A glove"
+  },
+  {
+   "question": "What has a spine but no bones?",
+   "answer": "A book"
+  },
+  {
+   "question": "What is always coming but never arrives?",
+   "answer": "Tomorrow"
+  },
+  {
+   "question": "What can you hold but never touch with your hands?",
+   "answer": "Your breath"
+  },
+  {
+   "question": "What belongs to you, but other people use it more than you?",
+   "answer": "Your name"
+  },
+  {
+   "question": "What follows you everywhere but disappears in the dark?",
+   "answer": "A shadow"
+  },
+  {
+   "question": "What do you wear on your feet to keep them warm and cozy?",
+   "answer": "Socks"
+  },
+  {
+   "question": "What falls from the sky but never gets hurt?",
+   "answer": "Rain"
+  },
+  {
+   "question": "What is white and fluffy and floats in the sky?",
+   "answer": "A cloud"
+  },
+  {
+   "question": "What has six legs and buzzes around flowers?",
+   "answer": "A bee"
+  },
+  {
+   "question": "What do you sleep on that is soft and fluffy?",
+   "answer": "A pillow"
+  },
+  {
+   "question": "What has a tongue but cannot talk?",
+   "answer": "A shoe"
+  },
+  {
+   "question": "What has a lid but no pot?",
+   "answer": "An eye"
+  },
+  {
+   "question": "What do you use to see faraway things up close?",
+   "answer": "A telescope"
+  },
+  {
+   "question": "What has wings but is not a bird?",
+   "answer": "An airplane"
+  },
+  {
+   "question": "What has a cap but no head?",
+   "answer": "A mushroom"
+  },
+  {
+   "question": "What flies high with a tail and a string?",
+   "answer": "A kite"
+  },
+  {
+   "question": "What has many colors and shows up after the rain?",
+   "answer": "A rainbow"
+  },
+  {
+   "question": "What tells the time and has a wristband?",
+   "answer": "A watch"
+  },
+  {
+   "question": "What has a handle but no arms or legs?",
+   "answer": "A mug"
+  },
+  {
+   "question": "What has rungs but no legs, and helps you climb?",
+   "answer": "A ladder"
+  },
+  {
+   "question": "What lets light in and has panes of glass?",
+   "answer": "A window"
+  },
+  {
+   "question": "I have a roof but no walls, and I keep you dry in the rain. What am I?",
+   "answer": "An umbrella"
+  },
+  {
+   "question": "What has many holes but holds your pants up?",
+   "answer": "A belt"
+  },
+  {
+   "question": "What has a row of teeth and helps you close your coat?",
+   "answer": "A zipper"
+  },
+  {
+   "question": "What gets smaller every time you use it?",
+   "answer": "Soap"
+  },
+  {
+   "question": "What has wheels and a bell but no engine?",
+   "answer": "A bicycle"
+  },
+  {
+   "question": "What do bees make that is sweet and sticky?",
+   "answer": "Honey"
+  },
+  {
+   "question": "What do cows give that is white and good to drink?",
+   "answer": "Milk"
+  },
+  {
+   "question": "What has four wheels and goes beep beep?",
+   "answer": "A car"
+  },
+  {
+   "question": "What do you pull up to stay warm in bed?",
+   "answer": "A blanket"
+  },
+  {
+   "question": "What is hot, bright, and crackles in a fireplace?",
+   "answer": "Fire"
+  },
+  {
+   "question": "What is made of snow and wears a hat and a carrot nose?",
+   "answer": "A snowman"
+  }
+ ]
+}

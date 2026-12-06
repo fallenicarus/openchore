@@ -8,6 +8,7 @@ still checked by a parent.
 |---------|-------|--------------|
 | Photo review | a vision model | Adds a note to photo chores waiting in **Approvals** ("Bed is made, pillows on the floor"). Can approve clear passes for you. |
 | Weekly summaries | a text model | Writes up each person's week. Shown in Reports, and each Monday shared via Discord and the `report.weekly_summary` webhook. |
+| Wall page text | a text model | A short note under the wall clock, a coach note on each person's screen, a word of the day and a joke or riddle. See [Wall page text](#wall-page-text). |
 | Description drafts | a text model | The **AI** button next to Description in the new-chore wizard writes a short, kid-friendly description. |
 | Recorded voices | a speech service | Records each chore's title and description in a natural voice, instead of the browser's built-in one. |
 
@@ -57,6 +58,17 @@ Restart the API after changing environment variables. **Manage → Settings**
 also has a **Try photo review** box for testing a model on your own photos
 before you rely on it. When a speech service is connected (or changed), any
 chore still missing a recording is recorded in the background.
+
+### Hosted: Claude (Haiku)
+
+Anthropic's OpenAI-compatible endpoint works with the same settings: base URL
+`https://api.anthropic.com/v1`, model `claude-haiku-5-5`, and an API key from
+the Anthropic Console. It bills your API account, separately from any Claude
+subscription. Only the text features are meant for it: Anthropic's endpoint
+accepts `response_format` only as a strict JSON schema, which photo review's
+schema may not satisfy, so leave photo review off with this connection. The
+wall page text asks for plain JSON and reads it defensively, so it works the
+same way with a local model later: change the base URL and model, nothing else.
 
 ### Local: the bundled compose profiles
 
@@ -139,3 +151,37 @@ above.
   title and description, and is re-recorded on first start if a speech
   service is configured.
 - Point and time suggestions have been removed.
+
+## Wall page text
+
+Manage → Settings → **Wall AI**. Written once a day at the set time (default
+6:30 AM, server time zone), and again when a parent taps **Write it now**.
+If the server was off at that time it writes once when it is back that day.
+A failed run is not retried; nothing is shown in its place.
+
+| Part | Where | If AI is off or fails |
+|------|-------|-----------------------|
+| Daily note (2–3 sentences) | Under the wall clock | Not shown |
+| Coach note | Each person's own Today screen | Not shown |
+| Word of the day (ages 7–8) | Wall and Today screens | Bundled list of 60 words |
+| Joke or riddle | Wall and Today screens | Bundled list |
+
+What the AI is sent: first names, how many required and core chores each
+person has and has done today, current streaks, and today's and tomorrow's
+calendar events as times only. **Event titles are sent only if you turn on
+"Send event titles"** (off by default). It is never sent penalties, behaviour
+notes, points, photos or chore titles.
+
+Joke or riddle: choose joke, riddle, alternate or off. Answers (a riddle's
+answer, a joke's punchline) wait for a tap. Under **Who can show answers**
+pick anytime, after a set time, or parents decide (a checkbox that opens them
+for the rest of the day). While locked, the server does not send the answer.
+**New one** swaps in another; on the wall and kid screens it is limited to 5 a
+day, and a parent signed in has no limit. The last 60 or so words, jokes and
+riddles are passed to the model to avoid, and anything it repeats is replaced
+from the bundled list. The family's history of shown items is kept in
+`wall_history`.
+
+Each daily write is two requests (note and coach notes together; word and
+joke together). The server logs the token count of each.
+

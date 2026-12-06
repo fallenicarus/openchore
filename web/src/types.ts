@@ -160,6 +160,19 @@ export interface WallSettings {
   wallpapers: Wallpaper[];
   /** People switched off the wall's chore list. */
   hidden_people: number[];
+  /** Evening dim and overnight black, on the wall device's own clock. */
+  sleep?: WallSleep;
+}
+
+/** Wall sleep schedule: times are "HH:MM". Weekend = Friday and Saturday nights. */
+export interface WallSleep {
+  enabled: boolean;
+  start: string;
+  wake: string;
+  weekend_start: string;
+  weekend_wake: string;
+  dim: boolean;
+  dim_start: string;
 }
 
 /** One person's wall choices (Manage → Settings → Wall people). */

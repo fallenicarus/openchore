@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { api, fetchPublicUserData } from '../api';
 import type { Farm, Leaderboard, User, ScheduledChore, UserStreakData, PointsData, WallSettings, CalendarView } from '../types';
+import { WallSleepLayer } from '../components/WallSleep/WallSleepLayer';
 import { WallpaperWall } from './WallpaperWall';
 import { slugify } from './ProfileSelection.data';
 import { FarmScene } from './kid/farm/FarmScene';
@@ -232,6 +233,8 @@ export const AmbientDashboard: React.FC = () => {
 
   if (!loading && wall?.style === 'wallpaper') {
     return (
+      <>
+      <WallSleepLayer sleep={wall.sleep} />
       <WallpaperWall
         wallpapers={wall.wallpapers}
         calendar={calendar}
@@ -245,11 +248,13 @@ export const AmbientDashboard: React.FC = () => {
           navigate(slug && same === 1 ? `/u/${slug}` : '/login');
         }}
       />
+      </>
     );
   }
 
   return (
     <HouseScope mode="auto" persistent={false} className={styles.wall} onClick={start}>
+      <WallSleepLayer sleep={wall?.sleep} />
       {!loading && (
         <>
           <header className={styles.hello}>

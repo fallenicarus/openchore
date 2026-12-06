@@ -32,6 +32,13 @@ var writableSettings = map[string]bool{
 	settingWallFun:              true,
 	settingWallReveal:           true,
 	settingWallRevealTime:       true,
+	settingSleepOn:              true,
+	settingSleepStart:           true,
+	settingSleepWake:            true,
+	settingSleepWeekendStart:    true,
+	settingSleepWeekendWake:     true,
+	settingSleepDim:             true,
+	settingSleepDimStart:        true,
 }
 
 // Display settings (Manage -> Settings), readable by anyone signed in.
@@ -130,6 +137,16 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 	case settingWallStyle:
 		if req.Value != wallStyleClassic && req.Value != wallStyleWallpaper {
 			writeError(w, http.StatusBadRequest, "wall_style must be classic or wallpaper")
+			return
+		}
+	case settingSleepOn, settingSleepDim:
+		if req.Value != "true" && req.Value != "false" {
+			writeError(w, http.StatusBadRequest, key+" must be true or false")
+			return
+		}
+	case settingSleepStart, settingSleepWake, settingSleepWeekendStart, settingSleepWeekendWake, settingSleepDimStart:
+		if !validHHMM(req.Value) {
+			writeError(w, http.StatusBadRequest, key+" must be a time like 22:00")
 			return
 		}
 	case settingWallSource:

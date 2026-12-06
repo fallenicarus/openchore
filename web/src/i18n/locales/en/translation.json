@@ -888,6 +888,20 @@
         "failed": "That didn’t work.",
         "saved": "Saved"
       },
+      "wallSleep": {
+        "title": "Wall sleep",
+        "description": "Dim the wall display in the evening and turn it black overnight, so a tablet or laptop isn't lit (or burned in) all night. A touch or mouse move lights it for 2 minutes. Times follow the wall device's own clock.",
+        "enabled": "Turn on overnight sleep",
+        "weekdays": "Sunday to Thursday nights",
+        "weekends": "Friday and Saturday nights",
+        "start": "Goes dark at",
+        "wake": "Wakes at",
+        "dim": "Dim the screen in the evening",
+        "dimStart": "Start dimming at",
+        "note": "The page can only draw black; it can't switch the screen off. On an OLED screen black pixels are off. Use the device's own Auto-Lock too if you want the screen fully off.",
+        "failed": "Couldn't save. Try again.",
+        "saved": "Saved"
+      },
       "wallAI": {
         "title": "Wall AI",
         "description": "A short note under the clock, a coach note on each person's screen, a word of the day, and a joke or riddle. Uses the AI connection above.",

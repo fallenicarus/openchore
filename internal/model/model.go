@@ -973,6 +973,20 @@ type WallSettings struct {
 	Wallpapers []Wallpaper `json:"wallpapers"`
 	// HiddenPeople are the people left off the wall's chore list.
 	HiddenPeople []int64 `json:"hidden_people"`
+	// Sleep is the overnight dim/black schedule; the wall applies it on its own clock.
+	Sleep WallSleep `json:"sleep"`
+}
+
+// WallSleep: when the wall dims in the evening and goes black overnight.
+// Times are "HH:MM". Weekend covers Friday and Saturday nights.
+type WallSleep struct {
+	Enabled      bool   `json:"enabled"`
+	Start        string `json:"start"`
+	Wake         string `json:"wake"`
+	WeekendStart string `json:"weekend_start"`
+	WeekendWake  string `json:"weekend_wake"`
+	Dim          bool   `json:"dim"`
+	DimStart     string `json:"dim_start"`
 }
 
 // WallPrefs is what one person's wall choices are: whether they are listed on

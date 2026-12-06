@@ -1,0 +1,238 @@
+package api_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/liftedkilt/openchore/internal/llm"
+	"github.com/liftedkilt/openchore/internal/model"
+)
+
+// wallFake is an OpenAI-compatible chat server for the wall page: it
+// remembers what it was sent and answers with whatever reply is set.
+type wallFake struct {
+	server *httptest.Server
+	mu     sync.Mutex
+	reply  string
+	status int
+	bodies []string
+}
+
+func newWallFake(t *testing.T) *wallFake {
+	t.Helper()
+	f := &wallFake{status: http.StatusOK}
+	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.bodies = append(f.bodies, string(b))
+		if f.status != http.StatusOK {
+			http.Error(w, "boom", f.status)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{"message": map[string]any{"content": f.reply}}},
+			"usage":   map[string]int{"prompt_tokens": 300, "completion_tokens": 100},
+		})
+	}))
+	t.Cleanup(f.server.Close)
+	return f
+}
+
+func (f *wallFake) set(reply string, status int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reply, f.status = reply, status
+}
+
+func (f *wallFake) sent() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.bodies...)
+}
+
+func wallEnv(t *testing.T, withAI bool) (*testEnv, *wallFake, int) {
+	t.Helper()
+	env := setupTest(t)
+	env.createAdmin(t)
+	kid := env.createChild(t, "Maya Rivers")
+	env.createScheduledChore(t, "Secret chore title", kid, map[string]any{"category": "required"})
+	f := newWallFake(t)
+	if withAI {
+		env.reports.SetAI(llm.New(f.server.URL+"/v1", "", "test-model"))
+	}
+	return env, f, kid
+}
+
+func getWall(t *testing.T, env *testEnv) model.WallAI {
+	t.Helper()
+	var out model.WallAI
+	decodeBody(t, env.expectStatus(t, "GET", "/api/wall-ai", nil, nil, http.StatusOK), &out)
+	return out
+}
+
+func TestWallAI_WritesSummaryAndCoachWithoutPrivateDetails(t *testing.T) {
+	env, f, kid := wallEnv(t, true)
+	env.setSetting(t, "wallai_word", "false")
+	env.setSetting(t, "wallai_fun", "off")
+	f.set(fmt.Sprintf(`Sure! {"summary":"Maya has one chore today.","coach":{"%d":"Nice start, Maya!"}}`, kid), 200)
+
+	var res map[string]string
+	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK), &res)
+	if res["summary"] != "written" {
+		t.Fatalf("summary result = %q, want written", res["summary"])
+	}
+	if got := getWall(t, env).Summary; got != "Maya has one chore today." {
+		t.Fatalf("summary = %q", got)
+	}
+	var coach map[string]string
+	decodeBody(t, env.expectStatus(t, "GET", "/api/me/coach", nil, childHeaders(kid), http.StatusOK), &coach)
+	if coach["note"] != "Nice start, Maya!" {
+		t.Fatalf("coach = %q", coach["note"])
+	}
+	sent := strings.Join(f.sent(), "\n")
+	if !strings.Contains(sent, "Maya") || strings.Contains(sent, "Rivers") {
+		t.Fatalf("should send first name only: %s", sent)
+	}
+	if strings.Contains(sent, "Secret chore title") {
+		t.Fatalf("prompt contains a chore title: %s", sent)
+	}
+}
+
+func TestWallAI_FailureShowsNoSummaryAndRunsOnlyOncePerDay(t *testing.T) {
+	env, f, _ := wallEnv(t, true)
+	f.set("", http.StatusInternalServerError)
+	h := env.reports.WallAI()
+	now := time.Now()
+	morning := time.Date(now.Year(), now.Month(), now.Day(), 6, 29, 0, 0, now.Location())
+	if h.RunIfDue(t.Context(), morning) {
+		t.Fatal("ran before 6:30")
+	}
+	after := time.Date(now.Year(), now.Month(), now.Day(), 6, 31, 0, 0, now.Location())
+	if !h.RunIfDue(t.Context(), after) {
+		t.Fatal("did not run after 6:30")
+	}
+	if h.RunIfDue(t.Context(), after.Add(time.Hour)) {
+		t.Fatal("retried a failed run")
+	}
+	out := getWall(t, env)
+	if out.Summary != "" {
+		t.Fatalf("summary shown after a failure: %q", out.Summary)
+	}
+	if out.Word == nil || out.Word.Word == "" || out.Fun == nil || out.Fun.Text == "" {
+		t.Fatalf("word and fun should fall back to the bundled list: %+v", out)
+	}
+}
+
+func TestWallAI_NoAIStillGivesBundledWordAndFun(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_fun", "riddle")
+	var res map[string]string
+	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK), &res)
+	if res["summary"] != "no_ai" {
+		t.Fatalf("summary = %q, want no_ai", res["summary"])
+	}
+	out := getWall(t, env)
+	if out.Summary != "" || out.Word == nil || out.Fun == nil || out.Fun.Kind != "riddle" {
+		t.Fatalf("unexpected wall: %+v", out)
+	}
+}
+
+func TestWallAI_AnswersStayOnServerWhileLocked(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_fun", "riddle")
+	env.setSetting(t, "wallai_reveal", "parent")
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK)
+
+	out := getWall(t, env)
+	if out.RevealOpen || out.Fun == nil || out.Fun.Answer != "" {
+		t.Fatalf("answer leaked while locked: %+v", out)
+	}
+	env.setSetting(t, "wallai_reveal_open", time.Now().Format(model.DateFormat))
+	out = getWall(t, env)
+	if !out.RevealOpen || out.Fun.Answer == "" {
+		t.Fatalf("answer missing once a parent opened it: %+v", out)
+	}
+	env.setSetting(t, "wallai_reveal", "time")
+	env.setSetting(t, "wallai_reveal_time", "23:59")
+	if now := time.Now(); now.Hour()*60+now.Minute() < 23*60+59 {
+		if out = getWall(t, env); out.RevealOpen || out.Fun.Answer != "" {
+			t.Fatalf("answer shown before the set time: %+v", out)
+		}
+	}
+}
+
+func TestWallAI_NewOneIsLimitedForKidsAndNeverRepeats(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_fun", "joke")
+	seen := map[string]bool{}
+	for i := 0; i < 5; i++ {
+		var out model.WallAI
+		decodeBody(t, env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusOK), &out)
+		if seen[out.Fun.Text] {
+			t.Fatalf("repeated joke %q", out.Fun.Text)
+		}
+		seen[out.Fun.Text] = true
+	}
+	env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusTooManyRequests)
+	for i := 0; i < 8; i++ { // parents have no limit
+		var out model.WallAI
+		decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusOK), &out)
+		if seen[out.Fun.Text] {
+			t.Fatalf("repeated joke %q", out.Fun.Text)
+		}
+		seen[out.Fun.Text] = true
+	}
+	env.setSetting(t, "wallai_fun", "off")
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusBadRequest)
+}
+
+func TestWallAI_AIRepeatIsReplacedFromBundle(t *testing.T) {
+	env, f, _ := wallEnv(t, true)
+	env.setSetting(t, "wallai_summary", "false")
+	env.setSetting(t, "wallai_coach", "false")
+	env.setSetting(t, "wallai_word", "false")
+	env.setSetting(t, "wallai_fun", "joke")
+	f.set(`{"joke":{"text":"Why did the chicken cross the road?"}}`, 200)
+	var first, second model.WallAI
+	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusOK), &first)
+	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusOK), &second)
+	if first.Fun.Text != "Why did the chicken cross the road?" {
+		t.Fatalf("first = %q", first.Fun.Text)
+	}
+	if second.Fun.Text == first.Fun.Text {
+		t.Fatal("the AI repeated a joke and it was shown again")
+	}
+}
+
+func TestWallAI_CoachNeedsASession(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.expectStatus(t, "GET", "/api/me/coach", nil, nil, http.StatusUnauthorized)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, nil, http.StatusUnauthorized)
+}
+
+func TestWallAI_JokePunchlineWaitsWhileLocked(t *testing.T) {
+	env, f, _ := wallEnv(t, true)
+	for _, k := range []string{"wallai_summary", "wallai_coach", "wallai_word"} {
+		env.setSetting(t, k, "false")
+	}
+	env.setSetting(t, "wallai_fun", "joke")
+	env.setSetting(t, "wallai_reveal", "parent")
+	f.set(`{"joke":{"text":"Why did the pencil go to school? To get sharp."}}`, 200)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK)
+	out := getWall(t, env)
+	if out.Fun == nil || out.Fun.Text != "Why did the pencil go to school?" || out.Fun.Answer != "" {
+		t.Fatalf("punchline leaked or joke not split: %+v", out.Fun)
+	}
+	env.setSetting(t, "wallai_reveal_open", time.Now().Format(model.DateFormat))
+	if out = getWall(t, env); out.Fun.Answer != "To get sharp." {
+		t.Fatalf("punchline = %q", out.Fun.Answer)
+	}
+}

@@ -1018,3 +1018,33 @@ type CalendarViewer struct {
 	UserID  int64 `json:"user_id"`
 	Visible bool  `json:"visible"`
 }
+
+// WallWord is the word of the day: a word a child aged 7-8 can learn.
+type WallWord struct {
+	Word    string `json:"word"`
+	Part    string `json:"part"`
+	Meaning string `json:"meaning"`
+	Example string `json:"example"`
+}
+
+// WallFun is the day's joke or riddle. Answer is empty for a joke whose
+// punchline is part of its text, and left out while answers are locked.
+type WallFun struct {
+	Kind   string `json:"kind"` // "joke" or "riddle"
+	Text   string `json:"text"`
+	Answer string `json:"answer,omitempty"`
+}
+
+// WallAI is what the wall page shows beyond chores and the calendar. Each
+// part is nil when it was not written, and the page then leaves it out.
+type WallAI struct {
+	Day     string    `json:"day"`
+	Summary string    `json:"summary,omitempty"`
+	Word    *WallWord `json:"word,omitempty"`
+	Fun     *WallFun  `json:"fun,omitempty"`
+	// RevealOpen: answers may be shown now. OpensAt is the time of day
+	// ("15:04") when the rule is "after a time".
+	RevealOpen bool   `json:"reveal_open"`
+	RevealMode string `json:"reveal_mode"`
+	OpensAt    string `json:"opens_at,omitempty"`
+}

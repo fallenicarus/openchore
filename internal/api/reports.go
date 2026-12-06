@@ -20,7 +20,19 @@ type ReportsHandler struct {
 	dispatcher *webhook.Dispatcher
 	discord    *discord.Notifier
 	aiSvc      *AIServices // optional AI used for narrative summaries
+	wallAI     *WallAIHandler
 }
+
+// StartWallAI writes the wall page's daily text at the set time. Blocks
+// until ctx ends.
+func (h *ReportsHandler) StartWallAI(ctx context.Context) {
+	if h.wallAI != nil {
+		h.wallAI.Start(ctx)
+	}
+}
+
+// WallAI is the wall page's daily text, for tests.
+func (h *ReportsHandler) WallAI() *WallAIHandler { return h.wallAI }
 
 func NewReportsHandler(s *store.Store, d *webhook.Dispatcher, dn *discord.Notifier, ai *AIServices) *ReportsHandler {
 	return &ReportsHandler{store: s, dispatcher: d, discord: dn, aiSvc: ai}

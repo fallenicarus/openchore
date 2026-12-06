@@ -877,6 +877,45 @@
         "viewersHelp": "Parents see every calendar; others see theirs and the family’s. The wall display shows all of them.",
         "failed": "That didn’t work.",
         "saved": "Saved"
+      },
+      "wallAI": {
+        "title": "Wall AI",
+        "description": "A short note under the clock, a coach note on each person's screen, a word of the day, and a joke or riddle. Uses the AI connection above.",
+        "needsAI": "No AI connection is set up, so the daily note and coach notes stay hidden. The word and joke still come from a built-in list.",
+        "summary": "Daily wall note",
+        "summaryHelp": "2–3 sentences under the clock. Hidden if it can't be written.",
+        "coach": "Coach note on kid screens",
+        "coachHelp": "One short, encouraging line per person.",
+        "time": "Write each day at",
+        "titles": "Send event titles",
+        "titlesHelp": "Off by default. Without titles the AI only knows how many events there are and roughly when. Titles go to your AI provider.",
+        "privacy": "Never sent to the AI: penalties, behaviour notes, points, photos or chore titles. Only first names, chore counts and streaks go out.",
+        "writeNow": "Write it now",
+        "writing": "Writing…",
+        "lastWritten": "Last written {{time}} · about {{tokens}} tokens",
+        "notWritten": "Not written yet today.",
+        "word": "Word of the day",
+        "wordHelp": "A word for ages 7–8, with its meaning and an example.",
+        "funLegend": "Joke or riddle",
+        "fun_joke": "Joke",
+        "fun_riddle": "Riddle",
+        "fun_alternate": "Alternate",
+        "fun_off": "Off",
+        "revealLegend": "Who can show answers",
+        "reveal_anytime": "Anytime",
+        "reveal_time": "After a time",
+        "reveal_parent": "Parents decide",
+        "revealAt": "Answers open at",
+        "openToday": "Open answers today (closes again at midnight)",
+        "newOneHelp": "Kids can ask for up to 5 new ones a day. Parents have no limit. Repeats are avoided.",
+        "ran_written": "Written.",
+        "ran_kept": "Already written today.",
+        "ran_no_ai": "No AI connection, so the note was skipped.",
+        "ran_no_people": "Nobody has chores today, so there was nothing to write about.",
+        "ran_failed": "The AI couldn't write it. Nothing is shown.",
+        "ran_off": "Switched off.",
+        "saved": "Saved",
+        "failed": "Couldn't save. Try again."
       }
     },
     "skins": {
@@ -1745,6 +1784,9 @@
     },
     "calendar": {
       "title": "My calendar"
+    },
+    "coach": {
+      "title": "From your coach"
     }
   },
   "linkedAccounts": {
@@ -1906,7 +1948,24 @@
     "nothingPlanned": "Nothing planned",
     "more": "+{{count}} more",
     "calendarStale": "Calendar may be out of date",
-    "until": "Until {{time}}"
+    "until": "Until {{time}}",
+    "summaryTitle": "Today",
+    "fun": {
+      "wordTitle": "Word of the day",
+      "jokeTitle": "Joke of the day",
+      "riddleTitle": "Riddle of the day",
+      "showAnswer": "Show answer",
+      "showPunchline": "Show punchline",
+      "hide": "Hide",
+      "locked": "Answer locked",
+      "answer": "Answer",
+      "punchline": "Punchline",
+      "newOne": "New one",
+      "opensAt": "Answers open at {{time}}.",
+      "askParent": "Ask a parent to open answers.",
+      "enough": "That's enough new ones for today. Try again tomorrow!",
+      "newFailed": "Couldn't find a new one. Try again."
+    }
   },
   "behaviours": {
     "title": "Behaviours",

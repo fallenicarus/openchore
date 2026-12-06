@@ -58,6 +58,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		auth.Calendar = calendar.New(s)
 	}
 	calendarH := &CalendarHandler{store: s, calendar: auth.Calendar}
+	wallAI := NewWallAIHandler(s, aiSvc, auth.Calendar)
 	chores.friends = auth.Friends
 	pets.Ribbons = friendsH.Ribbons // last week's leaderboard winner wears a ribbon on the farm
 	pets.Friends = auth.Friends     // gifts and playdates to linked families
@@ -66,6 +67,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	tokens := NewTokenHandler(s)
 	setup := NewSetupHandler(s, auth.Sessions)
 	reports := NewReportsHandler(s, dispatcher, discordNotifier, aiSvc)
+	reports.wallAI = wallAI
 	authH := NewAuthHandler(s, auth.Sessions, dispatcher, auth.OIDC)
 	oidcH := auth.OIDC
 	// The MCP endpoint runs each tool through this same router, so it gets
@@ -102,6 +104,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		r.Get("/wallpapers/{id}", wallpapers.Picture)
 		// This week's events on the wall display.
 		r.Get("/calendar", calendarH.Wall)
+		// The day's summary, word and joke or riddle on the wall display.
+		// "New one" is limited per day when no parent asks.
+		r.Get("/wall-ai", wallAI.Get)
+		r.Post("/wall-ai/new", wallAI.NewOne)
 
 		// Sign-in: tap a profile (PIN when set) or continue with an OIDC provider
 		r.Post("/auth/login", authH.Login)
@@ -154,6 +160,8 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 
 			// The calendar on a person's own screen (when switched on for them)
 			r.Get("/me/calendar", calendarH.Mine)
+			// Their coach note for today.
+			r.Get("/me/coach", wallAI.Coach)
 
 			// Anyone can add Optional, 0-point tasks to their own list
 			r.Get("/me/chores", chores.ListOwn)
@@ -195,6 +203,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Delete("/users/{id}/photo", users.RemovePhoto)
 				r.Put("/users/{id}/pause", users.Pause)
 				r.Put("/users/{id}/unpause", users.Unpause)
+
+				r.Get("/admin/wall-ai", wallAI.Status)
+				r.Post("/admin/wall-ai/write", wallAI.WriteNow)
+				r.Post("/admin/wall-ai/new", wallAI.NewOneParent)
 
 				r.Get("/admin/calendars", calendarH.List)
 				r.Post("/admin/calendars", calendarH.Create)

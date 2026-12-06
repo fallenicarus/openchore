@@ -847,3 +847,20 @@ export interface FriendsSettings {
   hub_from_env: boolean;
   links: FriendLink[];
 }
+
+// The wall page's daily text (summary, word, joke or riddle).
+export interface WallWord { word: string; part: string; meaning: string; example: string }
+export interface WallFun { kind: 'joke' | 'riddle'; text: string; answer?: string }
+export interface WallAI {
+  day: string;
+  summary?: string;
+  word?: WallWord;
+  fun?: WallFun;
+  /** Answers may be shown now; the server leaves them out until then. */
+  reveal_open: boolean;
+  reveal_mode: 'anytime' | 'time' | 'parent';
+  /** "HH:MM" when the rule is "after a time". */
+  opens_at?: string;
+}
+export interface WallAIRun { summary: string; word: string; fun: string; error?: string }
+export interface WallAIStatus { ai_configured: boolean; summary_written_at?: string; summary_tokens?: number }

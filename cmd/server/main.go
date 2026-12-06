@@ -144,6 +144,7 @@ func main() {
 		}
 	}()
 	go reportsHandler.StartWeeklySummaries(context.Background())
+	go reportsHandler.StartWallAI(context.Background())
 
 	log.Printf("starting server on :%s", port)
 	if err := http.ListenAndServe(":"+port, router); err != nil {

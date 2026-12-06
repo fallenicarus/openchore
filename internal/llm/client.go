@@ -66,6 +66,7 @@ type chatRequest struct {
 	Model          string          `json:"model"`
 	Messages       []Message       `json:"messages"`
 	ResponseFormat *responseFormat `json:"response_format,omitempty"`
+	MaxTokens      int             `json:"max_tokens,omitempty"`
 }
 
 type responseFormat struct {
@@ -85,13 +86,31 @@ type chatResponse struct {
 			Content string `json:"content"`
 		} `json:"message"`
 	} `json:"choices"`
+	Usage Usage `json:"usage"`
 }
+
+// Usage is the token count a server reports for one request (zero when it
+// doesn't say).
+type Usage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+}
+
+// Total is prompt plus completion tokens.
+func (u Usage) Total() int { return u.PromptTokens + u.CompletionTokens }
 
 // Chat sends messages and returns the text of the first choice. With a
 // schema, the reply is JSON matching it (on servers that support structured
 // outputs; callers should still parse defensively).
 func (c *Client) Chat(ctx context.Context, messages []Message, schema *Schema) (string, error) {
-	req := chatRequest{Model: c.model, Messages: messages}
+	text, _, err := c.ChatUsage(ctx, messages, schema, 0)
+	return text, err
+}
+
+// ChatUsage is Chat with a cap on the reply length (0 leaves it to the
+// server) that also returns the token usage the server reported.
+func (c *Client) ChatUsage(ctx context.Context, messages []Message, schema *Schema, maxTokens int) (string, Usage, error) {
+	req := chatRequest{Model: c.model, Messages: messages, MaxTokens: maxTokens}
 	if schema != nil {
 		req.ResponseFormat = &responseFormat{
 			Type:       "json_schema",
@@ -100,12 +119,12 @@ func (c *Client) Chat(ctx context.Context, messages []Message, schema *Schema) (
 	}
 	body, err := json.Marshal(req)
 	if err != nil {
-		return "", fmt.Errorf("marshaling chat request: %w", err)
+		return "", Usage{}, fmt.Errorf("marshaling chat request: %w", err)
 	}
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return "", fmt.Errorf("creating chat request: %w", err)
+		return "", Usage{}, fmt.Errorf("creating chat request: %w", err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	if c.apiKey != "" {
@@ -114,26 +133,26 @@ func (c *Client) Chat(ctx context.Context, messages []Message, schema *Schema) (
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return "", fmt.Errorf("sending chat request: %w", err)
+		return "", Usage{}, fmt.Errorf("sending chat request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return "", fmt.Errorf("reading chat response: %w", err)
+		return "", Usage{}, fmt.Errorf("reading chat response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("AI server returned status %d: %s", resp.StatusCode, truncate(string(respBody), 300))
+		return "", Usage{}, fmt.Errorf("AI server returned status %d: %s", resp.StatusCode, truncate(string(respBody), 300))
 	}
 
 	var out chatResponse
 	if err := json.Unmarshal(respBody, &out); err != nil {
-		return "", fmt.Errorf("decoding chat response: %w", err)
+		return "", Usage{}, fmt.Errorf("decoding chat response: %w", err)
 	}
 	if len(out.Choices) == 0 {
-		return "", fmt.Errorf("AI server returned no choices")
+		return "", Usage{}, fmt.Errorf("AI server returned no choices")
 	}
-	return strings.TrimSpace(out.Choices[0].Message.Content), nil
+	return strings.TrimSpace(out.Choices[0].Message.Content), out.Usage, nil
 }
 
 // ask sends a single text prompt and returns the reply with stray quotes trimmed.

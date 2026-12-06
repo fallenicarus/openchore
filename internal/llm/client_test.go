@@ -125,3 +125,48 @@ func TestParseReviewResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestChatUsageSendsMaxTokensAndReadsUsage(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"hi"}}],"usage":{"prompt_tokens":12,"completion_tokens":3}}`))
+	}))
+	defer srv.Close()
+	c := New(srv.URL+"/v1", "key", "claude-haiku-5-5")
+	text, usage, err := c.ChatUsage(context.Background(), []Message{{Role: "user", Content: "x"}}, nil, 500)
+	if err != nil || text != "hi" || usage.Total() != 15 {
+		t.Fatalf("got %q %+v %v", text, usage, err)
+	}
+	if got["max_tokens"] != float64(500) || got["model"] != "claude-haiku-5-5" {
+		t.Fatalf("request = %v", got)
+	}
+	if _, has := got["response_format"]; has {
+		t.Fatal("wall requests must not send response_format")
+	}
+}
+
+func TestWallNotesAndFunParseDefensively(t *testing.T) {
+	reply := "```json\n{\"summary\":\"A good day.\",\"coach\":{\"7\":\"Go Sam!\",\"x\":\"ignored\"}}\n```"
+	srv, _ := fakeServer(t, reply, http.StatusOK)
+	c := New(srv.URL+"/v1", "", "m")
+	n, err := c.WallNotes(context.Background(), WallInput{People: []WallPerson{{ID: 7, Name: "Sam", Total: 2}}})
+	if err != nil || n.Summary != "A good day." || n.Coach[7] != "Go Sam!" || len(n.Coach) != 1 {
+		t.Fatalf("notes = %+v, %v", n, err)
+	}
+
+	srv2, _ := fakeServer(t, "not json at all", http.StatusOK)
+	if _, err := New(srv2.URL+"/v1", "", "m").WallNotes(context.Background(), WallInput{}); err == nil {
+		t.Fatal("expected an error for a reply that is not JSON")
+	}
+
+	srv3, _ := fakeServer(t, `{"word":{"word":"two words","part":"n","meaning":"m","example":"e"}}`, http.StatusOK)
+	if _, err := New(srv3.URL+"/v1", "", "m").WallFun(context.Background(), FunRequest{Word: true}); err == nil {
+		t.Fatal("a multi-word 'word' should be rejected")
+	}
+	srv4, _ := fakeServer(t, `{"riddle":{"question":"What has hands?","answer":"A clock"}}`, http.StatusOK)
+	r, err := New(srv4.URL+"/v1", "", "m").WallFun(context.Background(), FunRequest{Kind: "riddle"})
+	if err != nil || r.Joke == nil || r.Joke.Answer != "A clock" {
+		t.Fatalf("riddle = %+v, %v", r, err)
+	}
+}

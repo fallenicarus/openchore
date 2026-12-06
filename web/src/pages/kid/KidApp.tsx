@@ -27,6 +27,7 @@ import { LayoutSwitch } from './ChoreTiles';
 import { ParentPanel } from './ParentPanel';
 import { BehaviourCard } from './BehaviourCard';
 import { MyCalendar } from './MyCalendar';
+import { DailyExtras } from './DailyExtras';
 import { FarmSheet } from './farm/FarmSheet';
 import { LeaderboardSheet } from './board/Leaderboard';
 import { choreDomId } from './ChoreItem';
@@ -254,6 +255,7 @@ export const KidApp: React.FC = () => {
               layout={layout}
               layoutSwitch={canSwitch ? <LayoutSwitch value={layout === 'grid' ? 'grid' : 'list'} onChange={switchLayout} /> : undefined}
               panel={<>
+                <DailyExtras key={`extras-${user.id}`} refreshKey={resumeKey} isAdmin={isAdmin} />
                 {isAdmin ? (
                   <ParentPanel
                     me={user}

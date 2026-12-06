@@ -154,13 +154,14 @@ test('a parent turns the wall list and the word and joke on or off per person', 
   await expect(onWall.getByRole('checkbox', { name: 'Alex' })).not.toBeChecked();
 });
 
-test.describe('wall sleep', () => {
+for (const style of ['classic', 'wallpaper']) test.describe(`wall sleep (${style} wall)`, () => {
   // A touch screen sends no mouse move before the tap, like the wall iPad.
   test.use({ hasTouch: true });
 
   test.beforeEach(async ({ request }) => {
     const headers = await authHeaders(1);
     for (const [key, value] of [
+      ['wall_style', style],
       ['wall_sleep', 'true'], ['wall_sleep_start', '22:00'], ['wall_sleep_wake', '06:00'],
       ['wall_sleep_weekend_start', '23:00'], ['wall_sleep_weekend_wake', '07:30'],
       ['wall_sleep_dim', 'true'], ['wall_sleep_dim_start', '20:00'],
@@ -184,10 +185,10 @@ test.describe('wall sleep', () => {
     await expect(asleep).toHaveCount(0);
     await expect(page).toHaveURL(/\/ambient$/);
 
-    await page.clock.fastForward('01:00');
+    await page.clock.runFor('01:00');
     await expect(asleep).toHaveCount(0);
     // Two minutes after the last touch, it goes dark again.
-    await page.clock.fastForward('01:30');
+    await page.clock.runFor('01:30');
     await expect(asleep).toBeVisible();
   });
 

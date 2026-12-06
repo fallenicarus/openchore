@@ -233,10 +233,15 @@ export const AmbientDashboard: React.FC = () => {
   const showFarm = !!farm?.enabled && (farm.pets.length > 0 || (farm.graves?.length ?? 0) > 0);
   const showChart = !showFarm && people.filter((p) => p.total > 0).length <= MAX_CHART_LINES;
 
+  // Rendered first in both views, so it keeps its place (and the "just woken"
+  // state) when the page flips from the classic wall to the wallpaper wall as
+  // the settings arrive.
+  const sleepLayer = <WallSleepLayer sleep={wall?.sleep} />;
+
   if (!loading && wall?.style === 'wallpaper') {
     return (
       <>
-      <WallSleepLayer sleep={wall.sleep} />
+      {sleepLayer}
       <WallpaperWall
         wallpapers={wall.wallpapers}
         calendar={calendar}
@@ -255,8 +260,9 @@ export const AmbientDashboard: React.FC = () => {
   }
 
   return (
+    <>
+    {sleepLayer}
     <HouseScope mode="auto" persistent={false} className={styles.wall} onClick={start}>
-      <WallSleepLayer sleep={wall?.sleep} />
       {!loading && (
         <>
           <header className={styles.hello}>
@@ -321,6 +327,7 @@ export const AmbientDashboard: React.FC = () => {
         </>
       )}
     </HouseScope>
+    </>
   );
 };
 

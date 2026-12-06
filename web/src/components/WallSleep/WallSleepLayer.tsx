@@ -1,6 +1,6 @@
 // Dims the wall in the evening and blacks it out overnight. A touch or mouse
 // move lights it for two minutes after the last one. Sits over both wall styles.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { WallSleep } from '../../types';
 import { sleepModeAt, WAKE_MS, type SleepMode } from './sleep';
 import css from './WallSleepLayer.module.css';
@@ -26,7 +26,9 @@ export function useWallSleep(sleep: WallSleep | null | undefined): { mode: Sleep
     force((n) => n + 1);
   }, []);
 
-  useEffect(() => {
+  // A layout effect, so the listeners exist as soon as the black overlay is on
+  // screen: a quick tap must never land in the gap before a passive effect runs.
+  useLayoutEffect(() => {
     if (!sleep?.enabled) return;
     const onActivity = () => {
       // Only a sleeping wall needs lighting; later touches keep it lit.

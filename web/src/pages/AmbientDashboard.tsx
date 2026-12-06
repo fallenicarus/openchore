@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { api, fetchPublicUserData } from '../api';
 import type { Farm, Leaderboard, User, ScheduledChore, UserStreakData, PointsData, WallSettings, CalendarView } from '../types';
 import { WallpaperWall } from './WallpaperWall';
+import { slugify } from './ProfileSelection.data';
 import { FarmScene } from './kid/farm/FarmScene';
 import { localDateStr } from '../utils';
 import {
@@ -156,6 +157,9 @@ export const AmbientDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const [people, setPeople] = useState<PersonDay[]>([]);
+  // The wallpaper wall's list: everyone not switched off, parents too, chores or not.
+  const [wallPeople, setWallPeople] = useState<PersonDay[]>([]);
+  const [hidden, setHidden] = useState<number[]>([]);
   // Farm pets (optional): everyone's animals, on the shared farm.
   const [farm, setFarm] = useState<Farm | null>(null);
   // This week's leaderboard (optional), for this household only: the wall isn't signed in.
@@ -172,22 +176,21 @@ export const AmbientDashboard: React.FC = () => {
     try {
       fetchPublicUserData<Farm>('/pets').then(setFarm).catch(() => setFarm(null));
       fetchPublicUserData<Leaderboard>('/leaderboard/household').then(setBoard).catch(() => setBoard(null));
-      const wallRead = fetchPublicUserData<WallSettings>('/wallpapers').then(setWall).catch(() => {});
+      const wallRead = fetchPublicUserData<WallSettings>('/wallpapers').then((w) => { setWall(w); setHidden(w.hidden_people ?? []); }).catch(() => {});
       fetchPublicUserData<CalendarView>('/calendar').then(setCalendar).catch(() => {});
       const users: User[] = await api.users.list();
       const today = localDateStr(new Date());
       const results = await Promise.allSettled(users.filter((u) => !u.paused).map((u) => loadPerson(u, today)));
       // A slow answer must not hold up the chores; it applies when it lands.
       await Promise.race([wallRead, new Promise((done) => setTimeout(done, WALL_WAIT_MS))]);
-      setPeople(
-        results
-          .filter((r): r is PromiseFulfilledResult<PersonDay> => r.status === 'fulfilled')
-          .map((r) => r.value)
-          // Everyone takes part: kids always show; grown-ups on days they have chores.
-          .filter((p) => p.user.role === 'child' || p.total > 0)
-          // The family's order, never a ranking.
-          .sort((a, b) => a.user.id - b.user.id),
-      );
+      const everyone = results
+        .filter((r): r is PromiseFulfilledResult<PersonDay> => r.status === 'fulfilled')
+        .map((r) => r.value)
+        // The family's order, never a ranking.
+        .sort((a, b) => a.user.id - b.user.id);
+      setWallPeople(everyone);
+      // Everyone takes part: kids always show; grown-ups on days they have chores.
+      setPeople(everyone.filter((p) => p.user.role === 'child' || p.total > 0));
     } catch (err) {
       console.error('Ambient fetch error:', err);
     }
@@ -226,7 +229,16 @@ export const AmbientDashboard: React.FC = () => {
   const showChart = !showFarm && people.filter((p) => p.total > 0).length <= MAX_CHART_LINES;
 
   if (!loading && wall?.style === 'wallpaper') {
-    return <WallpaperWall wallpapers={wall.wallpapers} calendar={calendar} people={people} now={now} onStart={start} />;
+    return (
+      <WallpaperWall
+        wallpapers={wall.wallpapers}
+        calendar={calendar}
+        people={wallPeople.filter((p) => !hidden.includes(p.user.id))}
+        now={now}
+        onStart={start}
+        onPick={(u) => navigate(`/u/${slugify(u.name)}`)}
+      />
+    );
   }
 
   return (

@@ -58,6 +58,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		auth.Calendar = calendar.New(s)
 	}
 	calendarH := &CalendarHandler{store: s, calendar: auth.Calendar}
+	wallPrefsH := &WallPrefsHandler{store: s}
 	wallAI := NewWallAIHandler(s, aiSvc, auth.Calendar)
 	chores.friends = auth.Friends
 	pets.Ribbons = friendsH.Ribbons // last week's leaderboard winner wears a ribbon on the farm
@@ -160,6 +161,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 
 			// The calendar on a person's own screen (when switched on for them)
 			r.Get("/me/calendar", calendarH.Mine)
+			r.Get("/me/wall-prefs", wallPrefsH.Mine)
 			// Their coach note for today.
 			r.Get("/me/coach", wallAI.Coach)
 
@@ -216,6 +218,8 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Post("/admin/calendars/refresh", calendarH.Refresh)
 				r.Get("/admin/calendar-viewers", calendarH.Viewers)
 				r.Put("/users/{id}/calendar", calendarH.SetViewer)
+				r.Get("/admin/wall-prefs", wallPrefsH.List)
+				r.Put("/users/{id}/wall-prefs", wallPrefsH.Set)
 
 				r.Get("/chores", chores.List)
 				r.Post("/chores", chores.Create)

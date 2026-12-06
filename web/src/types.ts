@@ -158,6 +158,15 @@ export interface WallSettings {
   style: 'classic' | 'wallpaper';
   source: 'bundled' | 'bing';
   wallpapers: Wallpaper[];
+  /** People switched off the wall's chore list. */
+  hidden_people: number[];
+}
+
+/** One person's wall choices (Manage → Settings → Wall people). */
+export interface WallPrefs {
+  user_id: number;
+  show_on_wall: boolean;
+  show_extras: boolean;
 }
 
 /** Family-wide choices the person screens follow (GET /display-settings). */

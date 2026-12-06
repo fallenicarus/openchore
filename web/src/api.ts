@@ -1,5 +1,5 @@
 import type {
-  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus } from './types';
+  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallPrefs } from './types';
 
 const API_BASE = '/api';
 
@@ -428,6 +428,13 @@ export const api = {
     status: () => fetchWithAuth<WallAIStatus>('/admin/wall-ai'),
     write: () => fetchWithAuth<WallAIRun>('/admin/wall-ai/write', { method: 'POST' }),
     openToday: (open: boolean) => fetchWithAuth<WallAI>('/admin/wall-ai/open-today', { method: 'PUT', body: JSON.stringify({ open }) }),
+  },
+  wallPrefs: {
+    mine: () => fetchWithAuth<WallPrefs>('/me/wall-prefs'),
+    // Parents.
+    list: () => fetchWithAuth<WallPrefs[]>('/admin/wall-prefs'),
+    set: (userId: number, change: Partial<Pick<WallPrefs, 'show_on_wall' | 'show_extras'>>) =>
+      fetchWithAuth<WallPrefs>(`/users/${userId}/wall-prefs`, { method: 'PUT', body: JSON.stringify(change) }),
   },
   calendar: {
     mine: () => fetchWithAuth<CalendarView>('/me/calendar'),

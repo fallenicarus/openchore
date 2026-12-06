@@ -971,6 +971,16 @@ type WallSettings struct {
 	// has nothing cached.
 	Source     string      `json:"source"`
 	Wallpapers []Wallpaper `json:"wallpapers"`
+	// HiddenPeople are the people left off the wall's chore list.
+	HiddenPeople []int64 `json:"hidden_people"`
+}
+
+// WallPrefs is what one person's wall choices are: whether they are listed on
+// the wall, and whether their own screen shows the word and joke.
+type WallPrefs struct {
+	UserID     int64 `json:"user_id"`
+	ShowOnWall bool  `json:"show_on_wall"`
+	ShowExtras bool  `json:"show_extras"`
 }
 
 // CalendarFeed is a read-only iCal subscription. Its address is a secret:

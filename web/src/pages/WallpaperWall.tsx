@@ -3,7 +3,7 @@
 // right.
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CalendarView, Wallpaper } from '../types';
+import type { CalendarView, User, Wallpaper } from '../types';
 import { ComingDays, TodayEvents } from './WallCalendar';
 import { CategoryMark, HouseScope } from '../design';
 import { isPersonColor } from '../design/types';
@@ -40,10 +40,27 @@ interface Props {
   people: PersonDay[];
   now: Date;
   onStart: () => void;
+  /** A name was tapped: sign in as that person. */
+  onPick: (user: User) => void;
 }
 
-export function WallpaperWall({ wallpapers, calendar, people, now, onStart }: Props) {
+/** A tablet's edge swipe goes back a page; on the wall there is nothing to go back to. */
+function useNoSwipeBack() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = [root.style.overscrollBehavior, document.body.style.overscrollBehavior];
+    root.style.overscrollBehavior = 'none';
+    document.body.style.overscrollBehavior = 'none';
+    return () => {
+      root.style.overscrollBehavior = before[0];
+      document.body.style.overscrollBehavior = before[1];
+    };
+  }, []);
+}
+
+export function WallpaperWall({ wallpapers, calendar, people, now, onStart, onPick }: Props) {
   const { t, i18n } = useTranslation();
+  useNoSwipeBack();
   const lang = i18n.language;
   const [ai, setAi] = useWallAI();
   const layers = useLoadedPicture(wallpaperAt(wallpapers, now));
@@ -65,6 +82,17 @@ export function WallpaperWall({ wallpapers, calendar, people, now, onStart }: Pr
         <div key={w.url} className={styles.picture} style={{ backgroundImage: `url("${w.url}")` }} data-wallpaper={w.id} aria-hidden />
       ))}
       <div className={styles.shade} aria-hidden />
+      <button
+        type="button"
+        className={styles.refresh}
+        aria-label={t('wall.refresh')}
+        onClick={(e) => { e.stopPropagation(); window.location.reload(); }}
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+          <path d="M20 4v5h-5" />
+        </svg>
+      </button>
 
       <header className={styles.top}>
         <div className={styles.when}>
@@ -99,10 +127,10 @@ export function WallpaperWall({ wallpapers, calendar, people, now, onStart }: Pr
             <ul className={styles.people}>
               {people.map((p) => (
                 <li key={p.user.id} className={styles.person}>
-                  <span className={styles.name}>
+                  <button type="button" className={styles.name} onClick={(e) => { e.stopPropagation(); onPick(p.user); }}>
                     <i className={styles.dot} style={isPersonColor(p.user.color) ? { background: `var(--person-${p.user.color})` } : undefined} aria-hidden />
                     {p.user.name}
-                  </span>
+                  </button>
                   <span className={styles.shapes} aria-hidden>
                     {shapesFor(p.chores).map((s) => <CategoryMark key={s.key} cat={s.cat} done={s.done} className={styles.mark} />)}
                   </span>

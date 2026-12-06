@@ -2,8 +2,8 @@
    Tokens and dials only: nothing here tests which theme it is in. */
 
 .screen {
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100 * var(--vh));
+  min-height: calc(100 * var(--dvh));
   box-sizing: border-box;
 }
 

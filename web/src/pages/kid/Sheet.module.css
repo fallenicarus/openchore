@@ -12,7 +12,7 @@
 .panel {
   width: 100%;
   max-width: 560px;
-  max-height: min(92dvh, 92vh);
+  max-height: min(calc(92 * var(--dvh)), calc(92 * var(--vh)));
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -77,7 +77,7 @@
 
 @media (min-width: 700px) {
   .backdrop { align-items: center; padding: var(--space-5); }
-  .panel { border-radius: var(--oc-radius-xl); border-bottom: var(--outline-w) solid var(--line); max-height: 88vh; }
+  .panel { border-radius: var(--oc-radius-xl); border-bottom: var(--outline-w) solid var(--line); max-height: calc(88 * var(--vh)); }
   .grip { display: none; }
 }
 

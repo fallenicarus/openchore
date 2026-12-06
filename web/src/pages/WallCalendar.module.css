@@ -1,10 +1,10 @@
-.today { margin-top: var(--space-3); display: flex; flex-direction: column; gap: 6px; max-width: min(560px, 100%); font-size: clamp(15px, 1.5vw, 21px); }
+.today { margin-top: var(--space-3); display: flex; flex-direction: column; gap: 6px; max-width: min(560px, 100%); font-size: clamp(15px, calc(1.5 * var(--vw)), 21px); }
 .label { margin: var(--space-2) 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
 .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .next { font-size: 1.35em; }
 .quiet { margin: 0; opacity: 0.75; }
 .stale { margin: 0; font-size: 13px; opacity: 0.8; }
-.coming { min-width: 0; max-width: min(440px, 100%); max-height: 48vh; overflow: hidden; display: flex; flex-direction: column; gap: 8px; font-size: clamp(13px, 1.2vw, 17px); }
+.coming { min-width: 0; max-width: min(440px, 100%); max-height: calc(48 * var(--vh)); overflow: hidden; display: flex; flex-direction: column; gap: 8px; font-size: clamp(13px, calc(1.2 * var(--vw)), 17px); }
 .coming .label { margin: 0; }
 .day { display: grid; grid-template-columns: 4.8em minmax(0, 1fr); gap: var(--space-3); }
 .dayName { margin: 0; font-size: 1em; font-weight: 700; white-space: nowrap; }

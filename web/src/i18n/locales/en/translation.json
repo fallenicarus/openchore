@@ -2048,6 +2048,14 @@
     "signedIn": "Signed in",
     "title": "Switch person",
     "wall": "Wall display",
-    "wallHint": "Signs out and opens the wall"
+    "wallHint": "Signs out and opens the wall",
+    "textSize": "Screen size",
+    "textSizeHint": "Only on this device. Auto makes big screens larger.",
+    "size": {
+      "auto": "Auto",
+      "normal": "Normal",
+      "large": "Large",
+      "xl": "Extra large"
+    }
   }
 }

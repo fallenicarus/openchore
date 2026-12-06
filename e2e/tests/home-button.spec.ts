@@ -67,10 +67,16 @@ test.describe('Home button', () => {
     await expect(page).toHaveURL('/ambient');
   });
 
-  test('it stays off the sign-in, PIN and setup screens', async ({ page }) => {
+  test('the sign-in picker has it (replacing "Wall display"); PIN and setup do not', async ({ page }) => {
     await page.goto('/login');
     await expect(profileButton(page, 'Alex')).toBeVisible();
-    await expect(home(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Wall display' })).toHaveCount(0);
+    await expect(home(page)).toBeVisible();
+    await expectBigTarget(page);
+    // Nobody is signed in, so it just opens the wall.
+    await home(page).click();
+    await expect(page).toHaveURL('/ambient');
+    await page.goto('/login');
 
     // The PIN pad for a parent.
     await profileButton(page, 'Alex').click();
@@ -89,11 +95,12 @@ test.describe('Home button', () => {
   test('on a phone it fits beside the title and the switcher', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await selectUser(page, 'Emma');
-    const inView = async () => {
+    // Polled as a whole: the picker has a Home button too, and it can still be
+    // on screen for a moment while the next screen opens.
+    const inView = () => expect.poll(async () => {
       const box = await home(page).boundingBox();
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-    };
+      return !!box && box.x >= 0 && box.x + box.width <= 390;
+    }).toBe(true);
     await inView();
     await page.request.post('/api/auth/logout');
 

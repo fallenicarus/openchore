@@ -837,6 +837,16 @@
         "saved": "Saved",
         "failed": "Couldn't save. Try again."
       },
+      "wallPeople": {
+        "title": "Wall people",
+        "description": "Who appears on the wall, and who sees the word of the day and the joke on their own screen. The wall itself always shows both.",
+        "onWall": "Listed in the wall's chore list",
+        "onWallHelp": "Listed even when they have no chores today. Untick to leave someone off.",
+        "extras": "Word and joke on their own screen",
+        "extrasHelp": "Off by default, so kids only see them on the wall. Their coach note always shows.",
+        "saved": "Saved.",
+        "failed": "Couldn't save that."
+      },
       "wall": {
         "title": "Wall display",
         "description": "How the shared wall screen (/ambient) looks.",
@@ -1918,6 +1928,7 @@
       "afternoon": "Good afternoon.",
       "evening": "Good evening."
     },
+    "refresh": "Reload the wall",
     "tapToStart": "Tap anywhere to start",
     "toGo_one": "{{count}} to go",
     "toGo_other": "{{count}} to go",

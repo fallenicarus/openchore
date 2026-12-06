@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginAsAdmin, openAdminTab, authHeaders } from './helpers/setup';
+import { loginAsAdmin, openAdminTab, authHeaders, enterPin } from './helpers/setup';
 
 const API = `http://localhost:${process.env.E2E_API_PORT || '8080'}/api`;
 
@@ -16,6 +16,10 @@ test.afterAll(async ({ request }) => {
     await put(key, value);
   }
   await request.put(`${API}/admin/wall-ai/open-today`, { headers, data: { open: false } });
+  // The wall people test below switches Alex off the wall.
+  for (const id of [1, 3]) {
+    await request.put(`${API}/users/${id}/wall-prefs`, { headers, data: { show_on_wall: true, show_extras: false } });
+  }
 });
 
 test('a parent switches the wall to wallpaper and back', async ({ page }) => {
@@ -80,4 +84,68 @@ test('a parent sets up riddles, locks answers, and the wall shows them', async (
   await expect(open.getByRole('status')).toBeVisible();
   await open.getByRole('button', { name: 'Hide' }).click();
   await expect(open.getByRole('status')).toHaveCount(0);
+});
+
+test('the wall lists parents, can leave someone off, and a tapped name signs in', async ({ page, request }) => {
+  const headers = await authHeaders(1);
+  await request.put(`${API}/admin/settings/wall_style`, { headers, data: { value: 'wallpaper' } });
+  await request.put(`${API}/users/1/wall-prefs`, { headers, data: { show_on_wall: true } });
+
+  await page.goto('/ambient');
+  const wall = page.getByTestId('wallpaper-wall');
+  const chores = wall.getByRole('region', { name: "Today's chores" });
+  // Parents are listed by default, even with nothing to do today.
+  await expect(chores.getByRole('button', { name: /Emma/ })).toBeVisible();
+  await expect(chores.getByRole('button', { name: /Jamie/ })).toBeVisible();
+  await expect(chores.getByRole('button', { name: /Alex/ })).toBeVisible();
+
+  // Switched off in Manage → Settings → Wall people, someone leaves the list.
+  await request.put(`${API}/users/1/wall-prefs`, { headers, data: { show_on_wall: false } });
+  await page.reload();
+  await expect(chores.getByRole('button', { name: /Emma/ })).toBeVisible();
+  await expect(chores.getByRole('button', { name: /Alex/ })).toHaveCount(0);
+
+  // Tapping a name with a PIN asks for it, and doesn't count as "tap anywhere to start".
+  await chores.getByRole('button', { name: /Jamie/ }).click();
+  await expect(page).toHaveURL(/\/u\/jamie$/);
+  await enterPin(page, '5678');
+  await expect(page).toHaveURL('/');
+
+  // The reload button is there, faint but findable, and keeps the wall on screen.
+  await page.goto('/ambient');
+  await page.getByRole('button', { name: 'Reload the wall' }).click();
+  await expect(page).toHaveURL('/ambient');
+  await expect(wall).toBeVisible();
+  await expect(wall.getByRole('region', { name: "Today's chores" }).getByRole('button', { name: /Emma/ })).toBeVisible();
+
+  // Someone with no PIN goes straight in.
+  await page.getByRole('region', { name: "Today's chores" }).getByRole('button', { name: /Emma/ }).click();
+  await expect(page).toHaveURL('/');
+});
+
+test('a parent turns the wall list and the word and joke on or off per person', async ({ page, request }) => {
+  // Start from the defaults; the test above leaves Alex off the wall.
+  const headers = await authHeaders(1);
+  for (const id of [1, 3]) {
+    await request.put(`${API}/users/${id}/wall-prefs`, { headers, data: { show_on_wall: true, show_extras: false } });
+  }
+  await loginAsAdmin(page);
+  await openAdminTab(page, 'Settings');
+  const section = page.getByRole('region', { name: 'Wall people' });
+  const onWall = section.getByRole('group', { name: "Listed in the wall's chore list" });
+  const extras = section.getByRole('group', { name: 'Word and joke on their own screen' });
+
+  // Defaults: everyone listed on the wall, nobody gets the word and joke on their own screen.
+  await expect(onWall.getByRole('checkbox', { name: 'Alex' })).toBeChecked();
+  await expect(onWall.getByRole('checkbox', { name: 'Emma' })).toBeChecked();
+  await expect(extras.getByRole('checkbox', { name: 'Emma' })).not.toBeChecked();
+
+  await extras.getByRole('checkbox', { name: 'Emma' }).click();
+  await expect(section.getByText('Saved.')).toBeVisible();
+  await expect(extras.getByRole('checkbox', { name: 'Emma' })).toBeChecked();
+  await expect(onWall.getByRole('checkbox', { name: 'Emma' })).toBeChecked(); // the other choice is untouched
+
+  await onWall.getByRole('checkbox', { name: 'Alex' }).click();
+  await expect(section.getByText('Saved.')).toBeVisible();
+  await expect(onWall.getByRole('checkbox', { name: 'Alex' })).not.toBeChecked();
 });

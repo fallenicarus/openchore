@@ -522,6 +522,16 @@ func allTools() []*Tool {
 		desc:   "Switch the calendar on or off on a person's own screen.",
 		method: http.MethodPut, path: "/users/{id}/calendar", required: []string{"visible"},
 		props: map[string]any{"id": integer("Person id."), "visible": boolean("Show it.")}})
+	add(endpoint{name: "get_my_wall_prefs", title: "My wall choices", readOnly: true,
+		desc:   "Whether the signed-in person is listed on the wall and sees the word and joke on their own screen. Needs a person's session, not an API token.",
+		method: http.MethodGet, path: "/me/wall-prefs"})
+	add(endpoint{name: "list_wall_prefs", title: "Wall choices for everyone", readOnly: true,
+		desc:   "For each person: whether they are listed on the wall's chore list (default yes, parents too) and whether their own screen shows the word of the day and the joke (default no).",
+		method: http.MethodGet, path: "/admin/wall-prefs"})
+	add(endpoint{name: "set_wall_prefs", title: "Change someone's wall choices",
+		desc:   "List or hide a person on the wall, and show or hide the word and joke on their own screen. Give either or both; the other stays as it was.",
+		method: http.MethodPut, path: "/users/{id}/wall-prefs",
+		props: map[string]any{"id": integer("Person id."), "show_on_wall": boolean("Listed on the wall's chore list."), "show_extras": boolean("Word of the day and joke on their own screen.")}})
 
 	// ---- Settings ----
 	add(endpoint{name: "get_setting", title: "Read a setting", readOnly: true,

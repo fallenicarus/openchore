@@ -1,5 +1,7 @@
 // On a person's own Today screen: their coach note, the word of the day and
-// the joke or riddle. Each is left out when it wasn't written today.
+// the joke or riddle. The word and joke show only for people a parent switched
+// them on for (Manage → Settings → Wall people), and are left out when they
+// weren't written today.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api';
@@ -11,11 +13,19 @@ export function DailyExtras({ refreshKey, isAdmin }: { refreshKey: number; isAdm
   const { t } = useTranslation();
   const [wall, setWall] = useWallAI();
   const [note, setNote] = useState('');
+  // Off unless a parent switched it on for this person; the wall always shows both.
+  const [extras, setExtras] = useState(false);
 
   useEffect(() => {
     let alive = true;
     // A failed read keeps what's on screen.
     api.wallAI.coach().then((c) => { if (alive) setNote(c.note); }).catch(() => {});
+    return () => { alive = false; };
+  }, [refreshKey]);
+
+  useEffect(() => {
+    let alive = true;
+    api.wallPrefs.mine().then((p) => { if (alive) setExtras(p.show_extras); }).catch(() => {});
     return () => { alive = false; };
   }, [refreshKey]);
 
@@ -27,8 +37,8 @@ export function DailyExtras({ refreshKey, isAdmin }: { refreshKey: number; isAdm
           <p className={s.coach} data-testid="coach-note">{note}</p>
         </section>
       )}
-      {wall?.word && <WordCard wall={wall} tone="plain" className={s.extra} />}
-      {wall?.fun && <FunCard key={wall.fun.text} wall={wall} onChange={setWall} tone="plain" className={s.extra} asParent={isAdmin} />}
+      {extras && wall?.word && <WordCard wall={wall} tone="plain" className={s.extra} />}
+      {extras && wall?.fun && <FunCard key={wall.fun.text} wall={wall} onChange={setWall} tone="plain" className={s.extra} asParent={isAdmin} />}
     </>
   );
 }

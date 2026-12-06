@@ -61,7 +61,12 @@ func (h *WallpaperHandler) List(w http.ResponseWriter, r *http.Request) {
 	if len(pictures) == 0 {
 		pictures = wallpaper.Bundled{}.List()
 	}
-	writeJSON(w, http.StatusOK, model.WallSettings{Style: style, Source: source, Wallpapers: pictures})
+	hidden, err := h.store.HiddenWallPeople(r.Context())
+	if err != nil {
+		// A failed read lists everyone rather than hiding the wall.
+		hidden = []int64{}
+	}
+	writeJSON(w, http.StatusOK, model.WallSettings{Style: style, Source: source, Wallpapers: pictures, HiddenPeople: hidden})
 }
 
 // Picture serves a cached Bing picture by its ID.

@@ -32,7 +32,6 @@ var writableSettings = map[string]bool{
 	settingWallFun:              true,
 	settingWallReveal:           true,
 	settingWallRevealTime:       true,
-	settingWallRevealOpen:       true,
 }
 
 // Display settings (Manage -> Settings), readable by anyone signed in.

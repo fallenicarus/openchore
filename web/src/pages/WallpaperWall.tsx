@@ -84,7 +84,7 @@ export function WallpaperWall({ wallpapers, calendar, people, now, onStart }: Pr
           <div className={styles.aside}>
             {events && start}
             {ai?.word && <WordCard wall={ai} tone="photo" isolate />}
-            {ai?.fun && <FunCard wall={ai} onChange={setAi} tone="photo" isolate />}
+            {ai?.fun && <FunCard key={ai.fun.text} wall={ai} onChange={setAi} tone="photo" isolate />}
           </div>
         )}
       </header>

@@ -427,6 +427,7 @@ export const api = {
     coach: () => fetchWithAuth<{ note: string }>('/me/coach'),
     status: () => fetchWithAuth<WallAIStatus>('/admin/wall-ai'),
     write: () => fetchWithAuth<WallAIRun>('/admin/wall-ai/write', { method: 'POST' }),
+    openToday: (open: boolean) => fetchWithAuth<WallAI>('/admin/wall-ai/open-today', { method: 'PUT', body: JSON.stringify({ open }) }),
   },
   calendar: {
     mine: () => fetchWithAuth<CalendarView>('/me/calendar'),

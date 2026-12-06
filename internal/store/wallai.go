@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"strings"
+
+	"github.com/liftedkilt/openchore/internal/model"
 )
 
 // PutWallDaily saves (or replaces) one day's text of a kind.
@@ -15,16 +17,8 @@ func (s *Store) PutWallDaily(ctx context.Context, kind, subject, day, payload, s
 	return err
 }
 
-// WallDailyRow is one saved text with where it came from.
-type WallDailyRow struct {
-	Payload   string
-	Source    string // "ai" or "bundled"
-	Tokens    int
-	CreatedAt string
-}
-
 // GetWallDaily returns a day's text; ok is false when none was written.
-func (s *Store) GetWallDaily(ctx context.Context, kind, subject, day string) (row WallDailyRow, ok bool, err error) {
+func (s *Store) GetWallDaily(ctx context.Context, kind, subject, day string) (row model.WallDailyRow, ok bool, err error) {
 	err = s.db.QueryRowContext(ctx,
 		`SELECT payload, source, tokens, created_at FROM wall_daily WHERE kind = ? AND subject = ? AND day = ?`,
 		kind, subject, day).Scan(&row.Payload, &row.Source, &row.Tokens, &row.CreatedAt)
@@ -38,6 +32,12 @@ func (s *Store) GetWallDaily(ctx context.Context, kind, subject, day string) (ro
 // yesterday's behind).
 func (s *Store) DeleteWallDaily(ctx context.Context, kind, subject, day string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM wall_daily WHERE kind = ? AND subject = ? AND day = ?`, kind, subject, day)
+	return err
+}
+
+// DeleteWallKindDay removes every subject's text of a kind for a day.
+func (s *Store) DeleteWallKindDay(ctx context.Context, kind, day string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM wall_daily WHERE kind = ? AND day = ?`, kind, day)
 	return err
 }
 

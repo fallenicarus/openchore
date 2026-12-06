@@ -17,9 +17,7 @@ export function timeLabel(hhmm: string, lang: string): string {
   return new Date(2000, 0, 1, h, m).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
 }
 
-/** Whether there is anything to hold back: a riddle's answer, or a joke's punchline. */
-export function hasAnswer(fun: WallAI['fun'], wall: WallAI): boolean {
-  if (!fun) return false;
-  // Locked answers aren't sent, so a locked card has none to show yet.
-  return !!fun.answer || !wall.reveal_open;
+/** Whether there is an answer or punchline to tap for. */
+export function hasAnswer(fun: WallAI['fun']): boolean {
+  return !!fun?.has_answer;
 }

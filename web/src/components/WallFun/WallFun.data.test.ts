@@ -26,13 +26,13 @@ describe('timeLabel', () => {
 });
 
 describe('hasAnswer', () => {
-  it('is true for a riddle with an answer', () => {
-    expect(hasAnswer({ kind: 'riddle', text: 'q', answer: 'a' }, wall({}))).toBe(true);
-  });
-  it('is true while locked, since the server holds the answer back', () => {
-    expect(hasAnswer({ kind: 'riddle', text: 'q' }, wall({ reveal_open: false, reveal_mode: 'parent' }))).toBe(true);
+  it('is true when there is something to tap for, even while locked', () => {
+    expect(hasAnswer({ kind: 'riddle', text: 'q', has_answer: true })).toBe(true);
   });
   it('is false for a joke with no punchline', () => {
-    expect(hasAnswer({ kind: 'joke', text: 'A whole joke.' }, wall({}))).toBe(false);
+    expect(hasAnswer({ kind: 'joke', text: 'A whole joke.', has_answer: false })).toBe(false);
+  });
+  it('is false when there is no joke', () => {
+    expect(hasAnswer(undefined)).toBe(false);
   });
 });

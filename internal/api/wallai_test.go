@@ -155,7 +155,7 @@ func TestWallAI_AnswersStayOnServerWhileLocked(t *testing.T) {
 	if out.RevealOpen || out.Fun == nil || out.Fun.Answer != "" {
 		t.Fatalf("answer leaked while locked: %+v", out)
 	}
-	env.setSetting(t, "wallai_reveal_open", time.Now().Format(model.DateFormat))
+	env.expectStatus(t, "PUT", "/api/admin/wall-ai/open-today", map[string]any{"open": true}, adminHeaders(), http.StatusOK)
 	out = getWall(t, env)
 	if !out.RevealOpen || out.Fun.Answer == "" {
 		t.Fatalf("answer missing once a parent opened it: %+v", out)
@@ -200,7 +200,7 @@ func TestWallAI_AIRepeatIsReplacedFromBundle(t *testing.T) {
 	env.setSetting(t, "wallai_coach", "false")
 	env.setSetting(t, "wallai_word", "false")
 	env.setSetting(t, "wallai_fun", "joke")
-	f.set(`{"joke":{"text":"Why did the chicken cross the road?"}}`, 200)
+	f.set(`{"joke":{"setup":"Why did the chicken cross the road?","punchline":"To get to the other side."}}`, 200)
 	var first, second model.WallAI
 	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusOK), &first)
 	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusOK), &second)
@@ -225,14 +225,57 @@ func TestWallAI_JokePunchlineWaitsWhileLocked(t *testing.T) {
 	}
 	env.setSetting(t, "wallai_fun", "joke")
 	env.setSetting(t, "wallai_reveal", "parent")
-	f.set(`{"joke":{"text":"Why did the pencil go to school? To get sharp."}}`, 200)
+	f.set(`{"joke":{"setup":"Why did the pencil go to school?","punchline":"To get sharp."}}`, 200)
 	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK)
 	out := getWall(t, env)
-	if out.Fun == nil || out.Fun.Text != "Why did the pencil go to school?" || out.Fun.Answer != "" {
+	if out.Fun == nil || out.Fun.Text != "Why did the pencil go to school?" || out.Fun.Answer != "" || !out.Fun.HasAnswer {
 		t.Fatalf("punchline leaked or joke not split: %+v", out.Fun)
 	}
-	env.setSetting(t, "wallai_reveal_open", time.Now().Format(model.DateFormat))
+	env.expectStatus(t, "PUT", "/api/admin/wall-ai/open-today", map[string]any{"open": true}, adminHeaders(), http.StatusOK)
 	if out = getWall(t, env); out.Fun.Answer != "To get sharp." {
 		t.Fatalf("punchline = %q", out.Fun.Answer)
+	}
+}
+
+func TestWallAI_OpenTodayCanBeClosedAgain(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_reveal", "parent")
+	env.expectStatus(t, "PUT", "/api/admin/wall-ai/open-today", map[string]any{"open": true}, adminHeaders(), http.StatusOK)
+	if !getWall(t, env).RevealOpen {
+		t.Fatal("answers should be open")
+	}
+	env.expectStatus(t, "PUT", "/api/admin/wall-ai/open-today", map[string]any{"open": false}, adminHeaders(), http.StatusOK)
+	if getWall(t, env).RevealOpen {
+		t.Fatal("answers should be locked again")
+	}
+	env.expectStatus(t, "PUT", "/api/admin/wall-ai/open-today", map[string]any{"open": true}, nil, http.StatusUnauthorized)
+}
+
+func TestWallAI_ForcedRewriteReplacesCoachNotes(t *testing.T) {
+	env, f, kid := wallEnv(t, true)
+	env.setSetting(t, "wallai_word", "false")
+	env.setSetting(t, "wallai_fun", "off")
+	f.set(fmt.Sprintf(`{"summary":"One.","coach":{"%d":"First note"}}`, kid), 200)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK)
+	f.set(`{"summary":"Two.","coach":{}}`, 200)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK)
+	var coach map[string]string
+	decodeBody(t, env.expectStatus(t, "GET", "/api/me/coach", nil, childHeaders(kid), http.StatusOK), &coach)
+	if coach["note"] != "" {
+		t.Fatalf("old coach note survived a rewrite: %q", coach["note"])
+	}
+}
+
+func TestWallAI_CoachNotesWorkWithSummaryOff(t *testing.T) {
+	env, f, kid := wallEnv(t, true)
+	env.setSetting(t, "wallai_summary", "false")
+	env.setSetting(t, "wallai_word", "false")
+	env.setSetting(t, "wallai_fun", "off")
+	f.set(fmt.Sprintf(`{"coach":{"%d":"Keep going!"}}`, kid), 200)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK)
+	var coach map[string]string
+	decodeBody(t, env.expectStatus(t, "GET", "/api/me/coach", nil, childHeaders(kid), http.StatusOK), &coach)
+	if coach["note"] != "Keep going!" {
+		t.Fatalf("coach = %q", coach["note"])
 	}
 }

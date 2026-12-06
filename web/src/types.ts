@@ -850,7 +850,13 @@ export interface FriendsSettings {
 
 // The wall page's daily text (summary, word, joke or riddle).
 export interface WallWord { word: string; part: string; meaning: string; example: string }
-export interface WallFun { kind: 'joke' | 'riddle'; text: string; answer?: string }
+export interface WallFun {
+  kind: 'joke' | 'riddle';
+  text: string;
+  answer?: string;
+  /** There is an answer or punchline to tap for, even while the server holds it back. */
+  has_answer: boolean;
+}
 export interface WallAI {
   day: string;
   summary?: string;
@@ -863,4 +869,11 @@ export interface WallAI {
   opens_at?: string;
 }
 export interface WallAIRun { summary: string; word: string; fun: string; error?: string }
-export interface WallAIStatus { ai_configured: boolean; summary_written_at?: string; summary_tokens?: number }
+export interface WallAIStatus {
+  ai_configured: boolean;
+  /** The server's date, and whether a parent opened answers for it. */
+  day: string;
+  reveal_open_today: boolean;
+  summary_written_at?: string;
+  summary_tokens?: number;
+}

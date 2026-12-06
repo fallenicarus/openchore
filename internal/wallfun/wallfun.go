@@ -6,7 +6,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"strings"
 )
 
 //go:embed fallback.json
@@ -32,6 +31,3 @@ func Load() (*Lists, error) {
 	}
 	return &l, nil
 }
-
-// Key is how an item is recorded in the history of what was shown.
-func Key(s string) string { return strings.ToLower(strings.TrimSpace(s)) }

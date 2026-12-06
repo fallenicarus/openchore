@@ -28,7 +28,7 @@ export function DailyExtras({ refreshKey, isAdmin }: { refreshKey: number; isAdm
         </section>
       )}
       {wall?.word && <WordCard wall={wall} tone="plain" className={s.extra} />}
-      {wall?.fun && <FunCard wall={wall} onChange={setWall} tone="plain" className={s.extra} asParent={isAdmin} />}
+      {wall?.fun && <FunCard key={wall.fun.text} wall={wall} onChange={setWall} tone="plain" className={s.extra} asParent={isAdmin} />}
     </>
   );
 }

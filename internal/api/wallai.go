@@ -58,6 +58,7 @@ type WallAIHandler struct {
 	now      func() time.Time
 
 	mu    sync.Mutex // one generation at a time: each is a paid request
+	capMu sync.Mutex // guards the daily New-one count
 	lists *wallfun.Lists
 }
 
@@ -99,7 +100,8 @@ func kindFor(mode string, now time.Time) string {
 	case "joke", "riddle":
 		return mode
 	case "alternate":
-		if now.YearDay()%2 == 0 {
+		days := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).Unix() / 86400
+		if days%2 == 0 {
 			return "joke"
 		}
 		return "riddle"
@@ -166,6 +168,7 @@ func (h *WallAIHandler) snapshot(ctx context.Context, now time.Time) model.WallA
 				if f.Kind == "joke" && f.Answer == "" {
 					f.Text, f.Answer = splitJoke(f.Text)
 				}
+				f.HasAnswer = f.Answer != ""
 				if !open {
 					f.Answer = "" // locked: the answer never leaves the server
 				}
@@ -212,6 +215,8 @@ func (h *WallAIHandler) Status(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	day := h.now().Format(model.DateFormat)
 	st := map[string]any{"ai_configured": h.ai.AI() != nil}
+	open, _ := h.store.GetSetting(ctx, settingWallRevealOpen)
+	st["day"], st["reveal_open_today"] = day, open == day
 	if row, ok, _ := h.store.GetWallDaily(ctx, wallKindSummary, "", day); ok {
 		st["summary_written_at"] = row.CreatedAt
 		st["summary_tokens"] = row.Tokens
@@ -219,15 +224,28 @@ func (h *WallAIHandler) Status(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, st)
 }
 
-// ---- writing ----
-
-// RunResult says how each part went, for "Write it now".
-type RunResult struct {
-	Summary string `json:"summary"` // written, off, no_ai, no_people, kept or failed
-	Word    string `json:"word"`
-	Fun     string `json:"fun"`
-	Error   string `json:"error,omitempty"`
+// OpenToday opens (or closes again) answers for the rest of today, by the
+// server's own date, so a parent in another time zone can't get it wrong.
+func (h *WallAIHandler) OpenToday(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Open bool `json:"open"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	day := ""
+	if body.Open {
+		day = h.now().Format(model.DateFormat)
+	}
+	if err := h.store.SetSetting(r.Context(), settingWallRevealOpen, day); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to save")
+		return
+	}
+	writeJSON(w, http.StatusOK, h.snapshot(r.Context(), h.now()))
 }
+
+// ---- writing ----
 
 // WriteNow rewrites today's summary and coach notes and fills in anything
 // missing. Parents only.
@@ -239,11 +257,11 @@ func (h *WallAIHandler) WriteNow(w http.ResponseWriter, r *http.Request) {
 
 // Run writes today's text. force rewrites the summary and coach notes even
 // when they exist; the word and fun are only filled in when missing.
-func (h *WallAIHandler) Run(ctx context.Context, now time.Time, force bool) RunResult {
+func (h *WallAIHandler) Run(ctx context.Context, now time.Time, force bool) model.WallRunResult {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	day := now.Format(model.DateFormat)
-	res := RunResult{Summary: "off", Word: "off", Fun: "off"}
+	res := model.WallRunResult{Summary: "off", Word: "off", Fun: "off"}
 	ai := h.ai.AI()
 
 	wantSummary, wantCoach := h.on(ctx, settingWallSummary), h.on(ctx, settingWallCoach)
@@ -297,7 +315,7 @@ func (h *WallAIHandler) writeNotes(ctx context.Context, ai *llm.Client, now time
 	if !ok {
 		return "no_people", ""
 	}
-	notes, err := ai.WallNotes(ctx, in)
+	notes, err := ai.WallNotes(ctx, in, wantSummary)
 	if err != nil {
 		log.Printf("wall: summary failed: %v", err)
 		return "failed", "The AI could not write today's note."
@@ -307,6 +325,9 @@ func (h *WallAIHandler) writeNotes(ctx context.Context, ai *llm.Client, now time
 		_ = h.store.PutWallDaily(ctx, wallKindSummary, "", day, notes.Summary, wallAISource, notes.Usage.Total())
 	}
 	if wantCoach {
+		// A rewrite replaces everyone's note, so a person the new reply left
+		// out doesn't keep an older one.
+		_ = h.store.DeleteWallKindDay(ctx, wallKindCoach, day)
 		for _, p := range in.People {
 			if note := notes.Coach[p.ID]; note != "" {
 				_ = h.store.PutWallDaily(ctx, wallKindCoach, strconv.FormatInt(p.ID, 10), day, note, wallAISource, 0)
@@ -526,8 +547,12 @@ func (h *WallAIHandler) bundledFun(ctx context.Context, kind string) *model.Wall
 		var pool []model.WallFun
 		if kind == "joke" {
 			for _, j := range h.lists.Jokes {
-				if seen, _ := h.store.WallHistoryHas(ctx, "joke", j.Text); !seen {
-					pool = append(pool, model.WallFun{Kind: "joke", Text: j.Text})
+				setup, punchline := splitJoke(j.Text)
+				if punchline == "" {
+					continue // nothing to hold back while answers are locked
+				}
+				if seen, _ := h.store.WallHistoryHas(ctx, "joke", setup); !seen {
+					pool = append(pool, model.WallFun{Kind: "joke", Text: setup, Answer: punchline})
 				}
 			}
 		} else {
@@ -558,8 +583,6 @@ func (h *WallAIHandler) NewOneParent(w http.ResponseWriter, r *http.Request) { h
 func (h *WallAIHandler) newOne(w http.ResponseWriter, r *http.Request, limited bool) {
 	ctx, cancel := context.WithTimeout(r.Context(), wallRunTimeout)
 	defer cancel()
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	now := h.now()
 	day := now.Format(model.DateFormat)
 	mode := h.funMode(ctx)
@@ -567,12 +590,22 @@ func (h *WallAIHandler) newOne(w http.ResponseWriter, r *http.Request, limited b
 		writeError(w, http.StatusBadRequest, "jokes and riddles are switched off")
 		return
 	}
-	if limited {
-		if h.newCount(ctx, day) >= maxKidNewPerDay {
-			writeError(w, http.StatusTooManyRequests, "That's enough new ones for today. Try again tomorrow!")
-			return
-		}
+	// A kid's request takes its slot before any paid call and gives it back
+	// if nothing was found, so a failing save can't make the limit useless.
+	if limited && !h.reserveNew(ctx, day) {
+		writeError(w, http.StatusTooManyRequests, "That's enough new ones for today. Try again tomorrow!")
+		return
 	}
+	// One generation at a time; a request that finds one running doesn't queue
+	// up behind it (each would be another paid call).
+	if !h.mu.TryLock() {
+		if limited {
+			h.refundNew(ctx, day)
+		}
+		writeError(w, http.StatusConflict, "Busy writing today's text. Try again in a minute.")
+		return
+	}
+	defer h.mu.Unlock()
 	kind := mode
 	if mode == "alternate" {
 		kind = kindFor("alternate", now)
@@ -583,13 +616,12 @@ func (h *WallAIHandler) newOne(w http.ResponseWriter, r *http.Request, limited b
 			}
 		}
 	}
-	_, fun := h.writeFunOnly(ctx, day, kind)
-	if fun == "failed" {
+	if _, fun := h.writeFunOnly(ctx, day, kind); fun == "failed" {
+		if limited {
+			h.refundNew(ctx, day)
+		}
 		writeError(w, http.StatusInternalServerError, "could not find a new one")
 		return
-	}
-	if limited {
-		h.bumpNewCount(ctx, day)
 	}
 	writeJSON(w, http.StatusOK, h.snapshot(ctx, now))
 }
@@ -608,8 +640,23 @@ func (h *WallAIHandler) newCount(ctx context.Context, day string) int {
 	return c
 }
 
-func (h *WallAIHandler) bumpNewCount(ctx context.Context, day string) {
-	_ = h.store.SetSetting(ctx, settingWallNewCount, fmt.Sprintf("%s:%d", day, h.newCount(ctx, day)+1))
+// reserveNew takes one of the day's New-one slots, if any are left.
+func (h *WallAIHandler) reserveNew(ctx context.Context, day string) bool {
+	h.capMu.Lock()
+	defer h.capMu.Unlock()
+	n := h.newCount(ctx, day)
+	if n >= maxKidNewPerDay {
+		return false
+	}
+	return h.store.SetSetting(ctx, settingWallNewCount, fmt.Sprintf("%s:%d", day, n+1)) == nil
+}
+
+func (h *WallAIHandler) refundNew(ctx context.Context, day string) {
+	h.capMu.Lock()
+	defer h.capMu.Unlock()
+	if n := h.newCount(ctx, day); n > 0 {
+		_ = h.store.SetSetting(ctx, settingWallNewCount, fmt.Sprintf("%s:%d", day, n-1))
+	}
 }
 
 // ---- schedule ----

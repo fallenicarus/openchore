@@ -9,18 +9,13 @@ import { Icon } from '../../design';
 import { FormMessage, type Msg } from './FormMessage';
 import ui from './ui.module.css';
 
-const KEYS = ['wallai_summary', 'wallai_coach', 'wallai_word', 'wallai_titles', 'wallai_time', 'wallai_fun', 'wallai_reveal', 'wallai_reveal_time', 'wallai_reveal_open'] as const;
+const KEYS = ['wallai_summary', 'wallai_coach', 'wallai_word', 'wallai_titles', 'wallai_time', 'wallai_fun', 'wallai_reveal', 'wallai_reveal_time'] as const;
 type Key = (typeof KEYS)[number];
 type Values = Record<Key, string>;
 
 const DEFAULTS: Values = {
   wallai_summary: 'true', wallai_coach: 'true', wallai_word: 'true', wallai_titles: 'false',
-  wallai_time: '06:30', wallai_fun: 'alternate', wallai_reveal: 'anytime', wallai_reveal_time: '16:00', wallai_reveal_open: '',
-};
-
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  wallai_time: '06:30', wallai_fun: 'alternate', wallai_reveal: 'anytime', wallai_reveal_time: '16:00',
 };
 
 export const WallAISection: React.FC = () => {
@@ -79,9 +74,8 @@ export const WallAISection: React.FC = () => {
   const timeField = (key: Key, label: string) => (
     <div className={ui.field}>
       <label className={ui.label} htmlFor={`wallai-${key}`}>{label}</label>
-      <input id={`wallai-${key}`} type="time" className={ui.input} style={{ maxWidth: '10rem' }} value={values[key]}
-        onChange={(e) => setValues({ ...values, [key]: e.target.value })}
-        onBlur={(e) => { if (e.target.value) save(key, e.target.value); }} />
+      <input id={`wallai-${key}`} type="time" className={ui.input} style={{ maxWidth: '10rem' }} defaultValue={values[key]}
+        onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) save(key, e.target.value); }} />
     </div>
   );
 
@@ -100,7 +94,17 @@ export const WallAISection: React.FC = () => {
     }
   };
 
-  const openToday = values.wallai_reveal_open === today();
+  const openToday = !!status?.reveal_open_today;
+  const setOpenToday = async (open: boolean) => {
+    setMessage(null);
+    try {
+      await api.wallAI.openToday(open);
+      await loadStatus();
+      setMessage({ type: 'success', text: k('saved') });
+    } catch {
+      setMessage({ type: 'error', text: k('failed') });
+    }
+  };
 
   return (
     <section className={clsx(ui.card, ui.section)} aria-labelledby="settings-wallai">
@@ -131,7 +135,7 @@ export const WallAISection: React.FC = () => {
           {values.wallai_reveal === 'parent' && (
             <div className={ui.field}>
               <label className={ui.check}>
-                <input type="checkbox" checked={openToday} onChange={(e) => save('wallai_reveal_open', e.target.checked ? today() : '')} />
+                <input type="checkbox" checked={openToday} onChange={(e) => setOpenToday(e.target.checked)} />
                 <span className={ui.checkLabel}>{k('openToday')}</span>
               </label>
             </div>

@@ -51,6 +51,7 @@ export function WordCard({ wall, tone, className, isolate }: CardProps & { wall:
   );
 }
 
+/** Callers give it key={fun.text}, so a different joke starts hidden again. */
 export function FunCard({ wall, onChange, tone, className, isolate, asParent }: CardProps & {
   wall: WallAI;
   onChange: (next: WallAI) => void;
@@ -62,8 +63,6 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // A different joke starts hidden again.
-  useEffect(() => { setShown(false); }, [fun?.text]);
 
   const another = useCallback(async () => {
     setBusy(true);
@@ -79,7 +78,7 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
 
   if (!fun) return null;
   const lock = lockOf(wall);
-  const holdsAnswer = hasAnswer(fun, wall);
+  const holdsAnswer = hasAnswer(fun);
   const answer = fun.answer ?? '';
   const title = fun.kind === 'riddle' ? t('wall.fun.riddleTitle') : t('wall.fun.jokeTitle');
   const answerLabel = fun.kind === 'riddle' ? t('wall.fun.answer') : t('wall.fun.punchline');

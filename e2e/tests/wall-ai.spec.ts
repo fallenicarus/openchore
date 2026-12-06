@@ -9,9 +9,10 @@ test.afterAll(async ({ request }) => {
   const headers = await authHeaders(1);
   const put = (key: string, value: string) => request.put(`${API}/admin/settings/${key}`, { headers, data: { value } });
   await put('wall_style', 'classic');
-  for (const [key, value] of [['wallai_fun', 'alternate'], ['wallai_reveal', 'anytime'], ['wallai_reveal_open', ''], ['wallai_word', 'true']]) {
+  for (const [key, value] of [['wallai_fun', 'alternate'], ['wallai_reveal', 'anytime'], ['wallai_word', 'true']]) {
     await put(key, value);
   }
+  await request.put(`${API}/admin/wall-ai/open-today`, { headers, data: { open: false } });
 });
 
 test('a parent sets up riddles, locks answers, and the wall shows them', async ({ page, request }) => {
@@ -47,7 +48,7 @@ test('a parent sets up riddles, locks answers, and the wall shows them', async (
   await expect(page).toHaveURL(/\/ambient/);
 
   // A parent opens answers; the wall then reveals on tap.
-  await request.put(`${API}/admin/settings/wallai_reveal_open`, { headers, data: { value: new Date().toLocaleDateString('en-CA') } });
+  await request.put(`${API}/admin/wall-ai/open-today`, { headers, data: { open: true } });
   await page.reload();
   const open = page.getByTestId('wallpaper-wall').getByRole('region', { name: 'Riddle of the day' });
   await open.getByRole('button', { name: 'Show answer' }).click();

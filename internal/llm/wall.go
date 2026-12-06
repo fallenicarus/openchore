@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -55,7 +56,9 @@ const (
 )
 
 // WallNotes writes the wall summary and the coach notes in one request.
-func (c *Client) WallNotes(ctx context.Context, in WallInput) (*WallNotes, error) {
+// With needSummary false the summary may be missing, so coach notes alone
+// can still be used.
+func (c *Client) WallNotes(ctx context.Context, in WallInput, needSummary bool) (*WallNotes, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Today is %s, %s (%s).\n\nPeople:\n", in.Weekday, in.Date, in.TimeNote)
 	for _, p := range in.People {
@@ -67,7 +70,7 @@ func (c *Client) WallNotes(ctx context.Context, in WallInput) (*WallNotes, error
 	}
 	for _, e := range in.Events {
 		if e.Title != "" {
-			fmt.Fprintf(&b, "- %s %s: %q\n", e.Day, e.When, clip(e.Title, maxTitleRunes))
+			fmt.Fprintf(&b, "- %s %s: %q\n", e.Day, e.When, cleanTitle(e.Title))
 		} else {
 			fmt.Fprintf(&b, "- %s %s: an event\n", e.Day, e.When)
 		}
@@ -93,7 +96,7 @@ Include one coach entry for every person listed.`
 		return nil, err
 	}
 	out := &WallNotes{Summary: tidy(raw.Summary, maxSummaryRunes), Coach: map[int64]string{}, Usage: usage}
-	if out.Summary == "" {
+	if needSummary && out.Summary == "" {
 		return nil, fmt.Errorf("AI reply had no summary")
 	}
 	for k, v := range raw.Coach {
@@ -104,6 +107,9 @@ Include one coach entry for every person listed.`
 		if note := tidy(v, maxCoachRunes); note != "" {
 			out.Coach[id] = note
 		}
+	}
+	if !needSummary && len(out.Coach) == 0 {
+		return nil, fmt.Errorf("AI reply had no coach notes")
 	}
 	return out, nil
 }
@@ -128,7 +134,7 @@ type FunResult struct {
 // WordResult is a word of the day.
 type WordResult struct{ Word, Part, Meaning, Example string }
 
-// JokeResult is a joke (Answer empty) or a riddle.
+// JokeResult is a joke (Answer is its punchline) or a riddle.
 type JokeResult struct{ Kind, Text, Answer string }
 
 // WallFun writes the word of the day and/or a joke or riddle.
@@ -140,8 +146,8 @@ func (c *Client) WallFun(ctx context.Context, req FunRequest) (*FunResult, error
 	}
 	switch req.Kind {
 	case "joke":
-		asks = append(asks, `a "joke": a clean, kind, one-line or question-and-answer joke`)
-		shape = append(shape, `"joke":{"text":""}`)
+		asks = append(asks, `a "joke": a clean, kind joke in two parts, a setup (a question) and a punchline`)
+		shape = append(shape, `"joke":{"setup":"","punchline":""}`)
 	case "riddle":
 		asks = append(asks, `a "riddle": a clean riddle with a short answer (1-4 words) that clearly fits`)
 		shape = append(shape, `"riddle":{"question":"","answer":""}`)
@@ -169,7 +175,7 @@ func (c *Client) WallFun(ctx context.Context, req FunRequest) (*FunResult, error
 		Word *struct {
 			Word, Part, Meaning, Example string
 		} `json:"word"`
-		Joke   *struct{ Text string } `json:"joke"`
+		Joke   *struct{ Setup, Punchline string } `json:"joke"`
 		Riddle *struct {
 			Question, Answer string
 		} `json:"riddle"`
@@ -190,10 +196,10 @@ func (c *Client) WallFun(ctx context.Context, req FunRequest) (*FunResult, error
 	}
 	switch req.Kind {
 	case "joke":
-		if raw.Joke == nil || tidy(raw.Joke.Text, 300) == "" {
-			return nil, fmt.Errorf("AI reply had no joke")
+		if raw.Joke == nil || tidy(raw.Joke.Setup, 300) == "" || tidy(raw.Joke.Punchline, 200) == "" {
+			return nil, fmt.Errorf("AI reply had no joke with a punchline")
 		}
-		out.Joke = &JokeResult{Kind: "joke", Text: tidy(raw.Joke.Text, 300)}
+		out.Joke = &JokeResult{Kind: "joke", Text: tidy(raw.Joke.Setup, 300), Answer: tidy(raw.Joke.Punchline, 200)}
 	case "riddle":
 		if raw.Riddle == nil || tidy(raw.Riddle.Question, 300) == "" || tidy(raw.Riddle.Answer, 80) == "" {
 			return nil, fmt.Errorf("AI reply had no riddle")
@@ -224,6 +230,22 @@ func tidy(s string, maxRunes int) string {
 		return ""
 	}
 	return s
+}
+
+// cleanTitle keeps a calendar title to letters, numbers and plain
+// punctuation, so a feed can't smuggle markup or instructions-in-quotes
+// into the prompt.
+func cleanTitle(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == ' ':
+			b.WriteRune(r)
+		case strings.ContainsRune(".,'&-:/()!?", r):
+			b.WriteRune(r)
+		}
+	}
+	return clip(b.String(), maxTitleRunes)
 }
 
 func clip(s string, n int) string {

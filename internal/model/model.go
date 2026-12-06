@@ -1033,6 +1033,25 @@ type WallFun struct {
 	Kind   string `json:"kind"` // "joke" or "riddle"
 	Text   string `json:"text"`
 	Answer string `json:"answer,omitempty"`
+	// HasAnswer is true when there is an answer or punchline to tap for, even
+	// while the server is holding it back.
+	HasAnswer bool `json:"has_answer"`
+}
+
+// WallDailyRow is one saved wall text with where it came from.
+type WallDailyRow struct {
+	Payload   string
+	Source    string // "ai" or "bundled"
+	Tokens    int
+	CreatedAt string
+}
+
+// WallRunResult says how each part of a daily write went.
+type WallRunResult struct {
+	Summary string `json:"summary"` // written, off, no_ai, no_people, kept or failed
+	Word    string `json:"word"`
+	Fun     string `json:"fun"`
+	Error   string `json:"error,omitempty"`
 }
 
 // WallAI is what the wall page shows beyond chores and the calendar. Each

@@ -5,7 +5,7 @@
 .top { display: flex; align-items: center; gap: var(--space-3); }
 .title { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--hero-size); line-height: var(--hero-line); }
 
-.account { display: inline-flex; margin-left: auto; }
+.account { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 
 .iconBtn {
   flex: none;

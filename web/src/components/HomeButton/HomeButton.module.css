@@ -1,0 +1,19 @@
+/* A big round house button: 48px, above the 44px minimum for small hands. */
+.home {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  padding: 0;
+  box-sizing: border-box;
+  border: var(--outline-w, 1px) solid var(--line);
+  border-radius: var(--oc-radius-pill);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--lift);
+  cursor: pointer;
+}
+.home :global(.oc-icon), .home svg { width: 26px; height: 26px; }
+.home:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }

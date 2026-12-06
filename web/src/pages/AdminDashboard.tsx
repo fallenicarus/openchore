@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { Settings, BarChart3 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import { HomeButton } from '../components/HomeButton/HomeButton';
 import { AccountButton } from '../components/AccountSwitcher/AccountButton';
 import { AccountSwitcher } from '../components/AccountSwitcher/AccountSwitcher';
 import { HouseScope, Icon, type IconName } from '../design';
@@ -89,6 +90,7 @@ export const AdminDashboard: React.FC = () => {
               <BarChart3 aria-hidden />
               <span>{t('admin.dashboard.reports')}</span>
             </button>
+            <HomeButton confirm className={styles.homeBtn} />
             <AccountButton onClick={() => setSwitchOpen(true)} />
           </div>
         </div>

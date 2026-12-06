@@ -145,12 +145,27 @@
     display: none;
   }
 
+  /* Four controls now share the row with the title: tighten them. */
+  .headerActions {
+    gap: 4px;
+  }
+
   .headerActions .lang {
-    max-width: 120px;
+    max-width: 88px;
+  }
+
+  .headerActions .homeBtn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+
+  .headerInner {
+    gap: var(--space-2);
   }
 
   .title {
-    font-size: 19px;
+    font-size: 18px;
   }
 }
 

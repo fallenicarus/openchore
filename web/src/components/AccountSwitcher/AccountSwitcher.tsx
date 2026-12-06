@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api';
 import { useAuth } from '../../AuthContext';
+import { useGoHome } from '../HomeButton/useGoHome';
 import { Icon, type IconName } from '../../design';
 import type { AuthProvider, User } from '../../types';
 import { orderFamily } from '../../pages/ProfileSelection.data';
@@ -24,7 +25,7 @@ interface AccountSwitcherProps {
 
 export function AccountSwitcher({ onClose, onSettings }: AccountSwitcherProps) {
   const { t } = useTranslation();
-  const { user: me, signIn, signOut } = useAuth();
+  const { user: me, signIn } = useAuth();
   const navigate = useNavigate();
   const [users, setUsers] = useState<User[]>([]);
   const [providers, setProviders] = useState<AuthProvider[] | null>(null);
@@ -46,11 +47,7 @@ export function AccountSwitcher({ onClose, onSettings }: AccountSwitcherProps) {
   // already have switched, so the sheet stays until it answers.
   const close = () => { if (!busy) onClose(); };
 
-  const toWall = () => {
-    // Leave first, so signing out doesn't bounce through the picker.
-    navigate('/ambient');
-    signOut();
-  };
+  const toWall = useGoHome();
 
   if (pendingUser && flow.step) {
     return (

@@ -26,8 +26,11 @@ const SetupWizard = React.lazy(() => import('./pages/SetupWizard').then(m => ({ 
 const PhotoUpload = React.lazy(() => import('./pages/PhotoUpload').then(m => ({ default: m.PhotoUpload })));
 
 const RequireAdmin: React.FC<{ children: React.ReactElement }> = ({ children }) => {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
+  const { user, signedOutHere } = useAuth();
+  // Signing out on purpose (Home button, "Wall display") leaves for the wall,
+  // but the sign-out can land a render before the router arrives there; don't
+  // bounce that person to the picker on the way.
+  if (!user) return <Navigate to={signedOutHere ? '/ambient' : '/login'} replace />;
   if (user.role !== 'admin') return <Navigate to="/" replace />;
   return children;
 };

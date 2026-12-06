@@ -15,6 +15,10 @@ test.afterAll(async ({ request }) => {
   for (const [key, value] of [['wallai_fun', 'alternate'], ['wallai_reveal', 'anytime'], ['wallai_word', 'true']]) {
     await put(key, value);
   }
+  // The wall sleep tests below turn overnight sleep on.
+  for (const [key, value] of [['wall_sleep', 'false'], ['wall_sleep_dim', 'true'], ['wall_sleep_weekend_wake', '07:30']]) {
+    await put(key, value);
+  }
   await request.put(`${API}/admin/wall-ai/open-today`, { headers, data: { open: false } });
   // The wall people test below switches Alex off the wall.
   for (const id of [1, 3]) {
@@ -148,4 +152,80 @@ test('a parent turns the wall list and the word and joke on or off per person', 
   await onWall.getByRole('checkbox', { name: 'Alex' }).click();
   await expect(section.getByText('Saved.')).toBeVisible();
   await expect(onWall.getByRole('checkbox', { name: 'Alex' })).not.toBeChecked();
+});
+
+test.describe('wall sleep', () => {
+  // A touch screen sends no mouse move before the tap, like the wall iPad.
+  test.use({ hasTouch: true });
+
+  test.beforeEach(async ({ request }) => {
+    const headers = await authHeaders(1);
+    for (const [key, value] of [
+      ['wall_sleep', 'true'], ['wall_sleep_start', '22:00'], ['wall_sleep_wake', '06:00'],
+      ['wall_sleep_weekend_start', '23:00'], ['wall_sleep_weekend_wake', '07:30'],
+      ['wall_sleep_dim', 'true'], ['wall_sleep_dim_start', '20:00'],
+    ]) {
+      await request.put(`${API}/admin/settings/${key}`, { headers, data: { value } });
+    }
+  });
+
+  // 2026-12-07 is a Monday, 2026-12-12 a Saturday (the page's own clock).
+  const openAt = async (page: import('@playwright/test').Page, when: string) => {
+    await page.clock.install({ time: new Date(when) });
+    await page.goto('/ambient');
+  };
+
+  test('goes black overnight, wakes on a tap for two minutes, and the tap does not sign in', async ({ page }) => {
+    await openAt(page, '2026-12-07T23:30:00');
+    const asleep = page.getByTestId('wall-asleep');
+    await expect(asleep).toBeVisible();
+
+    await asleep.click();
+    await expect(asleep).toHaveCount(0);
+    await expect(page).toHaveURL(/\/ambient$/);
+
+    await page.clock.fastForward('01:00');
+    await expect(asleep).toHaveCount(0);
+    // Two minutes after the last touch, it goes dark again.
+    await page.clock.fastForward('01:30');
+    await expect(asleep).toBeVisible();
+  });
+
+  test('dims in the evening and stays usable', async ({ page }) => {
+    await openAt(page, '2026-12-07T20:30:00');
+    await expect(page.getByTestId('wall-dim')).toBeVisible();
+    await expect(page.getByTestId('wall-asleep')).toHaveCount(0);
+  });
+
+  test('is lit by day and when switched off', async ({ page, request }) => {
+    await openAt(page, '2026-12-07T12:00:00');
+    await expect(page.getByTestId('wall-dim')).toHaveCount(0);
+    await expect(page.getByTestId('wall-asleep')).toHaveCount(0);
+
+    const headers = await authHeaders(1);
+    await request.put(`${API}/admin/settings/wall_sleep`, { headers, data: { value: 'false' } });
+    await openAt(page, '2026-12-07T23:30:00');
+    await expect(page.getByTestId('wall-asleep')).toHaveCount(0);
+  });
+
+  test('weekends have their own wake time', async ({ page }) => {
+    // 07:00 is past the weekday wake time but before the weekend one.
+    await openAt(page, '2026-12-12T07:00:00');
+    await expect(page.getByTestId('wall-asleep')).toBeVisible();
+    await openAt(page, '2026-12-07T07:00:00');
+    await expect(page.getByTestId('wall-asleep')).toHaveCount(0);
+  });
+
+  test('a parent sets the schedule in Settings', async ({ page }) => {
+    await loginAsAdmin(page);
+    await openAdminTab(page, 'Settings');
+    const section = page.getByRole('region', { name: 'Wall sleep' });
+    await expect(section.getByRole('checkbox', { name: 'Turn on overnight sleep' })).toBeChecked();
+    const weekend = section.getByRole('group', { name: 'Friday and Saturday nights' });
+    await weekend.getByLabel('Wakes at').fill('08:15');
+    await expect(section.getByText('Saved')).toBeVisible();
+
+    const wall = await page.request.get(`${API}/wallpapers`);
+    expect((await wall.json()).sleep.weekend_wake).toBe('08:15');
+  });
 });

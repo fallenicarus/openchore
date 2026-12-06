@@ -25,6 +25,61 @@ const (
 	wallpaperDir = "data/wallpapers/bing"
 )
 
+// Wall sleep schedule (Manage -> Settings -> Wall sleep). Times are "HH:MM"
+// on the wall device's own clock. A night belongs to the day it starts on:
+// the weekend pair covers Friday and Saturday nights, so Saturday and Sunday
+// mornings wake on the weekend time.
+const (
+	settingSleepOn           = "wall_sleep"               // "true" turns it on; default off
+	settingSleepStart        = "wall_sleep_start"         // weekday bedtime, default 22:00
+	settingSleepWake         = "wall_sleep_wake"          // weekday wake-up, default 06:00
+	settingSleepWeekendStart = "wall_sleep_weekend_start" // Fri/Sat bedtime, default 23:00
+	settingSleepWeekendWake  = "wall_sleep_weekend_wake"  // Sat/Sun wake-up, default 07:30
+	settingSleepDim          = "wall_sleep_dim"           // "true" dims the evening; default on
+	settingSleepDimStart     = "wall_sleep_dim_start"     // default 20:00
+)
+
+var sleepTimeSettings = map[string]string{
+	settingSleepStart:        "22:00",
+	settingSleepWake:         "06:00",
+	settingSleepWeekendStart: "23:00",
+	settingSleepWeekendWake:  "07:30",
+	settingSleepDimStart:     "20:00",
+}
+
+func validHHMM(v string) bool {
+	if len(v) != 5 || v[2] != ':' {
+		return false
+	}
+	h, m := int(v[0]-'0')*10+int(v[1]-'0'), int(v[3]-'0')*10+int(v[4]-'0')
+	for _, i := range []int{0, 1, 3, 4} {
+		if v[i] < '0' || v[i] > '9' {
+			return false
+		}
+	}
+	return h < 24 && m < 60
+}
+
+func wallSleep(ctx context.Context, s *store.Store) model.WallSleep {
+	get := func(key, def string) string {
+		if v, _ := s.GetSetting(ctx, key); validHHMM(v) {
+			return v
+		}
+		return def
+	}
+	on, _ := s.GetSetting(ctx, settingSleepOn)
+	dim, _ := s.GetSetting(ctx, settingSleepDim)
+	return model.WallSleep{
+		Enabled:      on == "true",
+		Start:        get(settingSleepStart, sleepTimeSettings[settingSleepStart]),
+		Wake:         get(settingSleepWake, sleepTimeSettings[settingSleepWake]),
+		WeekendStart: get(settingSleepWeekendStart, sleepTimeSettings[settingSleepWeekendStart]),
+		WeekendWake:  get(settingSleepWeekendWake, sleepTimeSettings[settingSleepWeekendWake]),
+		Dim:          dim != "false",
+		DimStart:     get(settingSleepDimStart, sleepTimeSettings[settingSleepDimStart]),
+	}
+}
+
 func wallChoice(ctx context.Context, s *store.Store) (style, source string) {
 	style, source = wallStyleClassic, wallSourceBundled
 	if v, _ := s.GetSetting(ctx, settingWallStyle); v == wallStyleWallpaper {
@@ -66,7 +121,7 @@ func (h *WallpaperHandler) List(w http.ResponseWriter, r *http.Request) {
 		// A failed read lists everyone rather than hiding the wall.
 		hidden = []int64{}
 	}
-	writeJSON(w, http.StatusOK, model.WallSettings{Style: style, Source: source, Wallpapers: pictures, HiddenPeople: hidden})
+	writeJSON(w, http.StatusOK, model.WallSettings{Style: style, Source: source, Wallpapers: pictures, HiddenPeople: hidden, Sleep: wallSleep(r.Context(), h.store)})
 }
 
 // Picture serves a cached Bing picture by its ID.

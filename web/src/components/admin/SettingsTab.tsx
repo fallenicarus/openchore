@@ -11,6 +11,7 @@ import { PersonScreensSection } from './PersonScreensSection';
 import { WallDisplaySection } from './WallDisplaySection';
 import { CalendarSection } from './CalendarSection';
 import { WallAISection } from './WallAISection';
+import { WallSleepSection } from './WallSleepSection';
 import { WallPeopleSection } from './WallPeopleSection';
 import { FriendFamiliesSection } from './FriendFamiliesSection';
 import { APITokensSection } from './APITokensSection';
@@ -495,6 +496,7 @@ export const SettingsTab: React.FC = () => {
 
           <CalendarSection />
           <WallAISection />
+          <WallSleepSection />
           <WallPeopleSection />
 
           <FarmPetsSection />

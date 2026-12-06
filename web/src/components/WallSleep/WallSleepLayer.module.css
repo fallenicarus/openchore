@@ -1,0 +1,18 @@
+.dim,
+.asleep {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+/* Evening: the page stays usable underneath. */
+.dim {
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+/* Overnight: solid black (OLED pixels off) that catches the touch. */
+.asleep {
+  background: #000;
+  cursor: none;
+}

@@ -184,10 +184,10 @@ test.describe('wall sleep', () => {
     await expect(asleep).toHaveCount(0);
     await expect(page).toHaveURL(/\/ambient$/);
 
-    await page.clock.fastForward('01:00');
+    await page.clock.runFor('01:00');
     await expect(asleep).toHaveCount(0);
     // Two minutes after the last touch, it goes dark again.
-    await page.clock.fastForward('01:30');
+    await page.clock.runFor('01:30');
     await expect(asleep).toBeVisible();
   });
 

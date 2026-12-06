@@ -57,21 +57,25 @@ func (s *Store) HiddenWallPeople(ctx context.Context) ([]int64, error) {
 	return out, rows.Err()
 }
 
-// SetWallPrefs saves the choices that are given and leaves the other as it was.
+// SetWallPrefs saves the choices that are given and leaves the other as it was,
+// in one statement so two changes made at once can't undo each other.
 func (s *Store) SetWallPrefs(ctx context.Context, userID int64, showOnWall, showExtras *bool) (model.WallPrefs, error) {
-	cur, err := s.GetWallPrefs(ctx, userID)
-	if err != nil {
-		return cur, err
+	p := model.WallPrefs{UserID: userID}
+	err := s.db.QueryRowContext(ctx, `
+		INSERT INTO wall_prefs (user_id, show_on_wall, show_extras) VALUES (?, COALESCE(?, 1), COALESCE(?, 0))
+		ON CONFLICT(user_id) DO UPDATE SET
+			show_on_wall = COALESCE(?, show_on_wall),
+			show_extras = COALESCE(?, show_extras)
+		RETURNING show_on_wall, show_extras`,
+		userID, nullBool(showOnWall), nullBool(showExtras), nullBool(showOnWall), nullBool(showExtras),
+	).Scan(&p.ShowOnWall, &p.ShowExtras)
+	return p, err
+}
+
+// nullBool is a *bool as a SQL value: NULL when not given.
+func nullBool(b *bool) sql.NullBool {
+	if b == nil {
+		return sql.NullBool{}
 	}
-	if showOnWall != nil {
-		cur.ShowOnWall = *showOnWall
-	}
-	if showExtras != nil {
-		cur.ShowExtras = *showExtras
-	}
-	_, err = s.db.ExecContext(ctx, `
-		INSERT INTO wall_prefs (user_id, show_on_wall, show_extras) VALUES (?, ?, ?)
-		ON CONFLICT(user_id) DO UPDATE SET show_on_wall = excluded.show_on_wall, show_extras = excluded.show_extras`,
-		userID, cur.ShowOnWall, cur.ShowExtras)
-	return cur, err
+	return sql.NullBool{Bool: *b, Valid: true}
 }

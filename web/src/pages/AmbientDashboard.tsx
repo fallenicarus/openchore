@@ -156,10 +156,12 @@ async function loadPerson(user: User, today: string): Promise<PersonDay> {
 export const AmbientDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const [people, setPeople] = useState<PersonDay[]>([]);
+  const [chorePeople, setPeople] = useState<PersonDay[]>([]);
   // The wallpaper wall's list: everyone not switched off, parents too, chores or not.
   const [wallPeople, setWallPeople] = useState<PersonDay[]>([]);
   const [hidden, setHidden] = useState<number[]>([]);
+  // Anyone switched off the wall (Manage → Settings → Wall people) is left out of both styles.
+  const people = useMemo(() => chorePeople.filter((p) => !hidden.includes(p.user.id)), [chorePeople, hidden]);
   // Farm pets (optional): everyone's animals, on the shared farm.
   const [farm, setFarm] = useState<Farm | null>(null);
   // This week's leaderboard (optional), for this household only: the wall isn't signed in.
@@ -236,7 +238,12 @@ export const AmbientDashboard: React.FC = () => {
         people={wallPeople.filter((p) => !hidden.includes(p.user.id))}
         now={now}
         onStart={start}
-        onPick={(u) => navigate(`/u/${slugify(u.name)}`)}
+        onPick={(u) => {
+          // /u/<name> needs a name that is one person's alone; otherwise show the picker.
+          const slug = slugify(u.name);
+          const same = wallPeople.filter((p) => slugify(p.user.name) === slug).length;
+          navigate(slug && same === 1 ? `/u/${slug}` : '/login');
+        }}
       />
     );
   }

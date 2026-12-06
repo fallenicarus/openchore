@@ -27,7 +27,7 @@ export function DailyExtras({ refreshKey, isAdmin }: { refreshKey: number; isAdm
     let alive = true;
     api.wallPrefs.mine().then((p) => { if (alive) setExtras(p.show_extras); }).catch(() => {});
     return () => { alive = false; };
-  }, []);
+  }, [refreshKey]);
 
   return (
     <>

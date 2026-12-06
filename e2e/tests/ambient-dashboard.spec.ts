@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Ambient Dashboard', () => {
   test('ambient view loads from login page', async ({ page }) => {
     await page.goto('/login');
-    await page.getByText('Wall Display').click();
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
     await expect(page).toHaveURL('/ambient');
   });
 

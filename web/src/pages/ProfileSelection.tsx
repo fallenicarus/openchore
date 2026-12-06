@@ -10,6 +10,7 @@ import {
   resolveSkin, salutationFor, useMinuteClock, type Skin,
 } from '../design';
 import { BrandMark } from '../components/BrandMark/BrandMark';
+import { HomeButton } from '../components/HomeButton/HomeButton';
 import { PersonAvatar } from '../components/PersonAvatar/PersonAvatar';
 import { SignInStep } from '../components/SignIn/SignInStep';
 import { isLocked, useSignIn } from '../components/SignIn/useSignIn';
@@ -314,10 +315,7 @@ export const ProfileSelection: React.FC = () => {
               {t('profile.continueWith', { provider: startProvider.name })}
             </a>
           )}
-          <button type="button" className={styles.wall} onClick={() => navigate('/ambient')}>
-            <Icon name="screen" />
-            {t('entry.picker.wallDisplay')}
-          </button>
+          <HomeButton signOut={false} />
         </footer>
       </div>
     </HouseScope>

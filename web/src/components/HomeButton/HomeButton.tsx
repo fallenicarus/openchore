@@ -9,13 +9,15 @@ import ui from '../admin/ui.module.css';
 import { useGoHome } from './useGoHome';
 import s from './HomeButton.module.css';
 
-export function HomeButton({ confirm = false, className }: {
+export function HomeButton({ confirm = false, signOut = true, className }: {
   /** Ask "Leave and sign out?" before going (parent pages). */
   confirm?: boolean;
+  /** False on the sign-in picker: nobody is signed in, so it only opens the wall. */
+  signOut?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
-  const goHome = useGoHome();
+  const goHome = useGoHome(signOut);
   const [asking, setAsking] = useState(false);
 
   return (

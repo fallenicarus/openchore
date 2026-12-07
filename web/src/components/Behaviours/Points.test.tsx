@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { Points, withPoints } from './Points';
+import { Points, PointsTally, withPoints } from './Points';
 
 afterEach(cleanup);
 
@@ -21,5 +21,20 @@ describe('Points', () => {
   it('keeps the words around the points', () => {
     const { container } = render(<p>{withPoints(-2, p => `Ask for <b> (${p})?`)}</p>);
     expect(container.textContent).toBe('Ask for <b> (−2)?');
+  });
+});
+
+describe('PointsTally', () => {
+  it('keeps its face whatever the number, so a day with nothing still reads as good and bad', () => {
+    const good = render(<PointsTally kind="good" value={0} />);
+    expect(good.container.textContent).toBe('+0');
+    expect(good.container.querySelector('svg.lucide-smile')).not.toBeNull();
+    cleanup();
+    const bad = render(<PointsTally kind="bad" value={-3} />);
+    expect(bad.container.textContent).toBe('−3');
+    expect(bad.container.querySelector('svg.lucide-frown')).not.toBeNull();
+    cleanup();
+    const none = render(<PointsTally kind="bad" value={0} />);
+    expect(none.container.textContent).toBe('−0');
   });
 });

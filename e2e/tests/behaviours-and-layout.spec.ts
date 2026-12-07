@@ -72,7 +72,7 @@ test.describe('Behaviour requests', () => {
     await selectUser(page, 'Lily');
     const before = await balance();
     await page.getByRole('button', { name: /^Behaviours/ }).click();
-    await page.getByRole('button', { name: 'E2E Helped +6' }).click();
+    await page.getByRole('button', { name: 'Ask a grown-up for E2E Helped' }).click();
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect(page.getByText('Waiting', { exact: true })).toBeVisible();
     await page.screenshot({ path: 'test-results/kid-waiting.png', fullPage: true });
@@ -107,6 +107,73 @@ test.describe('Behaviour requests', () => {
     await page.reload();
     await page.waitForLoadState('networkidle');
     await expect(page.getByRole('button', { name: /^Behaviours/ })).toHaveCount(0);
+  });
+});
+
+test.describe('Behaviour summary', () => {
+  test('a parent sets a target; the kid card shows today; the bonus is paid once and undo asks the parent', async ({ page }) => {
+    const admin = await authHeaders(1);
+    const noah = await userId(page, 'Noah');
+    const balance = async () => (await (await page.request.get(`/api/users/${noah}/points`)).json()).balance as number;
+    await page.request.put(`/api/users/${noah}`, { headers: admin, data: { behaviours_visible: true } });
+    const kind = await (await page.request.post('/api/behaviours', { headers: admin, data: { name: 'E2E Sum Kind', points: 3 } })).json() as { id: number };
+    await page.request.post('/api/behaviours', { headers: admin, data: { name: 'E2E Sum Rude', points: -1 } });
+
+    // The parent's settings.
+    await loginAsAdmin(page);
+    await openAdminTab(page, 'Settings');
+    const section = page.getByRole('region', { name: /Behaviour points/ });
+    await section.getByLabel('Daily target for Noah').fill('5');
+    await section.getByLabel('Daily target for Noah').press('Tab');
+    await expect(section.getByText('Saved')).toBeVisible();
+    await section.getByLabel('Bonus for Noah').fill('2');
+    await section.getByLabel('Bonus for Noah').press('Tab');
+    await expect(section.getByLabel('Bonus for Noah')).toHaveValue('2');
+    await expect(section.getByLabel('Wall display for Noah')).toHaveValue('hidden');
+
+    // Two of the first and one of the second: 6 - 1 = 5, which reaches the target.
+    const before = await balance();
+    for (const id of [kind.id, kind.id]) {
+      await page.request.post(`/api/behaviours/${id}/apply`, { headers: admin, data: { user_id: noah } });
+    }
+    const rude = (await (await page.request.get('/api/behaviours', { headers: admin })).json() as { id: number; name: string }[]).find(b => b.name === 'E2E Sum Rude')!;
+    await page.request.post(`/api/behaviours/${rude.id}/apply`, { headers: admin, data: { user_id: noah } });
+    expect(await balance()).toBe(before + 6 - 1 + 2);
+
+    await page.context().clearCookies();
+    await selectUser(page, 'Noah');
+    const toggle = page.getByRole('button', { name: /^Behaviours/ });
+    await expect(toggle).toContainText('Target 5 of 5');
+    await expect(toggle).toContainText('+6');
+    await expect(toggle).toContainText('−1');
+    await toggle.click();
+    await expect(page.getByText('Reached', { exact: true })).toBeVisible();
+    await expect(page.getByText('Bonus of +2 points paid today.')).toBeVisible();
+    await expect(page.getByText('E2E Sum Kind ×2 +6')).toBeVisible();
+    await expect(page.getByText('E2E Sum Rude ×1 −1')).toBeVisible();
+    // Kids can still ask, for good and for bad ones.
+    await expect(page.getByRole('region', { name: 'Could earn' })).toContainText('E2E Sum Kind');
+    await expect(page.getByRole('region', { name: 'Could lose' }).getByRole('button', { name: 'Ask a grown-up for E2E Sum Rude' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/kid-behaviour-day.png', fullPage: true });
+
+    // Giving the negative one again takes them under the target: the parent chooses.
+    await page.context().clearCookies();
+    await loginAsAdmin(page);
+    await openAdminTab(page, 'Points');
+    await page.getByRole('button', { name: 'E2E Sum Rude, −1 points, for Noah' }).click();
+    const prompt = page.getByRole('alert').filter({ hasText: 'daily bonus' });
+    await expect(prompt).toContainText('4 of 5');
+    expect(await balance()).toBe(before + 6 - 2 + 2);
+    await prompt.getByRole('button', { name: 'Keep the bonus' }).click();
+    await expect(prompt).toHaveCount(0);
+    expect(await balance()).toBe(before + 6 - 2 + 2);
+    await page.getByRole('button', { name: 'E2E Sum Rude, −1 points, for Noah' }).click();
+    await page.getByRole('alert').filter({ hasText: 'daily bonus' }).getByRole('button', { name: 'Take the bonus back' }).click();
+    await expect.poll(balance).toBe(before + 6 - 3);
+
+    // Leave it off for the other tests.
+    await page.request.put(`/api/users/${noah}/behaviour-goal`, { headers: admin, data: { target: 0, bonus: 0, wall_mode: 'hidden' } });
+    await page.request.put(`/api/users/${noah}`, { headers: admin, data: { behaviours_visible: false } });
   });
 });
 

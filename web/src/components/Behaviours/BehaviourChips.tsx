@@ -4,6 +4,7 @@ import { api, APIError } from '../../api';
 import type { Behaviour, PointTransaction } from '../../types';
 import { Points, withPoints } from './Points';
 import { signedPoints } from './signedPoints';
+import { useBonusPrompt } from './BonusPrompt';
 import s from './BehaviourChips.module.css';
 
 interface Props {
@@ -25,10 +26,11 @@ export const BehaviourChips: React.FC<Props> = ({ behaviours, userId, userName, 
   const [busy, setBusy] = useState<number | null>(null);
   const [applied, setApplied] = useState<Applied | null>(null);
   const [error, setError] = useState('');
+  const { check, clear, prompt } = useBonusPrompt(onChanged);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   // Switching person clears the last tap's Undo.
-  useEffect(() => { setApplied(null); setError(''); }, [userId]);
+  useEffect(() => { setApplied(null); setError(''); clear(); }, [userId, clear]);
 
   if (behaviours.length === 0) {
     return <p className={s.empty}>{t('behaviours.none')}</p>;
@@ -43,6 +45,8 @@ export const BehaviourChips: React.FC<Props> = ({ behaviours, userId, userName, 
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setApplied(null), 8000);
       onChanged?.();
+      // A negative one may leave them under a target they were paid for.
+      if (b.points < 0) check(userId, userName);
     } catch (e) {
       setError(e instanceof APIError ? e.message : t('behaviours.failed'));
     } finally {
@@ -57,6 +61,7 @@ export const BehaviourChips: React.FC<Props> = ({ behaviours, userId, userName, 
     try {
       await api.points.undo(tx.id);
       onChanged?.();
+      check(userId, userName);
     } catch (e) {
       setError(e instanceof APIError ? e.message : t('behaviours.failed'));
     }
@@ -79,6 +84,7 @@ export const BehaviourChips: React.FC<Props> = ({ behaviours, userId, userName, 
           </button>
         ))}
       </div>
+      {prompt}
       <div className={s.feedback} role="status">
         {applied && (
           <>

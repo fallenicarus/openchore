@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/liftedkilt/openchore/internal/model"
 	"github.com/liftedkilt/openchore/internal/store"
@@ -121,7 +122,12 @@ func (h *WallpaperHandler) List(w http.ResponseWriter, r *http.Request) {
 		// A failed read lists everyone rather than hiding the wall.
 		hidden = []int64{}
 	}
-	writeJSON(w, http.StatusOK, model.WallSettings{Style: style, Source: source, Wallpapers: pictures, HiddenPeople: hidden, Sleep: wallSleep(r.Context(), h.store)})
+	// Only the number a parent allowed, per person; a failed read shows none.
+	badges, err := h.store.BehaviourBadges(r.Context(), time.Now())
+	if err != nil {
+		badges = []model.BehaviourBadge{}
+	}
+	writeJSON(w, http.StatusOK, model.WallSettings{Style: style, Source: source, Wallpapers: pictures, HiddenPeople: hidden, Sleep: wallSleep(r.Context(), h.store), BehaviourBadges: badges})
 }
 
 // Picture serves a cached Bing picture by its ID.

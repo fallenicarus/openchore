@@ -59,6 +59,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	}
 	calendarH := &CalendarHandler{store: s, calendar: auth.Calendar}
 	wallPrefsH := &WallPrefsHandler{store: s}
+	behaviourGoalsH := NewBehaviourGoalHandler(s)
 	wallAI := NewWallAIHandler(s, aiSvc, auth.Calendar)
 	chores.friends = auth.Friends
 	pets.Ribbons = friendsH.Ribbons // last week's leaderboard winner wears a ribbon on the farm
@@ -155,6 +156,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 			// Behaviours as a person sees them (when switched on for them),
 			// and their requests for one
 			r.Get("/me/behaviours", behaviours.ListMine)
+			r.Get("/me/behaviours/today", behaviourGoalsH.Today)
 			r.Get("/me/behaviour-requests", behaviours.ListMyRequests)
 			r.Post("/me/behaviour-requests", behaviours.CreateMyRequest)
 			r.Delete("/me/behaviour-requests/{id}", behaviours.CancelMyRequest)
@@ -220,6 +222,9 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Put("/users/{id}/calendar", calendarH.SetViewer)
 				r.Get("/admin/wall-prefs", wallPrefsH.List)
 				r.Put("/users/{id}/wall-prefs", wallPrefsH.Set)
+				r.Get("/admin/behaviour-goals", behaviourGoalsH.List)
+				r.Put("/users/{id}/behaviour-goal", behaviourGoalsH.Set)
+				r.Get("/users/{id}/bonus-status", behaviourGoalsH.BonusStatus)
 
 				r.Get("/chores", chores.List)
 				r.Post("/chores", chores.Create)

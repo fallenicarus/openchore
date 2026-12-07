@@ -10,3 +10,9 @@
 .good { color: var(--positive); }
 .bad { color: var(--urgent); }
 .face { width: 1.25em; height: 1.25em; flex: none; }
+.tally {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-sunk, transparent);
+  border: 1px solid currentColor;
+}

@@ -1,5 +1,5 @@
 import type {
-  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallPrefs } from './types';
+  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
 
 const API_BASE = '/api';
 
@@ -292,6 +292,7 @@ export const api = {
       }),
     // A signed-in person with behaviours switched on: the list and their requests.
     mine: () => fetchWithAuth<Behaviour[]>('/me/behaviours'),
+    today: () => fetchWithAuth<BehaviourToday>('/me/behaviours/today'),
     myRequests: () => fetchWithAuth<BehaviourRequest[]>('/me/behaviour-requests'),
     ask: (behaviourId: number, points: number) =>
       fetchWithAuth<BehaviourRequest>('/me/behaviour-requests', { method: 'POST', body: JSON.stringify({ behaviour_id: behaviourId, points }) }),
@@ -428,6 +429,14 @@ export const api = {
     status: () => fetchWithAuth<WallAIStatus>('/admin/wall-ai'),
     write: () => fetchWithAuth<WallAIRun>('/admin/wall-ai/write', { method: 'POST' }),
     openToday: (open: boolean) => fetchWithAuth<WallAI>('/admin/wall-ai/open-today', { method: 'PUT', body: JSON.stringify({ open }) }),
+  },
+  // Daily behaviour targets and what the wall shows (parents).
+  behaviourGoals: {
+    list: () => fetchWithAuth<BehaviourGoal[]>('/admin/behaviour-goals'),
+    set: (userId: number, change: Partial<Omit<BehaviourGoal, 'user_id'>>) =>
+      fetchWithAuth<BehaviourGoal>(`/users/${userId}/behaviour-goal`, { method: 'PUT', body: JSON.stringify(change) }),
+    /** Was today's bonus paid, and is the person now under target? */
+    bonusStatus: (userId: number) => fetchWithAuth<BonusStatus>(`/users/${userId}/bonus-status`),
   },
   wallPrefs: {
     mine: () => fetchWithAuth<WallPrefs>('/me/wall-prefs'),

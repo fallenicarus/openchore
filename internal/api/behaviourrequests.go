@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/liftedkilt/openchore/internal/model"
 	"github.com/liftedkilt/openchore/internal/store"
@@ -154,6 +155,11 @@ func (h *BehaviourHandler) decide(w http.ResponseWriter, r *http.Request, approv
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to decide request")
 		return
+	}
+	if approve {
+		if got, err := h.store.GetBehaviourRequest(r.Context(), id); err == nil && got != nil {
+			AwardBonus(r.Context(), h.store, got.UserID, time.Now())
+		}
 	}
 	h.writeRequest(w, r, id, http.StatusOK)
 }

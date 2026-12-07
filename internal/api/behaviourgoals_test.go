@@ -13,6 +13,7 @@ import (
 
 	"github.com/liftedkilt/openchore/internal/bonus"
 	"github.com/liftedkilt/openchore/internal/model"
+	"github.com/liftedkilt/openchore/internal/store"
 )
 
 func (e *testEnv) goal(t *testing.T, userID int, body map[string]any) model.BehaviourGoal {
@@ -352,5 +353,72 @@ func TestBehaviourDayStopsAtLocalMidnight(t *testing.T) {
 	}
 	if d := at("2026-03-09T20:00:00Z"); d.Net != 10 {
 		t.Fatalf("day after DST = %+v", d)
+	}
+}
+
+// A bonus the worker pays just after midnight for the day before belongs to
+// that day: today's card and the keep-or-take-back prompt must not see it.
+func TestBonusPaidAfterMidnightBelongsToTheDayBefore(t *testing.T) {
+	env := setupTest(t)
+	env.createAdmin(t)
+	kid := env.createChild(t, "Kid")
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no tz database")
+	}
+	old := time.Local
+	time.Local = ny
+	defer func() { time.Local = old }()
+	env.goal(t, kid, map[string]any{"target": 5, "bonus": 3})
+	// 5 points at 23:58 on Dec 6 (04:58Z on Dec 7), noticed at 00:05 on Dec 7.
+	env.db.Exec(`INSERT INTO point_transactions (user_id, amount, reason, note, created_at) VALUES (?, 5, 'behaviour', 'Helped', '2026-12-07 04:58:00')`, kid)
+	ctx := context.Background()
+	yesterday, _ := time.Parse(time.RFC3339, "2026-12-07T04:59:00Z")
+	if paid, err := env.store.AwardBonusIfReached(ctx, int64(kid), yesterday); err != nil || !paid {
+		t.Fatalf("yesterday's bonus: paid=%v err=%v", paid, err)
+	}
+	now, _ := time.Parse(time.RFC3339, "2026-12-07T05:05:00Z")
+	today, _ := env.store.BehaviourDay(ctx, int64(kid), now)
+	if today.BonusPaid || today.Counted != 0 {
+		t.Fatalf("today shows yesterday's bonus: %+v", today)
+	}
+	if st, _ := env.store.BonusStatusFor(ctx, int64(kid), now); st.Paid || st.BelowTarget {
+		t.Fatalf("today's bonus status = %+v", st)
+	}
+	if y, _ := env.store.BehaviourDay(ctx, int64(kid), yesterday); !y.BonusPaid {
+		t.Fatalf("yesterday does not show its bonus: %+v", y)
+	}
+	// Today's own bonus is separate and still pays once.
+	env.db.Exec(`INSERT INTO point_transactions (user_id, amount, reason, note, created_at) VALUES (?, 6, 'behaviour', 'Helped', '2026-12-07 06:00:00')`, kid)
+	later, _ := time.Parse(time.RFC3339, "2026-12-07T07:00:00Z")
+	if paid, _ := env.store.AwardBonusIfReached(ctx, int64(kid), later); !paid {
+		t.Fatal("today's bonus was not paid")
+	}
+	if env.bonusRows(t, kid) != 2 {
+		t.Fatalf("bonus rows = %d, want one per day", env.bonusRows(t, kid))
+	}
+}
+
+// Some zones skip midnight on a daylight-saving day (Santiago, 2026-09-06).
+func TestFamilyDayWhenMidnightDoesNotExist(t *testing.T) {
+	loc, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Skip("no tz database")
+	}
+	old := time.Local
+	time.Local = loc
+	defer func() { time.Local = old }()
+	noon := time.Date(2026, 9, 6, 12, 0, 0, 0, loc)
+	start, end, date := store.FamilyDay(noon)
+	if date != "2026-09-06" {
+		t.Fatalf("date = %s", date)
+	}
+	s, _ := time.ParseInLocation("2006-01-02 15:04:05", start, time.UTC)
+	e, _ := time.ParseInLocation("2006-01-02 15:04:05", end, time.UTC)
+	if s.In(loc).Format("2006-01-02") != "2026-09-06" || e.In(loc).Format("2006-01-02") != "2026-09-07" {
+		t.Fatalf("window %s .. %s is %s .. %s locally", start, end, s.In(loc), e.In(loc))
+	}
+	if h := e.Sub(s); h > 24*time.Hour {
+		t.Fatalf("day is %v long", h)
 	}
 }

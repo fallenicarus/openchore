@@ -20,9 +20,21 @@ const bonusKeyPrefix = "behaviour_bonus:"
 // created_at is stored in (UTC), so they compare with datetime(created_at).
 func FamilyDay(now time.Time) (start, end, date string) {
 	l := now.In(time.Local)
-	s := time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, time.Local)
-	e := time.Date(l.Year(), l.Month(), l.Day()+1, 0, 0, 0, 0, time.Local)
-	return s.UTC().Format(sqlTimeFormat), e.UTC().Format(sqlTimeFormat), s.Format(model.DateFormat)
+	s := localMidnight(l)
+	e := localMidnight(time.Date(l.Year(), l.Month(), l.Day()+1, 12, 0, 0, 0, time.Local))
+	return s.UTC().Format(sqlTimeFormat), e.UTC().Format(sqlTimeFormat), l.Format(model.DateFormat)
+}
+
+// localMidnight is the first moment of t's local date. In a zone whose clock
+// skips midnight on a daylight-saving day, time.Date lands on the evening
+// before, so it moves on to the first moment that is on the right date.
+func localMidnight(t time.Time) time.Time {
+	y, m, d := t.Date()
+	s := time.Date(y, m, d, 0, 0, 0, 0, time.Local)
+	for i := 0; i < 8 && s.Format(model.DateFormat) != t.Format(model.DateFormat); i++ {
+		s = s.Add(30 * time.Minute)
+	}
+	return s
 }
 
 func bonusKey(userID int64, date string) string {
@@ -101,35 +113,49 @@ func (s *Store) SetBehaviourGoal(ctx context.Context, userID int64, c BehaviourG
 	return g, err
 }
 
-// behaviourRowsToday: today's visible behaviour rows (undone ones left out),
-// split into the person's behaviours and the bonus row, if any.
-func (s *Store) behaviourRowsToday(ctx context.Context, userID int64, now time.Time) (rows []model.PointTransaction, bonus *model.PointTransaction, err error) {
+// behaviourRowsToday: today's visible behaviour rows (undone ones left out).
+// Bonus rows are not among them, whatever their time.
+func (s *Store) behaviourRowsToday(ctx context.Context, userID int64, now time.Time) ([]model.PointTransaction, error) {
 	start, end, _ := FamilyDay(now)
 	r, err := s.db.QueryContext(ctx,
-		`SELECT pt.id, pt.amount, pt.note, pt.idempotency_key
+		`SELECT pt.id, pt.amount, pt.note
 		 FROM point_transactions pt
 		 WHERE pt.user_id = ? AND pt.reason = ?
+		   AND (pt.idempotency_key IS NULL OR pt.idempotency_key NOT LIKE ?)
 		   AND datetime(pt.created_at) >= ? AND datetime(pt.created_at) < ?
 		   AND `+visibleTxnFilter+`
-		 ORDER BY pt.id`, userID, model.ReasonBehaviour, start, end)
+		 ORDER BY pt.id`, userID, model.ReasonBehaviour, bonusKeyPrefix+"%", start, end)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	defer r.Close()
+	var rows []model.PointTransaction
 	for r.Next() {
 		var t model.PointTransaction
-		var key sql.NullString
-		if err := r.Scan(&t.ID, &t.Amount, &t.Note, &key); err != nil {
-			return nil, nil, err
-		}
-		if key.Valid && strings.HasPrefix(key.String, bonusKeyPrefix) {
-			t := t
-			bonus = &t
-			continue
+		if err := r.Scan(&t.ID, &t.Amount, &t.Note); err != nil {
+			return nil, err
 		}
 		rows = append(rows, t)
 	}
-	return rows, bonus, r.Err()
+	return rows, r.Err()
+}
+
+// bonusFor is the day's bonus row, found by its exact key (never by time:
+// a bonus paid just after midnight can belong to the day before), unless it
+// was undone.
+func (s *Store) bonusFor(ctx context.Context, userID int64, date string) (*model.PointTransaction, error) {
+	var t model.PointTransaction
+	err := s.db.QueryRowContext(ctx,
+		`SELECT pt.id, pt.amount FROM point_transactions pt
+		 WHERE pt.user_id = ? AND pt.idempotency_key = ? AND `+visibleTxnFilter,
+		userID, bonusKey(userID, date)).Scan(&t.ID, &t.Amount)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
 }
 
 // choreNetToday: chore points earned or lost today (undone chores left out).
@@ -160,7 +186,11 @@ func (s *Store) BehaviourDay(ctx context.Context, userID int64, now time.Time) (
 	if err != nil {
 		return out, err
 	}
-	rows, bonus, err := s.behaviourRowsToday(ctx, userID, now)
+	rows, err := s.behaviourRowsToday(ctx, userID, now)
+	if err != nil {
+		return out, err
+	}
+	bonus, err := s.bonusFor(ctx, userID, date)
 	if err != nil {
 		return out, err
 	}
@@ -210,9 +240,11 @@ func (s *Store) AwardBonusIfReached(ctx context.Context, userID int64, now time.
 		return false, err
 	}
 	res, err := s.db.ExecContext(ctx,
-		`INSERT OR IGNORE INTO point_transactions (user_id, amount, reason, note, idempotency_key)
-		 VALUES (?, ?, ?, ?, ?)`,
-		userID, g.Bonus, model.ReasonBehaviour, "Daily target bonus", bonusKey(userID, day.Date))
+		`INSERT OR IGNORE INTO point_transactions (user_id, amount, reason, note, idempotency_key, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?)`,
+		// Filed at the time it was checked for, so a bonus for yesterday paid
+		// just after midnight stays in yesterday's history.
+		userID, g.Bonus, model.ReasonBehaviour, "Daily target bonus", bonusKey(userID, day.Date), now.UTC().Format(sqlTimeFormat))
 	if err != nil {
 		return false, err
 	}
@@ -231,7 +263,7 @@ func (s *Store) BonusStatusFor(ctx context.Context, userID int64, now time.Time)
 	if !day.BonusPaid {
 		return st, nil
 	}
-	_, bonus, err := s.behaviourRowsToday(ctx, userID, now)
+	bonus, err := s.bonusFor(ctx, userID, day.Date)
 	if err != nil || bonus == nil {
 		return st, err
 	}

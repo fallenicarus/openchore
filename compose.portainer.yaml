@@ -16,6 +16,9 @@ services:
     volumes:
       - /volume1/docker/openchore-fork/openchore-data:/data
       - /volume1/docker/openchore-fork/config:/app/config:ro
+      # Optional: your own photos for the wall (Manage -> Settings -> Wall
+      # photos -> "Show the photo folder"). Read-only; use any folder.
+      # - /volume1/photo/Wall:/photos:ro
     expose:
       - "8080"
     healthcheck:

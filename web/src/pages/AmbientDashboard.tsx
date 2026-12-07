@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { api, fetchPublicUserData } from '../api';
 import type { Farm, Leaderboard, User, ScheduledChore, UserStreakData, PointsData, WallSettings, CalendarView } from '../types';
 import { WallSleepLayer } from '../components/WallSleep/WallSleepLayer';
+import { sleepModeAt } from '../components/WallSleep/sleep';
 import { WallpaperWall } from './WallpaperWall';
 import { slugify } from './ProfileSelection.data';
 import { FarmScene } from './kid/farm/FarmScene';
@@ -247,6 +248,8 @@ export const AmbientDashboard: React.FC = () => {
         calendar={calendar}
         people={wallPeople.filter((p) => !hidden.includes(p.user.id))}
         badges={wall.behaviour_badges}
+        photos={wall.photos}
+        asleep={sleepModeAt(wall.sleep, now) === 'asleep'}
         now={now}
         onStart={start}
         onPick={(u) => {

@@ -151,6 +151,28 @@ export interface Wallpaper {
   url: string;
   title: string;
   credit: string;
+  /** Times of day this picture suits; missing means all of them. */
+  sets?: PhotoSet[];
+}
+
+export type PhotoSet = 'morning' | 'day' | 'evening' | 'night';
+
+/** How the wall rotates, drifts and times its pictures (inside GET /wallpapers). */
+export interface WallPhotos {
+  interval_min: number;
+  pan: boolean;
+  /** "HH:MM" each time of day starts, on the wall device's own clock. */
+  hours: Record<PhotoSet, string>;
+}
+
+/** Manage → Settings → Wall photos: what the sources hold (counts and flags only). */
+export interface WallPhotosStatus {
+  unsplash_key_set: boolean;
+  unsplash: Record<PhotoSet, number>;
+  unsplash_error?: string;
+  folder_enabled: boolean;
+  folder_found: boolean;
+  folder_count: number;
 }
 
 /** How the wall display draws itself (GET /wallpapers, public). */
@@ -164,6 +186,7 @@ export interface WallSettings {
   sleep?: WallSleep;
   /** One number per person a parent chose to show; never behaviour names. */
   behaviour_badges?: BehaviourBadge[];
+  photos?: WallPhotos;
 }
 
 export interface BehaviourBadge {

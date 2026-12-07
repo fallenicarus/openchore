@@ -20,6 +20,13 @@ test.afterAll(async ({ request }) => {
     await put(key, value);
   }
   await request.put(`${API}/admin/wall-ai/open-today`, { headers, data: { open: false } });
+  // The wall photos tests below change the rotation and the Unsplash key.
+  for (const [key, value] of [
+    ['wall_photos_interval', '10'], ['wall_photos_pan', 'true'], ['wall_photos_morning', '05:00'], ['wall_photos_day', '10:00'],
+    ['wall_photos_evening', '17:00'], ['wall_photos_night', '21:00'], ['wall_unsplash_key', ''], ['wall_folder', 'false'],
+  ]) {
+    await put(key, value);
+  }
   // The wall people test below switches Alex off the wall.
   for (const id of [1, 3]) {
     await request.put(`${API}/users/${id}/wall-prefs`, { headers, data: { show_on_wall: true, show_extras: false } });
@@ -187,6 +194,122 @@ test('a parent turns the wall list and the word and joke on or off per person', 
   await expect(onWall.getByRole('checkbox', { name: 'Alex' })).not.toBeChecked();
 });
 
+// A 1x1 picture for the pictures the tests invent.
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+/** Makes the wall's public settings list invented pictures, some made for a time of day. */
+async function mockPhotos(page: import('@playwright/test').Page) {
+  const pics = [
+    { id: 'dawn', sets: ['morning'] }, { id: 'sunrise', sets: ['morning'] }, { id: 'any' },
+    { id: 'stars', sets: ['night'] }, { id: 'moon', sets: ['night'] },
+  ];
+  await page.route('**/e2e-pics/*.png', (route) => route.fulfill({ body: PIXEL, contentType: 'image/png' }));
+  await page.route('**/api/wallpapers', async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    json.wallpapers = pics.map((p) => ({ id: p.id, url: `/e2e-pics/${p.id}.png`, title: p.id, credit: 'Photo by Test on Unsplash', sets: p.sets }));
+    // Not `response: res`: its body was already read, and reusing it is flaky.
+    await route.fulfill({ status: res.status(), contentType: 'application/json', body: JSON.stringify(json) });
+  });
+}
+
+test('the wallpaper wall changes its picture on the interval, drifts it, and credits it', async ({ page, request }) => {
+  const headers = await authHeaders(1);
+  for (const [key, value] of [['wall_style', 'wallpaper'], ['wall_sleep', 'false'], ['wall_photos_interval', '10'], ['wall_photos_pan', 'true']]) {
+    await request.put(`${API}/admin/settings/${key}`, { headers, data: { value } });
+  }
+  await page.clock.install({ time: new Date('2026-12-07T12:00:00') });
+  await page.goto('/ambient');
+  const wall = page.getByTestId('wallpaper-wall');
+  const layers = wall.locator('[data-wallpaper]');
+  await expect(layers).toHaveCount(1);
+  const first = await layers.last().getAttribute('data-wallpaper');
+  await expect(layers.last()).toHaveAttribute('data-pan', 'on');
+  await expect(wall.getByText(/National Park/)).toBeVisible(); // the credit line
+
+  // Nothing changes inside the interval; after it, the next picture fades in over the last.
+  await page.clock.runFor('09:00');
+  await expect(layers).toHaveCount(1);
+  await page.clock.runFor('01:30');
+  await expect(layers).toHaveCount(2);
+  expect(await layers.last().getAttribute('data-wallpaper')).not.toBe(first);
+
+  // The drift can be switched off, and stops on devices set to reduce motion.
+  const animation = () => layers.last().evaluate((el) => getComputedStyle(el).animationName);
+  expect(await animation()).toContain('drift');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await animation()).toBe('none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await request.put(`${API}/admin/settings/wall_photos_pan`, { headers, data: { value: 'false' } });
+  await page.reload();
+  await expect(wall.locator('[data-wallpaper]').last()).toHaveAttribute('data-pan', 'off');
+  await request.put(`${API}/admin/settings/wall_photos_pan`, { headers, data: { value: 'true' } });
+});
+
+test('the wallpaper wall only shows pictures that suit the time of day', async ({ page, request }) => {
+  const headers = await authHeaders(1);
+  for (const [key, value] of [['wall_style', 'wallpaper'], ['wall_sleep', 'false'], ['wall_photos_interval', '10']]) {
+    await request.put(`${API}/admin/settings/${key}`, { headers, data: { value } });
+  }
+  await mockPhotos(page);
+  await page.clock.install({ time: new Date('2026-12-07T07:00:00') });
+  await page.goto('/ambient');
+  const wall = page.getByTestId('wallpaper-wall');
+  const shown = () => wall.locator('[data-wallpaper]').last().getAttribute('data-wallpaper');
+  await expect(wall.locator('[data-wallpaper]')).toHaveCount(1);
+  expect(['dawn', 'sunrise', 'any']).toContain(await shown());
+  for (let i = 0; i < 8; i++) await page.clock.runFor('10:00'); // through the morning's shuffle
+  await expect(wall.locator('[data-wallpaper="stars"], [data-wallpaper="moon"]')).toHaveCount(0);
+
+  // After dark only the night ones and those for any time.
+  await page.clock.setSystemTime(new Date('2026-12-07T22:00:00'));
+  await page.clock.runFor('01:10'); // the wall's own clock ticks once a minute
+  for (let i = 0; i < 8; i++) await page.clock.runFor('10:00');
+  await expect(wall.locator('[data-wallpaper="dawn"], [data-wallpaper="sunrise"]')).toHaveCount(0);
+  expect(['stars', 'moon', 'any']).toContain(await shown());
+});
+
+test('a parent sets up the wall photos, and the Unsplash key is never shown again', async ({ page, request }) => {
+  await loginAsAdmin(page);
+  await openAdminTab(page, 'Settings');
+  const section = page.getByRole('region', { name: 'Wall photos' });
+  await section.getByLabel('Change the picture every').selectOption('5');
+  await expect(section.getByText('Saved')).toBeVisible();
+  await section.getByLabel('Slow drift and zoom').uncheck();
+  await expect(section.getByText('Saved')).toBeVisible();
+
+  // Times that are out of order are refused before anything is saved.
+  await section.getByLabel('Day', { exact: true }).fill('04:00');
+  await section.getByRole('button', { name: 'Save times' }).click();
+  await expect(section.getByText('The times have to go in order')).toBeVisible();
+  await section.getByLabel('Morning', { exact: true }).fill('06:30');
+  await section.getByLabel('Day', { exact: true }).fill('11:00');
+  await section.getByRole('button', { name: 'Save times' }).click();
+  await expect(section.getByText('Saved')).toBeVisible();
+
+  const headers = await authHeaders(1);
+  const wall = await (await request.get(`${API}/wallpapers`)).json();
+  expect(wall.photos).toEqual({ interval_min: 5, pan: false, hours: { morning: '06:30', day: '11:00', evening: '17:00', night: '21:00' } });
+
+  // The key goes in, the box empties, and nothing ever reads it back.
+  const secret = 'E2eSecretKey_123';
+  await section.getByLabel('Unsplash access key').fill(secret);
+  await section.getByRole('button', { name: 'Save key' }).click();
+  await expect(section.getByText('Key saved.')).toBeVisible();
+  await expect(section.getByLabel('Unsplash access key')).toHaveValue('');
+  await expect(section.getByLabel('Unsplash access key')).toHaveAttribute('placeholder', 'A key is saved');
+  await expect(page.locator('body')).not.toContainText(secret);
+  expect(await (await request.get(`${API}/wallpapers`)).text()).not.toContain(secret);
+  const status = await (await request.get(`${API}/admin/wall-photos`, { headers })).text();
+  expect(status).not.toContain(secret);
+  expect((await request.get(`${API}/admin/settings/wall_unsplash_key`, { headers })).status()).toBe(403);
+
+  await section.getByRole('button', { name: 'Remove key' }).click();
+  await expect(section.getByText('Key removed.')).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Remove key' })).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/wall-photos-settings.png', fullPage: false });
+});
+
 for (const style of ['classic', 'wallpaper']) test.describe(`wall sleep (${style} wall)`, () => {
   // A touch screen sends no mouse move before the tap, like the wall iPad.
   test.use({ hasTouch: true });
@@ -224,6 +347,21 @@ for (const style of ['classic', 'wallpaper']) test.describe(`wall sleep (${style
     await page.clock.runFor('01:30');
     await expect(asleep).toBeVisible();
   });
+
+  if (style === 'wallpaper') {
+    test('the pictures stand still while the wall is black', async ({ page }) => {
+      await openAt(page, '2026-12-07T23:30:00');
+      await expect(page.getByTestId('wall-asleep')).toBeVisible();
+      const layers = page.getByTestId('wallpaper-wall').locator('[data-wallpaper]');
+      await expect(layers).toHaveCount(1);
+      const first = await layers.last().getAttribute('data-wallpaper');
+      await expect(layers.last()).toHaveClass(/still/);
+      await page.clock.runFor('30:00');
+      await expect(page.getByTestId('wall-asleep')).toBeVisible();
+      await expect(layers).toHaveCount(1);
+      expect(await layers.last().getAttribute('data-wallpaper')).toBe(first);
+    });
+  }
 
   test('dims in the evening and stays usable', async ({ page }) => {
     await openAt(page, '2026-12-07T20:30:00');

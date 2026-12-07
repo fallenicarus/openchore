@@ -21,7 +21,15 @@
 }
 
 .picture, .shade { position: absolute; inset: 0; }
-.picture { background-size: cover; background-position: center; animation: appear 1.5s ease; }
+.picture { background-size: cover; background-position: center; animation: appear 2s ease; }
+/* The slow drift: a little zoom and a slide, over as long as the picture is on
+   screen. Zoomed in by at least 5% and sliding at most 2%, so no edge shows. */
+.pan { will-change: transform; animation: appear 2s ease, drift var(--pan-s, 600s) linear forwards; }
+.still { animation-play-state: paused; }
+@keyframes drift {
+  from { transform: translate3d(var(--x0, 0), var(--y0, 0), 0) scale(1.05); }
+  to { transform: translate3d(var(--x1, 0), var(--y1, 0), 0) scale(1.1); }
+}
 .shade {
   background:
     radial-gradient(120% 90% at 0% 0%, rgb(0 0 0 / 0.5), transparent 60%),
@@ -29,7 +37,7 @@
     linear-gradient(to top, rgb(0 0 0 / 0.45), transparent 40%);
 }
 @keyframes appear { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .picture { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .picture, .pan { animation: none; transform: none; will-change: auto; } }
 
 .top, .foot { position: relative; }
 .top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }

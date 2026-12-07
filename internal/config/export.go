@@ -178,6 +178,7 @@ func Export(ctx context.Context, s *store.Store, sections []string) (*Config, er
 		delete(settings, "session_secret")
 		delete(settings, "ai_api_key")
 		delete(settings, "tts_api_key")
+		delete(settings, "wall_unsplash_key")
 		if len(settings) > 0 {
 			cfg.Settings = settings
 		}

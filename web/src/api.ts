@@ -1,5 +1,5 @@
 import type {
-  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
+  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallPhotosStatus, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
 
 const API_BASE = '/api';
 
@@ -418,6 +418,9 @@ export const api = {
   reports: {
     get: (period: string, date: string) =>
       fetchWithAuth<any>(`/admin/reports?period=${period}&date=${date}`),
+  },
+  wallPhotos: {
+    status: () => fetchWithAuth<WallPhotosStatus>('/admin/wall-photos'),
   },
   wallAI: {
     // The wall page and kid screens: no sign-in needed to read or ask for another.

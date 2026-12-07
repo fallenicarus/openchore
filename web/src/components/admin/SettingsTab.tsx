@@ -11,6 +11,7 @@ import { PersonScreensSection } from './PersonScreensSection';
 import { WallDisplaySection } from './WallDisplaySection';
 import { CalendarSection } from './CalendarSection';
 import { WallAISection } from './WallAISection';
+import { WallPhotosSection } from './WallPhotosSection';
 import { WallSleepSection } from './WallSleepSection';
 import { WallPeopleSection } from './WallPeopleSection';
 import { BehaviourGoalsSection } from './BehaviourGoalsSection';
@@ -494,6 +495,7 @@ export const SettingsTab: React.FC = () => {
           <PersonScreensSection />
 
           <WallDisplaySection />
+          <WallPhotosSection />
 
           <CalendarSection />
           <WallAISection />

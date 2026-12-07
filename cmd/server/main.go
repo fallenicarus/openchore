@@ -122,6 +122,12 @@ func main() {
 	// Bing wallpapers: fetched only while chosen under Manage → Settings.
 	bingWallpapers := api.NewBingWallpapers(s)
 	go bingWallpapers.Start(context.Background())
+	// Unsplash pictures (needs a key) and the mounted photo folder, both
+	// off until set up under Manage → Settings → Wall photos.
+	unsplashWallpapers := api.NewUnsplashWallpapers(s)
+	go unsplashWallpapers.Start(context.Background())
+	folderWallpapers := api.NewFolderWallpapers(s)
+	go folderWallpapers.Start(context.Background())
 
 	// Calendar feeds (Manage → Settings → Calendars): re-read on a timer.
 	calendarSvc := calendar.New(s)
@@ -129,7 +135,7 @@ func main() {
 	// Pays the daily behaviour-target bonus when chore points reach the target.
 	go bonus.Run(context.Background(), s)
 
-	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc, Wallpapers: bingWallpapers, Calendar: calendarSvc})
+	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc, Wallpapers: bingWallpapers, Unsplash: unsplashWallpapers, Folder: folderWallpapers, Calendar: calendarSvc})
 
 	// Optional AI and read-aloud audio: off unless a base URL is set, either
 	// in the environment or under Manage → Settings → AI.

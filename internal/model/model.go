@@ -960,6 +960,40 @@ type Wallpaper struct {
 	URL    string `json:"url"`
 	Title  string `json:"title"`
 	Credit string `json:"credit"`
+	// Sets names the times of day (morning, day, evening, night) this picture
+	// belongs to. Empty means every time of day.
+	Sets []string `json:"sets,omitempty"`
+}
+
+// WallPhotos is how the wall rotates its pictures (part of GET /api/wallpapers,
+// public). Nothing in it is secret: the Unsplash key and folder paths never
+// leave the server.
+type WallPhotos struct {
+	// IntervalMin is how long a picture stays, in minutes.
+	IntervalMin int `json:"interval_min"`
+	// Pan is the slow drift and zoom over each picture.
+	Pan bool `json:"pan"`
+	// Hours are the "HH:MM" each time of day starts, on the wall device's clock.
+	Hours WallPhotoHours `json:"hours"`
+}
+
+// WallPhotoHours are the start times of the four times of day.
+type WallPhotoHours struct {
+	Morning string `json:"morning"`
+	Day     string `json:"day"`
+	Evening string `json:"evening"`
+	Night   string `json:"night"`
+}
+
+// WallPhotosStatus is what Manage -> Settings shows about the photo sources
+// (admin only). Counts and flags, never the key or a path.
+type WallPhotosStatus struct {
+	UnsplashKeySet bool           `json:"unsplash_key_set"`
+	Unsplash       map[string]int `json:"unsplash"`
+	UnsplashError  string         `json:"unsplash_error,omitempty"`
+	FolderEnabled  bool           `json:"folder_enabled"`
+	FolderFound    bool           `json:"folder_found"`
+	FolderCount    int            `json:"folder_count"`
 }
 
 // WallSettings is what the wall display needs to draw itself
@@ -978,6 +1012,8 @@ type WallSettings struct {
 	// BehaviourBadges: for each person a parent chose to show, one number
 	// from today's behaviour points. Never names, never anyone left Hidden.
 	BehaviourBadges []BehaviourBadge `json:"behaviour_badges"`
+	// Photos is how the pictures rotate, drift and follow the time of day.
+	Photos WallPhotos `json:"photos"`
 }
 
 // Wall modes for a person's behaviour badge.

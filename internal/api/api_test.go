@@ -39,6 +39,13 @@ type testEnv struct {
 
 func setupTest(t *testing.T) *testEnv {
 	t.Helper()
+	return setupTestWith(t, nil)
+}
+
+// setupTestWith is setupTest with a chance to change what the router is built
+// from (for example to hand it a picture source that has a fake behind it).
+func setupTestWith(t *testing.T, change func(*api.Auth)) *testEnv {
+	t.Helper()
 
 	db, err := sql.Open("sqlite", ":memory:?_foreign_keys=on&_busy_timeout=5000")
 	if err != nil {
@@ -67,7 +74,11 @@ func setupTest(t *testing.T) *testEnv {
 	sessions := api.NewSessionManager(testSessionSecret)
 	oidcSvc := api.NewOIDCService(s, sessions, d, nil)
 	fSvc := friends.New(s)
-	router, chores, reports := api.NewRouter(s, d, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: fSvc})
+	auth := api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: fSvc}
+	if change != nil {
+		change(&auth)
+	}
+	router, chores, reports := api.NewRouter(s, d, auth)
 	server := httptest.NewServer(router)
 
 	t.Cleanup(func() {

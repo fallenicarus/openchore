@@ -171,6 +171,34 @@ func RequireAdmin(next http.Handler) http.Handler {
 // apiTokenContextKey marks that the request was authenticated via API token.
 const apiTokenContextKey contextKey = "api_token"
 
+// OptionalUserOrToken is RequireUserOrToken for public routes that show more
+// to someone signed in: a valid API token or session puts the person in the
+// context; anything else (no credentials, a bad or expired one) carries on as
+// an anonymous visitor, such as the wall display.
+func OptionalUserOrToken(s *store.Store, sm *SessionManager) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := r.Context()
+			auth := r.Header.Get("Authorization")
+			if strings.HasPrefix(auth, "Bearer ") && !strings.HasPrefix(auth, "Bearer "+sessionTokenPrefix) {
+				hash := sha256.Sum256([]byte(strings.TrimPrefix(auth, "Bearer ")))
+				if apiToken, err := s.ValidateAPIToken(ctx, hex.EncodeToString(hash[:])); err == nil && apiToken != nil {
+					synthetic := &model.User{Name: "api:" + apiToken.Name, Role: "admin"}
+					ctx = context.WithValue(ctx, userContextKey, synthetic)
+					ctx = context.WithValue(ctx, apiTokenContextKey, apiToken)
+				}
+			} else if token := sessionTokenFromRequest(r); token != "" {
+				if user, claims, err := loadSessionUser(ctx, s, sm, token); err == nil && user != nil &&
+					!(claims.Method == SessionMethodUpload && !uploadSessionAllowed(r, claims)) {
+					ctx = context.WithValue(ctx, userContextKey, user)
+					ctx = context.WithValue(ctx, sessionClaimsContextKey, claims)
+				}
+			}
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}
+
 // RequireUserOrToken accepts either an API token ("Bearer <hex>") or a
 // session (see RequireSession). A valid API token grants admin-level access
 // (synthetic admin user in context).

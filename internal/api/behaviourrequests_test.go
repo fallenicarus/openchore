@@ -110,7 +110,8 @@ func TestBehaviourRequestDecisions(t *testing.T) {
 	}
 
 	// The history entry has no parent note, and undoing it shows on the request.
-	resp = env.expectStatus(t, "GET", fmt.Sprintf("/api/users/%d/points", kid), nil, nil, http.StatusOK)
+	// (Read as a parent: the public copy has no notes at all.)
+	resp = env.expectStatus(t, "GET", fmt.Sprintf("/api/users/%d/points", kid), nil, adminHeaders(), http.StatusOK)
 	var pts struct {
 		Transactions []model.PointTransaction `json:"transactions"`
 	}

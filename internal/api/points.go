@@ -53,6 +53,15 @@ func (h *PointsHandler) GetUserPoints(w http.ResponseWriter, r *http.Request) {
 	if txs == nil {
 		txs = []model.PointTransaction{}
 	}
+	// This route is public (the wall reads balances). A history entry's note
+	// can be a behaviour's name or a parent's wording, so it, and the
+	// idempotency key, go only to that person and to parents.
+	if viewer := UserFromContext(r.Context()); viewer == nil || (viewer.Role != model.RoleAdmin && viewer.ID != userID) {
+		for i := range txs {
+			txs[i].Note = ""
+			txs[i].IdempotencyKey = nil
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"balance":            balance,
 		"committed":          committed,

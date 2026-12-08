@@ -93,7 +93,9 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		// Public, read-only: per-user chores, points and streak. The wall
 		// display (/ambient) shows these without anyone signing in.
 		r.Get("/users/{id}/chores", users.GetChores)
-		r.Get("/users/{id}/points", points.GetUserPoints)
+		// Balance for everyone; the history's notes (behaviour names, reasons)
+		// only for that person and parents.
+		r.With(OptionalUserOrToken(s, auth.Sessions)).Get("/users/{id}/points", points.GetUserPoints)
 		r.Get("/users/{id}/streak", streaks.GetUserStreak)
 		// The farm is on the wall display (no sign-in), like chores and points.
 		r.Get("/pets", pets.Farm)

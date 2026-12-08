@@ -610,6 +610,7 @@ func TestMCPCoversAPI(t *testing.T) {
 		"DELETE /commitments/{}": "kid action",
 		"GET /me/chores":         "kid action", "POST /me/chores": "kid action", "PUT /me/chores/{}": "kid action", "DELETE /me/chores/{}": "kid action",
 		"GET /me/behaviours":         "kid's copy; list_behaviours has the list",
+		"GET /me/behaviours/today":   "kid's own behaviour day; get_bonus_status and list_behaviour_goals cover the parent side",
 		"GET /me/behaviour-requests": "kid action", "POST /me/behaviour-requests": "kid action", "DELETE /me/behaviour-requests/{}": "kid action",
 		"GET /rewards": "kid's reward list; list_rewards shows all",
 		"GET /me/pet":  "kid action", "POST /me/pet": "kid action", "PATCH /me/pet": "kid action",

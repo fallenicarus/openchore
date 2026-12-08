@@ -3,7 +3,9 @@
 // right.
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CalendarView, User, Wallpaper } from '../types';
+import clsx from 'clsx';
+import type { BehaviourBadge, CalendarView, User, Wallpaper } from '../types';
+import { PointsTally } from '../components/Behaviours/Points';
 import { ComingDays, TodayEvents } from './WallCalendar';
 import { CategoryMark, HouseScope } from '../design';
 import { isPersonColor } from '../design/types';
@@ -38,6 +40,8 @@ interface Props {
   wallpapers: Wallpaper[];
   calendar: CalendarView | null;
   people: PersonDay[];
+  /** One number a parent allowed per person; no behaviour names ever reach here. */
+  badges?: BehaviourBadge[];
   now: Date;
   onStart: () => void;
   /** A name was tapped: sign in as that person. */
@@ -58,7 +62,7 @@ function useNoSwipeBack() {
   }, []);
 }
 
-export function WallpaperWall({ wallpapers, calendar, people, now, onStart, onPick }: Props) {
+export function WallpaperWall({ wallpapers, calendar, people, badges = [], now, onStart, onPick }: Props) {
   const { t, i18n } = useTranslation();
   useNoSwipeBack();
   const lang = i18n.language;
@@ -67,6 +71,8 @@ export function WallpaperWall({ wallpapers, calendar, people, now, onStart, onPi
   const shown = layers[layers.length - 1];
   // With no calendars the wall keeps its plain layout.
   const events = calendar?.configured ? calendar : null;
+  const badgeFor = (id: number) => badges.find((b) => b.user_id === id);
+  const shownBadges = people.filter((p) => badgeFor(p.user.id));
   const time = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).formatToParts(now);
 
   const start = (
@@ -124,7 +130,7 @@ export function WallpaperWall({ wallpapers, calendar, people, now, onStart, onPi
         {people.length > 0 && (
           <section className={styles.chores} aria-labelledby="wall-chores">
             <h2 id="wall-chores" className={styles.label}>{t('wall.chores')}</h2>
-            <ul className={styles.people}>
+            <ul className={clsx(styles.people, shownBadges.length > 0 && styles.peopleBadges)}>
               {people.map((p) => (
                 <li key={p.user.id} className={styles.person}>
                   <button type="button" className={styles.name} onClick={(e) => { e.stopPropagation(); onPick(p.user); }}>
@@ -137,6 +143,16 @@ export function WallpaperWall({ wallpapers, calendar, people, now, onStart, onPi
                   <span className={styles.count}>
                     {p.total === 0 ? t('wall.nothingToday') : p.completed === p.total ? t('wall.allDone') : t('wall.count', { done: p.completed, total: p.total })}
                   </span>
+                  {shownBadges.length > 0 && (() => {
+                    const b = badgeFor(p.user.id);
+                    if (!b) return <span aria-hidden />;
+                    const bad = b.mode === 'net' && b.value < 0;
+                    return (
+                      <span className={clsx(styles.badge, bad && styles.badgeBad)} data-testid={`wall-badge-${p.user.id}`} role="img" aria-label={t('wall.behaviourBadge', { name: p.user.name, value: b.value })}>
+                        <PointsTally kind={bad ? 'bad' : 'good'} value={Math.abs(b.value)} />
+                      </span>
+                    );
+                  })()}
                 </li>
               ))}
             </ul>

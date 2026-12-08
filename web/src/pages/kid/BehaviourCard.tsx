@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { api, APIError } from '../../api';
-import type { Behaviour, BehaviourRequest, User } from '../../types';
-import { Points, withPoints } from '../../components/Behaviours/Points';
+import type { Behaviour, BehaviourRequest, BehaviourToday, User } from '../../types';
+import { Points, PointsTally, withPoints } from '../../components/Behaviours/Points';
+import { signedPoints } from '../../components/Behaviours/signedPoints';
 import chips from '../../components/Behaviours/BehaviourChips.module.css';
 import panel from './ParentPanel.module.css';
 import s from './BehaviourCard.module.css';
@@ -28,6 +29,7 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
   const { t } = useTranslation();
   const [behaviours, setBehaviours] = useState<Behaviour[]>([]);
   const [requests, setRequests] = useState<BehaviourRequest[]>([]);
+  const [today, setToday] = useState<BehaviourToday | null>(null);
   const [open, setOpen] = useState(() => readOpen(me.id));
   const [askingId, setAskingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,15 +40,17 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [b, r] = await Promise.all([api.behaviours.mine(), api.behaviours.myRequests()]);
+      const [b, r, d] = await Promise.all([api.behaviours.mine(), api.behaviours.myRequests(), api.behaviours.today()]);
       setBehaviours(b);
       setRequests(r);
+      // The server's day: it starts over at midnight on the family's clock.
+      setToday(d);
       const outcome = r.filter(x => x.status !== 'pending').map(x => `${x.id}:${x.status}:${x.undone}`).join();
       if (seen.current !== null && seen.current !== outcome) changed.current();
       seen.current = outcome;
     } catch (e) {
       // Switched off since this screen loaded: show nothing.
-      if (e instanceof APIError && e.status === 403) { setBehaviours([]); setRequests([]); }
+      if (e instanceof APIError && e.status === 403) { setBehaviours([]); setRequests([]); setToday(null); }
     }
   }, []);
 
@@ -88,28 +92,67 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
     <section className={clsx(panel.card, s.card)}>
       <h2 className={s.heading}>
         <button type="button" className={s.toggle} onClick={toggle} aria-expanded={open}>
-          <span>{t('behaviours.panelTitle')}</span>
+          <span className={s.titleBlock}>
+            <span>{t('behaviours.panelTitle')}</span>
+            {today && today.target > 0 && (
+              <span className={s.sub}>
+                {today.bonus > 0
+                  ? t('behaviours.today.collapsedTarget', { counted: today.counted, target: today.target, bonus: signedPoints(today.bonus) })
+                  : t('behaviours.today.collapsedTargetNoBonus', { counted: today.counted, target: today.target })}
+              </span>
+            )}
+          </span>
           {waiting > 0 && <span className={s.waiting}>{t('behaviours.mine.waiting', { count: waiting })}</span>}
+          {today && (
+            <span className={s.tallies}>
+              <PointsTally kind="good" value={today.positive} />
+              <PointsTally kind="bad" value={today.negative} />
+            </span>
+          )}
           <span className={clsx(s.chevron, open && s.chevronOpen)} aria-hidden>▾</span>
         </button>
       </h2>
       {open && (
         <div className={s.body}>
-          <div className={chips.chips} role="group" aria-label={t('behaviours.mine.listLabel')}>
-            {behaviours.map(b => (
-              <button
-                key={b.id}
-                type="button"
-                className={chips.chip}
-                aria-pressed={asking?.id === b.id}
-                disabled={busy}
-                onClick={() => { setAskingId(b.id); setError(''); }}
-              >
-                <span>{b.name}</span>
-                <Points value={b.points} />
-              </button>
-            ))}
-          </div>
+          {today && <TodayTarget today={today} />}
+          {today && today.log.length > 0 && (
+            <section>
+              <h3 className={s.subtitle}>{t('behaviours.today.given')}</h3>
+              <ul className={clsx(chips.chips, s.log)} aria-label={t('behaviours.today.given')}>
+                {today.log.map(l => (
+                  <li key={l.name} className={clsx(s.logChip, l.points > 0 ? s.logGood : s.logBad)}>
+                    {t('behaviours.today.chip', { name: l.name, count: l.count, points: signedPoints(l.points) })}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {[
+            { key: 'couldEarn', list: behaviours.filter(b => b.points > 0) },
+            { key: 'couldLose', list: behaviours.filter(b => b.points < 0) },
+          ].filter(g => g.list.length > 0).map(g => (
+            <section key={g.key} aria-label={t(`behaviours.today.${g.key}`)}>
+              <h3 className={s.subtitle}>{t(`behaviours.today.${g.key}`)}</h3>
+              <ul className={s.rows}>
+                {g.list.map(b => (
+                  <li key={b.id} className={s.row}>
+                    <span className={s.rowName}>{b.name}</span>
+                    <Points value={b.points} />
+                    <button
+                      type="button"
+                      className={clsx(s.button, s.primary)}
+                      aria-pressed={asking?.id === b.id}
+                      disabled={busy}
+                      onClick={() => { setAskingId(b.id); setError(''); }}
+                      aria-label={t('behaviours.today.askFor', { name: b.name })}
+                    >
+                      {t('behaviours.mine.ask')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
           {asking && (
             <div className={s.confirm}>
               <p>{withPoints(asking.points, points => t('behaviours.mine.confirm', { name: asking.name, points }))}</p>
@@ -148,6 +191,33 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
             </>
           )}
         </div>
+      )}
+    </section>
+  );
+}
+
+/** Today's target: the bar, how far to go, and what reaching it pays. */
+function TodayTarget({ today }: { today: BehaviourToday }) {
+  const { t } = useTranslation();
+  if (today.target <= 0) return null;
+  const toGo = Math.max(0, today.target - today.counted);
+  const pct = Math.max(0, Math.min(100, Math.round((today.counted / today.target) * 100)));
+  return (
+    <section className={s.target}>
+      <div className={s.targetTop}>
+        <span className={s.targetName}>{t('behaviours.today.target', { target: today.target })}</span>
+        <span className={s.targetLeft}>{toGo === 0 ? t('behaviours.today.reached') : t('behaviours.today.toGo', { count: toGo })}</span>
+      </div>
+      <div className={s.bar} role="progressbar" aria-valuemin={0} aria-valuemax={today.target} aria-valuenow={Math.min(Math.max(today.counted, 0), today.target)} aria-label={t('behaviours.today.target', { target: today.target })}>
+        <div className={s.barFill} style={{ width: `${pct}%` }} />
+      </div>
+      {today.bonus > 0 && (
+        <p className={s.targetNote}>
+          {today.bonus_paid
+            ? t('behaviours.today.bonusPaid', { bonus: signedPoints(today.bonus) })
+            : t('behaviours.today.bonusLine', { bonus: signedPoints(today.bonus) })}
+          {today.include_chores && ` ${t('behaviours.today.choresCount')}`}
+        </p>
       )}
     </section>
   );

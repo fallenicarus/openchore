@@ -26,6 +26,39 @@ test.afterAll(async ({ request }) => {
   }
 });
 
+test('the wall shows one number per person a parent allows, and never behaviour names', async ({ page }) => {
+  const headers = await authHeaders(1);
+  const users = await (await page.request.get(`${API}/users`)).json() as { id: number; name: string }[];
+  const emma = users.find(u => u.name === 'Emma')!;
+  const b = await (await page.request.post(`${API}/behaviours`, { headers, data: { name: 'Zorgblat Wall Kind', points: 4 } })).json() as { id: number };
+  await page.request.post(`${API}/behaviours/${b.id}/apply`, { headers, data: { user_id: emma.id } });
+  await page.request.put(`${API}/admin/settings/wall_style`, { headers, data: { value: 'wallpaper' } });
+  const goal = (change: object) => page.request.put(`${API}/users/${emma.id}/behaviour-goal`, { headers, data: change });
+
+  // Hidden by default: no badge.
+  await goal({ target: 0, bonus: 0, wall_mode: 'hidden' });
+  await page.goto('/ambient');
+  const wall = page.getByTestId('wallpaper-wall');
+  await expect(wall.getByRole('region', { name: "Today's chores" }).getByText('Emma')).toBeVisible();
+  await expect(page.getByTestId(`wall-badge-${emma.id}`)).toHaveCount(0);
+
+  await goal({ wall_mode: 'positive' });
+  await page.reload();
+  const badge = page.getByTestId(`wall-badge-${emma.id}`);
+  await expect(badge).toBeVisible();
+  await expect(badge).toContainText(/\+\d+/);
+  await expect(wall).not.toContainText('Zorgblat');
+  const raw = await (await page.request.get(`${API}/wallpapers`)).text();
+  expect(raw).not.toContain('Zorgblat');
+  await wall.getByRole('region', { name: "Today's chores" }).screenshot({ path: 'test-results/wall-badge.png' });
+
+  await goal({ wall_mode: 'hidden' });
+  await page.reload();
+  await expect(page.getByTestId(`wall-badge-${emma.id}`)).toHaveCount(0);
+  // The next test starts from the classic wall.
+  await page.request.put(`${API}/admin/settings/wall_style`, { headers, data: { value: 'classic' } });
+});
+
 test('a parent switches the wall to wallpaper and back', async ({ page }) => {
   await loginAsAdmin(page);
   await openAdminTab(page, 'Settings');

@@ -533,6 +533,20 @@ func allTools() []*Tool {
 		method: http.MethodPut, path: "/users/{id}/wall-prefs",
 		props: map[string]any{"id": integer("Person id."), "show_on_wall": boolean("Listed on the wall's chore list."), "show_extras": boolean("Word of the day and joke on their own screen.")}})
 
+	add(endpoint{name: "list_behaviour_goals", title: "Daily behaviour targets", readOnly: true,
+		desc:   "For each person: the daily target (0 = off), the bonus paid once a day when it is reached, whether chore points count toward it as well as behaviour points, and what the wall shows next to them (net, positive or hidden; default hidden).",
+		method: http.MethodGet, path: "/admin/behaviour-goals"})
+	add(endpoint{name: "set_behaviour_goal", title: "Set someone's daily behaviour target",
+		desc:   "Set a person's daily behaviour target and bonus, whether chore points count toward it, and what the wall shows for them. Give any of them; the others stay. Reaching the target pays the bonus once a day.",
+		method: http.MethodPut, path: "/users/{id}/behaviour-goal",
+		props: map[string]any{"id": integer("Person id."), "target": integer("Points per day to reach (0 turns it off, max 1000)."),
+			"bonus":          integer("Bonus points paid once a day when the target is reached (max 1000)."),
+			"include_chores": boolean("Count chore points toward the target as well as behaviour points."),
+			"wall_mode":      enum("What the wall shows next to them: net total, positives only, or nothing.", "net", "positive", "hidden")}})
+	add(endpoint{name: "get_bonus_status", title: "Is today's bonus still earned?", readOnly: true,
+		desc:   "Whether a person's daily bonus was paid today and they have since dropped below their target (after an undo or a negative behaviour). The bonus stays unless you undo its entry in their points history.",
+		method: http.MethodGet, path: "/users/{id}/bonus-status", props: map[string]any{"id": integer("Person id.")}})
+
 	// ---- Settings ----
 	add(endpoint{name: "get_setting", title: "Read a setting", readOnly: true,
 		desc: "Read a setting. Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, " +

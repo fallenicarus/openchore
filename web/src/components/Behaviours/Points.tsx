@@ -24,3 +24,14 @@ export function withPoints(value: number, sentence: (marker: string) => string):
   const [before, ...after] = sentence('\u0001').split('\u0001');
   return <>{before}<Points value={value} />{after.join('')}</>;
 }
+
+/** A day's total as a pill: always a smile for the good side, a frown for the bad. */
+export function PointsTally({ kind, value }: { kind: 'good' | 'bad'; value: number }) {
+  const Face = kind === 'good' ? Smile : Frown;
+  return (
+    <span className={clsx(s.points, s.tally, kind === 'good' ? s.good : s.bad)}>
+      <Face className={s.face} aria-hidden />
+      {kind === 'good' ? `+${value}` : signedPoints(-Math.abs(value))}
+    </span>
+  );
+}

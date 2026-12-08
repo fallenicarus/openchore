@@ -940,6 +940,25 @@
         "ran_off": "Switched off.",
         "saved": "Saved",
         "failed": "Couldn't save. Try again."
+      },
+      "behaviourGoals": {
+        "title": "Behaviour points",
+        "description": "A daily target and bonus for each person, and what the wall shows next to their name. Off by default. The wall never shows behaviour names, only the number you allow here.",
+        "person": "Person",
+        "onWall": "Show on wall",
+        "target": "Daily target",
+        "bonus": "Bonus",
+        "wallNet": "Net total",
+        "wallPositive": "Positives only",
+        "wallHidden": "Hidden",
+        "chores": "Chore points count too",
+        "help": "The target is points per day, counted from midnight on the family clock. Reaching it adds the bonus once, as its own entry in points history. If points are undone later, you choose whether to keep the bonus or take it back. The wall number is always behaviour points only.",
+        "saved": "Saved.",
+        "failed": "Couldn't save that.",
+        "targetFor": "Daily target for {{name}}",
+        "bonusFor": "Bonus for {{name}}",
+        "wallFor": "Wall display for {{name}}",
+        "choresFor": "Chore points count for {{name}}"
       }
     },
     "skins": {
@@ -1989,7 +2008,8 @@
       "askParent": "Ask a parent to open answers.",
       "enough": "That's enough new ones for today. Try again tomorrow!",
       "newFailed": "Couldn't find a new one. Try again."
-    }
+    },
+    "behaviourBadge": "{{name}}: {{value}} behaviour points today"
   },
   "behaviours": {
     "title": "Behaviours",
@@ -2043,6 +2063,28 @@
         "declined": "Declined",
         "undone": "Undone"
       }
+    },
+    "today": {
+      "collapsedTarget": "Target {{counted}} of {{target}} · bonus {{bonus}}",
+      "collapsedTargetNoBonus": "Target {{counted}} of {{target}}",
+      "target": "Daily target: {{target}} points",
+      "toGo_one": "{{count}} to go",
+      "toGo_other": "{{count}} to go",
+      "reached": "Reached",
+      "bonusLine": "Reach it for a bonus of {{bonus}} points.",
+      "bonusPaid": "Bonus of {{bonus}} points paid today.",
+      "choresCount": "Chore points count too.",
+      "given": "Given today",
+      "chip": "{{name}} ×{{count}} {{points}}",
+      "couldEarn": "Could earn",
+      "couldLose": "Could lose",
+      "askFor": "Ask a grown-up for {{name}}"
+    },
+    "bonusPrompt": {
+      "text": "{{name}} was paid the daily bonus ({{bonus}}) but is now under today's target ({{counted}} of {{target}}). Keep the bonus or take it back?",
+      "someone": "This person",
+      "keep": "Keep the bonus",
+      "takeBack": "Take the bonus back"
     }
   },
   "home": {

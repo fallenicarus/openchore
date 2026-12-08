@@ -975,6 +975,68 @@ type WallSettings struct {
 	HiddenPeople []int64 `json:"hidden_people"`
 	// Sleep is the overnight dim/black schedule; the wall applies it on its own clock.
 	Sleep WallSleep `json:"sleep"`
+	// BehaviourBadges: for each person a parent chose to show, one number
+	// from today's behaviour points. Never names, never anyone left Hidden.
+	BehaviourBadges []BehaviourBadge `json:"behaviour_badges"`
+}
+
+// Wall modes for a person's behaviour badge.
+const (
+	WallBadgeNet      = "net"
+	WallBadgePositive = "positive"
+	WallBadgeHidden   = "hidden"
+)
+
+// BehaviourBadge is the one number the wall shows next to a person.
+type BehaviourBadge struct {
+	UserID int64  `json:"user_id"`
+	Mode   string `json:"mode"` // net or positive
+	Value  int    `json:"value"`
+}
+
+// BehaviourGoal is a person's daily target (Manage -> Settings -> Behaviour
+// points). Target 0 is off.
+type BehaviourGoal struct {
+	UserID        int64  `json:"user_id"`
+	Target        int    `json:"target"`
+	Bonus         int    `json:"bonus"`
+	IncludeChores bool   `json:"include_chores"`
+	WallMode      string `json:"wall_mode"`
+}
+
+// BehaviourLogEntry is one behaviour given today, with how many times.
+type BehaviourLogEntry struct {
+	Name   string `json:"name"`
+	Count  int    `json:"count"`
+	Points int    `json:"points"`
+}
+
+// BehaviourToday is a person's behaviour day so far (family time zone).
+type BehaviourToday struct {
+	Date     string              `json:"date"`
+	Positive int                 `json:"positive"`
+	Negative int                 `json:"negative"` // zero or less
+	Net      int                 `json:"net"`
+	Log      []BehaviourLogEntry `json:"log"`
+	Target   int                 `json:"target"` // 0: no target
+	Bonus    int                 `json:"bonus"`
+	// Counted is what the target is measured on: behaviour net, plus
+	// chore points when the goal includes them.
+	Counted       int  `json:"counted"`
+	IncludeChores bool `json:"include_chores"`
+	BonusPaid     bool `json:"bonus_paid"`
+}
+
+// BonusStatus tells a parent whether today's paid bonus no longer matches
+// the day (an undo or a negative behaviour took the person under target).
+type BonusStatus struct {
+	Date        string `json:"date"`
+	Target      int    `json:"target"`
+	Counted     int    `json:"counted"`
+	BonusAmount int    `json:"bonus_amount"`
+	BonusTxnID  int64  `json:"bonus_transaction_id,omitempty"`
+	Paid        bool   `json:"paid"`
+	BelowTarget bool   `json:"below_target"` // paid, but now under the target
 }
 
 // WallSleep: when the wall dims in the evening and goes black overnight.

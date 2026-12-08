@@ -246,6 +246,7 @@ export const AmbientDashboard: React.FC = () => {
         wallpapers={wall.wallpapers}
         calendar={calendar}
         people={wallPeople.filter((p) => !hidden.includes(p.user.id))}
+        badges={wall.behaviour_badges}
         now={now}
         onStart={start}
         onPick={(u) => {

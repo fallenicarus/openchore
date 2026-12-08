@@ -6,6 +6,7 @@ import { api } from '../../api';
 import type { User, PointTransaction } from '../../types';
 import { Avatar, Icon, type IconName } from '../../design';
 import { personColor } from './pickers';
+import { useBonusPrompt } from '../Behaviours/BonusPrompt';
 import ui from './ui.module.css';
 import styles from './ActivityTab.module.css';
 
@@ -129,10 +130,14 @@ export const ActivityTab: React.FC = () => {
     return match ? t(`admin.activityTab.goalNote.${match.key}`) : txn.note;
   };
 
+  const { check: checkBonus, prompt: bonusPrompt } = useBonusPrompt(() => { void load(); });
+
   const handleUndo = async (txn: PointTransaction) => {
     setUndoError('');
     try {
       await api.points.undo(txn.id);
+      // The undone points may have been what earned today's bonus.
+      void checkBonus(txn.user_id, users.find((u) => u.id === txn.user_id)?.name);
     } catch (err) {
       setUndoError(err instanceof Error ? err.message : String(err));
     }
@@ -150,6 +155,7 @@ export const ActivityTab: React.FC = () => {
         </div>
       </div>
 
+      {bonusPrompt}
       {undoError && <p className={ui.msgError} role="alert">{undoError}</p>}
 
       {transactions.length === 0 ? (

@@ -98,10 +98,16 @@
 .shapes .mark * { fill: transparent; stroke: #fff; stroke-width: 2.5; }
 .shapes .mark:global(.is-done) * { fill: #fff; }
 .count { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A fourth column only while someone has a behaviour badge. */
+.peopleBadges { grid-template-columns: auto minmax(0, auto) auto auto; }
+.badge { justify-self: end; font-size: 0.85em; }
+.badge > span { background: #e3f3e8; color: #1b6b3a; border-color: #1b6b3a; text-shadow: none; }
+.badgeBad > span { background: #fbe9e7; color: #8f1d1d; border-color: #8f1d1d; }
 
 @media (max-width: 600px) {
   .aside { width: 100%; align-items: stretch; }
-  .people { grid-template-columns: minmax(0, 1fr); }
+  .people, .peopleBadges { grid-template-columns: minmax(0, 1fr); }
+  .badge { grid-column: 2; grid-row: 1; }
   .person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--space-3); }
   .shapes { grid-column: 1 / -1; order: 3; justify-content: flex-start; max-width: none; }
   .right { width: 100%; align-items: stretch; }

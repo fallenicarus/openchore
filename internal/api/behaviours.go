@@ -1,8 +1,11 @@
 package api
 
 import (
+	"context"
+	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/liftedkilt/openchore/internal/model"
 	"github.com/liftedkilt/openchore/internal/store"
@@ -181,5 +184,19 @@ func (h *BehaviourHandler) Apply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to apply behaviour")
 		return
 	}
+	AwardBonus(r.Context(), h.store, req.UserID, time.Now())
 	writeJSON(w, http.StatusCreated, tx)
+}
+
+// AwardBonus pays a person's daily-target bonus if they have reached the
+// target. A failure is logged and never fails the behaviour that led to it.
+func AwardBonus(ctx context.Context, s *store.Store, userID int64, now time.Time) {
+	paid, err := s.AwardBonusIfReached(ctx, userID, now)
+	if err != nil {
+		log.Printf("behaviour bonus for user %d: %v", userID, err)
+		return
+	}
+	if paid {
+		log.Printf("behaviour bonus paid to user %d", userID)
+	}
 }

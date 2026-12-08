@@ -94,6 +94,22 @@ they can ask for one. You approve or decline on your Today screen or in
 **Manage → Approvals**, with an optional note they'll see. Points change only
 when you approve, at the value shown when they asked.
 
+#### Daily target and bonus
+
+**Manage → Settings → Behaviour points** sets, for each person, a daily target
+and a bonus (both off by default). Reaching the target pays the bonus once that
+day, as its own entry in points history. Tick **Chore points count too** to
+count chore points toward the target as well as behaviour points. The day runs
+midnight to midnight on the family clock (`TZ`); history and Reports keep
+everything. If points are undone, or a negative behaviour is given, after the
+bonus was paid, the parent is asked whether to keep the bonus or take it back.
+
+A kid's Behaviours card shows today's good and bad points, what was given with
+counts, the target bar, and what they could earn or lose. On the wallpaper wall
+a small badge at the end of each person's row can show their net total or
+positives only. It is **Hidden** unless a parent chooses; the wall never shows
+behaviour names.
+
 ### Switching person
 
 Tap your picture or name on Today, Week, Rewards, Manage or Reports to open

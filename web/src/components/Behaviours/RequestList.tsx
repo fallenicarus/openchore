@@ -10,6 +10,7 @@ import { PersonName } from '../admin/pickers';
 import ui from '../admin/ui.module.css';
 import list from '../admin/ApprovalList.module.css';
 import { Points, withPoints } from './Points';
+import { useBonusPrompt } from './BonusPrompt';
 import s from './RequestList.module.css';
 
 interface Props {
@@ -24,12 +25,18 @@ export const RequestList: React.FC<Props> = ({ requests, users, onChanged }) => 
   const [busy, setBusy] = useState<number | null>(null);
   const [notes, setNotes] = useState<Record<number, string | undefined>>({});
   const [error, setError] = useState('');
+  const { check, prompt } = useBonusPrompt(onChanged);
 
   const decide = async (id: number, decision: 'approve' | 'decline') => {
     setBusy(id);
     setError('');
     try {
       await api.behaviours.decide(id, decision, notes[id]?.trim());
+      // Approving a negative one can leave them under a target they were paid for.
+      const r = requests.find(x => x.id === id);
+      if (decision === 'approve' && r && r.points < 0) {
+        await check(r.user_id, users.find(u => u.id === r.user_id)?.name);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -39,6 +46,7 @@ export const RequestList: React.FC<Props> = ({ requests, users, onChanged }) => 
 
   return (
     <div className={list.list}>
+      {prompt}
       {error && <p className={ui.msgError} role="alert">{error}</p>}
       {requests.map(r => {
         const who = users.find(u => u.id === r.user_id);

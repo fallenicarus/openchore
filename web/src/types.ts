@@ -162,6 +162,55 @@ export interface WallSettings {
   hidden_people: number[];
   /** Evening dim and overnight black, on the wall device's own clock. */
   sleep?: WallSleep;
+  /** One number per person a parent chose to show; never behaviour names. */
+  behaviour_badges?: BehaviourBadge[];
+}
+
+export interface BehaviourBadge {
+  user_id: number;
+  mode: 'net' | 'positive';
+  value: number;
+}
+
+/** A person's daily behaviour target (Manage → Settings → Behaviour points). */
+export interface BehaviourGoal {
+  user_id: number;
+  /** 0 is off. */
+  target: number;
+  bonus: number;
+  include_chores: boolean;
+  wall_mode: 'net' | 'positive' | 'hidden';
+}
+
+export interface BehaviourLogEntry {
+  name: string;
+  count: number;
+  points: number;
+}
+
+/** A person's behaviour day so far, in the family's time zone. */
+export interface BehaviourToday {
+  date: string;
+  positive: number;
+  negative: number;
+  net: number;
+  log: BehaviourLogEntry[];
+  target: number;
+  bonus: number;
+  /** What the target is measured on (behaviours, plus chores if switched on). */
+  counted: number;
+  include_chores: boolean;
+  bonus_paid: boolean;
+}
+
+export interface BonusStatus {
+  date: string;
+  target: number;
+  counted: number;
+  bonus_amount: number;
+  bonus_transaction_id?: number;
+  paid: boolean;
+  below_target: boolean;
 }
 
 /** Wall sleep schedule: times are "HH:MM". Weekend = Friday and Saturday nights. */

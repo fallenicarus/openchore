@@ -25,6 +25,10 @@ type Auth struct {
 	// Wallpapers is the Bing picture cache; nil makes one that is never
 	// refreshed (the caller that wants fetching passes its own and starts it).
 	Wallpapers *wallpaper.Bing
+	// Unsplash and Folder are the other picture sources; nil makes ones that
+	// are never started.
+	Unsplash *wallpaper.Unsplash
+	Folder   *wallpaper.Folder
 	// Calendar keeps the calendar feeds fresh; one is made when nil.
 	Calendar *calendar.Service
 }
@@ -52,8 +56,23 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	if auth.Wallpapers == nil {
 		auth.Wallpapers = NewBingWallpapers(s)
 	}
-	wallpapers := &WallpaperHandler{store: s, bing: auth.Wallpapers}
-	admin.wallChanged = auth.Wallpapers.Kick
+	if auth.Unsplash == nil {
+		auth.Unsplash = NewUnsplashWallpapers(s)
+	}
+	if auth.Folder == nil {
+		auth.Folder = NewFolderWallpapers(s)
+	}
+	wallpapers := &WallpaperHandler{store: s, bing: auth.Wallpapers, unsplash: auth.Unsplash, folder: auth.Folder}
+	admin.wallChanged = func(key string) {
+		switch {
+		case key == settingWallStyle || key == settingWallSource:
+			auth.Wallpapers.Kick()
+		case key == settingUnsplashKey || isUnsplashQueryKey(key):
+			auth.Unsplash.Kick()
+		case key == settingFolderOn:
+			auth.Folder.Kick()
+		}
+	}
 	if auth.Calendar == nil {
 		auth.Calendar = calendar.New(s)
 	}
@@ -251,6 +270,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				// Settings
 				r.Get("/admin/settings/{key}", admin.GetSetting)
 				r.Put("/admin/settings/{key}", admin.SetSetting)
+				r.Get("/admin/wall-photos", wallpapers.PhotosStatus)
 
 				// Approvals
 				r.Get("/completions/pending", chores.ListPending)

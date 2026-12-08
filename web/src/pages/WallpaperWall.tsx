@@ -1,39 +1,52 @@
 // The wallpaper style of the wall display: a full-screen picture that changes
 // every hour, the date and a large clock top left, everyone's chores bottom
 // right.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import type { BehaviourBadge, CalendarView, User, Wallpaper } from '../types';
+import type { BehaviourBadge, CalendarView, User, WallPhotos, Wallpaper } from '../types';
 import { PointsTally } from '../components/Behaviours/Points';
 import { ComingDays, TodayEvents } from './WallCalendar';
 import { CategoryMark, HouseScope } from '../design';
 import { isPersonColor } from '../design/types';
 import type { PersonDay } from './AmbientDashboard';
-import { shapesFor, wallpaperAt } from './WallpaperWall.data';
+import { DEFAULT_PHOTOS, driftFor, photoAt, shapesFor } from './WallpaperWall.data';
 import { FunCard, WordCard, useWallAI } from '../components/WallFun/WallFun';
 import styles from './WallpaperWall.module.css';
+
+/** A picture on screen, and which turn of the rotation it came in on (its drift depends on that). */
+interface Layer {
+  pic: Wallpaper;
+  turn: number;
+}
 
 /**
  * The picture on screen and the one it is fading over. A new picture is only
  * shown once it has loaded, so one that can't be fetched leaves the last.
  */
-function useLoadedPicture(target: Wallpaper | undefined) {
-  const [layers, setLayers] = useState<Wallpaper[]>([]);
-  const url = target?.url;
+function useLoadedPicture(target: Layer | undefined) {
+  const [layers, setLayers] = useState<Layer[]>([]);
+  const url = target?.pic.url;
   useEffect(() => {
     if (!target) return;
     let alive = true;
     const img = new Image();
     img.onload = () => {
-      if (alive) setLayers((prev) => (prev[prev.length - 1]?.url === target.url ? prev : [...prev.slice(-1), target]));
+      if (alive) setLayers((prev) => (prev[prev.length - 1]?.pic.url === target.pic.url ? prev : [...prev.slice(-1), target]));
     };
-    img.src = target.url;
+    img.src = target.pic.url;
     return () => { alive = false; };
     // The list is re-read on every refresh; only a different picture matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
   return layers;
+}
+
+/** Loads the picture after this one in the background, so a slow tablet never shows a gap. */
+function usePreload(url: string | undefined) {
+  useEffect(() => {
+    if (url) new Image().src = url;
+  }, [url]);
 }
 
 interface Props {
@@ -42,6 +55,10 @@ interface Props {
   people: PersonDay[];
   /** One number a parent allowed per person; no behaviour names ever reach here. */
   badges?: BehaviourBadge[];
+  /** How the pictures rotate and drift; the defaults until the server says. */
+  photos?: WallPhotos;
+  /** The wall is black for the night: the pictures stop changing and drifting. */
+  asleep?: boolean;
   now: Date;
   onStart: () => void;
   /** A name was tapped: sign in as that person. */
@@ -62,13 +79,19 @@ function useNoSwipeBack() {
   }, []);
 }
 
-export function WallpaperWall({ wallpapers, calendar, people, badges = [], now, onStart, onPick }: Props) {
+export function WallpaperWall({ wallpapers, calendar, people, badges = [], photos = DEFAULT_PHOTOS, asleep = false, now, onStart, onPick }: Props) {
   const { t, i18n } = useTranslation();
   useNoSwipeBack();
   const lang = i18n.language;
   const [ai, setAi] = useWallAI();
-  const layers = useLoadedPicture(wallpaperAt(wallpapers, now));
-  const shown = layers[layers.length - 1];
+  // While the wall is black the clock for the pictures stands still, so the
+  // one on screen is the one it wakes to.
+  const picNow = useRef(now);
+  if (!asleep) picNow.current = now;
+  const plan = photoAt(wallpapers, picNow.current, photos);
+  const layers = useLoadedPicture(plan && { pic: plan.picture, turn: plan.turn });
+  usePreload(plan?.next.url);
+  const shown = layers[layers.length - 1]?.pic;
   // With no calendars the wall keeps its plain layout.
   const events = calendar?.configured ? calendar : null;
   const badgeFor = (id: number) => badges.find((b) => b.user_id === id);
@@ -84,9 +107,16 @@ export function WallpaperWall({ wallpapers, calendar, people, badges = [], now, 
 
   return (
     <HouseScope mode="dark" persistent={false} className={styles.wall} onClick={onStart} data-testid="wallpaper-wall">
-      {layers.map((w) => (
-        <div key={w.url} className={styles.picture} style={{ backgroundImage: `url("${w.url}")` }} data-wallpaper={w.id} aria-hidden />
-      ))}
+      {layers.map(({ pic, turn }) => {
+        const d = driftFor(pic.id, turn);
+        const style = {
+          backgroundImage: `url("${pic.url}")`,
+          '--pan-s': `${photos.interval_min * 60}s`, '--x0': d.x0, '--y0': d.y0, '--x1': d.x1, '--y1': d.y1,
+        } as React.CSSProperties;
+        return (
+          <div key={pic.url} className={clsx(styles.picture, photos.pan && styles.pan, asleep && styles.still)} style={style} data-wallpaper={pic.id} data-pan={photos.pan ? 'on' : 'off'} aria-hidden />
+        );
+      })}
       <div className={styles.shade} aria-hidden />
       <button
         type="button"

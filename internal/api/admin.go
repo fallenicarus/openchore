@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/liftedkilt/openchore/internal/config"
@@ -13,32 +14,44 @@ import (
 // writableSettings is the allowlist of setting keys that can be written via
 // the admin API.  Keys not in this set are rejected with 400.
 var writableSettings = map[string]bool{
-	"ai_photo_review":           true,
-	"ai_auto_approve":           true,
-	"ai_auto_approve_threshold": true,
-	"ai_weekly_summary":         true,
-	"tts_voice":                 true,
-	"base_url":                  true,
-	"discord_webhook_url":       true,
-	settingTodayLayoutMode:      true,
-	settingBehavioursOnToday:    true,
-	settingWallStyle:            true,
-	settingWallSource:           true,
-	settingWallSummary:          true,
-	settingWallCoach:            true,
-	settingWallWord:             true,
-	settingWallTitles:           true,
-	settingWallTime:             true,
-	settingWallFun:              true,
-	settingWallReveal:           true,
-	settingWallRevealTime:       true,
-	settingSleepOn:              true,
-	settingSleepStart:           true,
-	settingSleepWake:            true,
-	settingSleepWeekendStart:    true,
-	settingSleepWeekendWake:     true,
-	settingSleepDim:             true,
-	settingSleepDimStart:        true,
+	"ai_photo_review":            true,
+	"ai_auto_approve":            true,
+	"ai_auto_approve_threshold":  true,
+	"ai_weekly_summary":          true,
+	"tts_voice":                  true,
+	"base_url":                   true,
+	"discord_webhook_url":        true,
+	settingTodayLayoutMode:       true,
+	settingBehavioursOnToday:     true,
+	settingWallStyle:             true,
+	settingWallSource:            true,
+	settingWallSummary:           true,
+	settingWallCoach:             true,
+	settingWallWord:              true,
+	settingWallTitles:            true,
+	settingWallTime:              true,
+	settingWallFun:               true,
+	settingWallReveal:            true,
+	settingWallRevealTime:        true,
+	settingSleepOn:               true,
+	settingSleepStart:            true,
+	settingSleepWake:             true,
+	settingSleepWeekendStart:     true,
+	settingSleepWeekendWake:      true,
+	settingSleepDim:              true,
+	settingSleepDimStart:         true,
+	settingPhotoInterval:         true,
+	settingPhotoPan:              true,
+	settingPhotoMorning:          true,
+	settingPhotoDay:              true,
+	settingPhotoEvening:          true,
+	settingPhotoNight:            true,
+	settingUnsplashKey:           true,
+	settingUnsplashQ + "morning": true,
+	settingUnsplashQ + "day":     true,
+	settingUnsplashQ + "evening": true,
+	settingUnsplashQ + "night":   true,
+	settingFolderOn:              true,
 }
 
 // Display settings (Manage -> Settings), readable by anyone signed in.
@@ -71,8 +84,8 @@ func (h *AdminHandler) DisplaySettings(w http.ResponseWriter, r *http.Request) {
 type AdminHandler struct {
 	store      *store.Store
 	dispatcher *webhook.Dispatcher
-	// wallChanged, when set, is told that the wall settings were saved.
-	wallChanged func()
+	// wallChanged, when set, is told which wall setting was saved.
+	wallChanged func(key string)
 }
 
 func NewAdminHandler(s *store.Store, dispatcher *webhook.Dispatcher) *AdminHandler {
@@ -86,6 +99,7 @@ var secretSettings = map[string]bool{
 	settingAIAPIKey:       true,
 	settingTTSAPIKey:      true,
 	friends.SettingHubKey: true,
+	settingUnsplashKey:    true,
 }
 
 func (h *AdminHandler) GetSetting(w http.ResponseWriter, r *http.Request) {
@@ -149,20 +163,48 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, key+" must be a time like 22:00")
 			return
 		}
+	case settingPhotoPan, settingFolderOn:
+		if req.Value != "true" && req.Value != "false" {
+			writeError(w, http.StatusBadRequest, key+" must be true or false")
+			return
+		}
+	case settingPhotoInterval:
+		if n, err := strconv.Atoi(req.Value); err != nil || n < 1 || n > photoIntervalMax {
+			writeError(w, http.StatusBadRequest, key+" must be a number of minutes from 1 to 120")
+			return
+		}
+	case settingPhotoMorning, settingPhotoDay, settingPhotoEvening, settingPhotoNight:
+		if !validHHMM(req.Value) {
+			writeError(w, http.StatusBadRequest, key+" must be a time like 05:00")
+			return
+		}
+	case settingUnsplashKey:
+		if !validUnsplashKey(req.Value) {
+			writeError(w, http.StatusBadRequest, "the Unsplash key has letters, digits, - and _ only")
+			return
+		}
 	case settingWallSource:
 		if req.Value != wallSourceBundled && req.Value != wallSourceBing {
 			writeError(w, http.StatusBadRequest, "wall_source must be bundled or bing")
 			return
 		}
 	}
+	if isUnsplashQueryKey(key) && !validUnsplashQuery(req.Value) {
+		writeError(w, http.StatusBadRequest, "search words can be up to 120 characters")
+		return
+	}
 	if err := h.store.SetSetting(r.Context(), key, req.Value); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update setting")
 		return
 	}
-	if (key == settingWallStyle || key == settingWallSource) && h.wallChanged != nil {
-		h.wallChanged()
+	if h.wallChanged != nil {
+		h.wallChanged(key)
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"key": key, "value": req.Value})
+	echo := req.Value
+	if secretSettings[key] {
+		echo = "" // a saved secret is never sent back, not even to the person who set it
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"key": key, "value": echo})
 }
 
 func (h *AdminHandler) ExportConfig(w http.ResponseWriter, r *http.Request) {

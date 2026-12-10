@@ -21,6 +21,7 @@ export const FarmPetsSection: React.FC = () => {
   const [daysDraft, setDaysDraft] = useState('7');
   const [confirmingGrave, setConfirmingGrave] = useState<number | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -45,6 +46,21 @@ export const FarmPetsSection: React.FC = () => {
     try {
       await api.pets.remove(p.user_id);
       setMessage({ type: 'success', text: t('admin.settingsTab.pets.removed', { name: p.name, owner: p.owner_name ?? '' }) });
+      load();
+    } catch {
+      setMessage({ type: 'error', text: t('admin.settingsTab.pets.failed') });
+    }
+  };
+
+  const reset = async (p: Pet) => {
+    if (confirmingReset !== p.id) {
+      setConfirmingReset(p.id);
+      return;
+    }
+    setConfirmingReset(null);
+    try {
+      await api.pets.reset(p.user_id);
+      setMessage({ type: 'success', text: t('admin.settingsTab.pets.resetDone', { name: p.name }) });
       load();
     } catch {
       setMessage({ type: 'error', text: t('admin.settingsTab.pets.failed') });
@@ -178,6 +194,14 @@ export const FarmPetsSection: React.FC = () => {
               <span className={fp.text}>
                 <strong>{p.name}</strong> · {p.owner_name} · {t(`kid.farm.mood.${p.mood}`, { name: p.name })}
               </span>
+              <button
+                type="button"
+                className={confirmingReset === p.id ? ui.btnDanger : ui.btnGhost}
+                title={t('admin.settingsTab.pets.resetTitle')}
+                onClick={() => reset(p)}
+              >
+                {confirmingReset === p.id ? t('admin.settingsTab.pets.confirmReset') : t('admin.settingsTab.pets.reset')}
+              </button>
               <button type="button" className={confirming === p.id ? ui.btnDanger : ui.btnGhost} onClick={() => remove(p)}>
                 {confirming === p.id ? t('admin.settingsTab.pets.confirmRemove') : t('admin.settingsTab.pets.remove')}
               </button>

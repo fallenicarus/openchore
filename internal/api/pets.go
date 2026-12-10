@@ -449,6 +449,26 @@ func (h *PetHandler) Remove(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// Reset puts a person's animal back to a new pet's health, food and joy
+// (grown-ups only), out of sickness and hiding. Its name and look stay.
+func (h *PetHandler) Reset(w http.ResponseWriter, r *http.Request) {
+	id, err := urlParamInt64(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid user id")
+		return
+	}
+	ok, err := h.store.ResetPetForUser(r.Context(), id, pet.StartHealth, pet.StartFullness, pet.StartJoy)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to reset pet")
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusNotFound, "no pet to reset")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // clearSprite goes back to the drawn animal and deletes the picture.
 func (h *PetHandler) clearSprite(ctx context.Context, userID int64) error {
 	old, err := h.store.SetPetSprite(ctx, userID, "", 1, "")

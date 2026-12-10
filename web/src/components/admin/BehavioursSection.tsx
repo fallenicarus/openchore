@@ -13,7 +13,7 @@ interface Props {
   onChanged: () => void;
 }
 
-interface Draft { id?: number; name: string; points: string }
+interface Draft { id?: number; name: string; points: string; parentOnly: boolean }
 
 /**
  * The family's list of good and bad behaviours, each worth a fixed number of
@@ -35,7 +35,7 @@ export const BehavioursSection: React.FC<Props> = ({ behaviours, onChanged }) =>
     setSaving(true);
     setError('');
     try {
-      const body = { name: draft.name.trim(), points };
+      const body = { name: draft.name.trim(), points, parent_only: draft.parentOnly };
       if (draft.id) await api.behaviours.update(draft.id, body);
       else await api.behaviours.create(body);
       setDraft(null);
@@ -62,7 +62,7 @@ export const BehavioursSection: React.FC<Props> = ({ behaviours, onChanged }) =>
       <div className={ui.sectionHead}>
         <h3 className={ui.sectionTitle} id="behaviours-heading">{t('behaviours.title')}</h3>
         {!draft && (
-          <button type="button" className={ui.btnGhost} onClick={() => { setError(''); setDraft({ name: '', points: '' }); }}>
+          <button type="button" className={ui.btnGhost} onClick={() => { setError(''); setDraft({ name: '', points: '', parentOnly: false }); }}>
             <Icon name="plus" /> {t('behaviours.add')}
           </button>
         )}
@@ -98,6 +98,11 @@ export const BehavioursSection: React.FC<Props> = ({ behaviours, onChanged }) =>
             </label>
           </div>
           <p className={ui.help}>{t('behaviours.pointsHelp')}</p>
+          <label className={ui.check}>
+            <input type="checkbox" checked={draft.parentOnly} onChange={e => setDraft({ ...draft, parentOnly: e.target.checked })} />
+            <span className={ui.checkLabel}>{t('behaviours.parentOnly')}</span>
+          </label>
+          <p className={ui.help}>{t('behaviours.parentOnlyHelp')}</p>
           {error && <p className={ui.msgError} role="alert">{error}</p>}
           <div className={ui.actions}>
             <button type="submit" className={ui.btnPrimary} disabled={saving}>
@@ -118,7 +123,10 @@ export const BehavioursSection: React.FC<Props> = ({ behaviours, onChanged }) =>
             <div key={b.id} className={ui.row}>
               <div className={ui.rowMain}>
                 <span className={ui.rowTitle}>{b.name}</span>
-                <span className={ui.rowMeta}><Points value={b.points}>{t('behaviours.pointsValue', { points: signedPoints(b.points) })}</Points></span>
+                <span className={ui.rowMeta}>
+                  <Points value={b.points}>{t('behaviours.pointsValue', { points: signedPoints(b.points) })}</Points>
+                  {b.parent_only && <> · {t('behaviours.parentOnlyTag')}</>}
+                </span>
               </div>
               <div className={ui.rowActions}>
                 <button
@@ -126,7 +134,7 @@ export const BehavioursSection: React.FC<Props> = ({ behaviours, onChanged }) =>
                   className={ui.iconBtn}
                   aria-label={t('behaviours.editLabel', { name: b.name })}
                   title={t('behaviours.editLabel', { name: b.name })}
-                  onClick={() => { setError(''); setDraft({ id: b.id, name: b.name, points: String(b.points) }); }}
+                  onClick={() => { setError(''); setDraft({ id: b.id, name: b.name, points: String(b.points), parentOnly: b.parent_only }); }}
                 >
                   <Pencil aria-hidden />
                 </button>

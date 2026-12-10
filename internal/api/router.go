@@ -288,6 +288,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Put("/admin/pets", pets.SetEnabled)
 				r.Delete("/admin/pets/graves/{id}", pets.RemoveGrave)
 				r.Delete("/admin/users/{id}/pet", pets.Remove)
+				r.Post("/admin/users/{id}/pet/reset", pets.Reset)
 				r.Delete("/admin/users/{id}/pet/picture", pets.RemovePicture)
 				r.Put("/admin/users/{id}/pet/picture", pets.ApprovePicture)
 

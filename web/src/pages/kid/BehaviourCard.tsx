@@ -31,6 +31,8 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
   const [requests, setRequests] = useState<BehaviourRequest[]>([]);
   const [today, setToday] = useState<BehaviourToday | null>(null);
   const [open, setOpen] = useState(() => readOpen(me.id));
+  // The "could earn" / "could lose" lists start folded.
+  const [listOpen, setListOpen] = useState<Record<string, boolean>>({});
   const [askingId, setAskingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -132,25 +134,45 @@ export function BehaviourCard({ me, refreshKey, onChanged }: Props) {
             { key: 'couldLose', list: behaviours.filter(b => b.points < 0) },
           ].filter(g => g.list.length > 0).map(g => (
             <section key={g.key} aria-label={t(`behaviours.today.${g.key}`)}>
-              <h3 className={s.subtitle}>{t(`behaviours.today.${g.key}`)}</h3>
-              <ul className={s.rows}>
-                {g.list.map(b => (
-                  <li key={b.id} className={s.row}>
-                    <span className={s.rowName}>{b.name}</span>
-                    <Points value={b.points} />
-                    <button
-                      type="button"
-                      className={clsx(s.button, s.primary)}
-                      aria-pressed={asking?.id === b.id}
-                      disabled={busy}
-                      onClick={() => { setAskingId(b.id); setError(''); }}
-                      aria-label={t('behaviours.today.askFor', { name: b.name })}
-                    >
-                      {t('behaviours.mine.ask')}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <h3 className={s.subtitle}>
+                <button
+                  type="button"
+                  className={s.listToggle}
+                  aria-expanded={!!listOpen[g.key]}
+                  onClick={() => {
+                    setListOpen(o => ({ ...o, [g.key]: !o[g.key] }));
+                    if (listOpen[g.key] && g.list.some(b => b.id === askingId)) setAskingId(null);
+                  }}
+                >
+                  <span>{t(`behaviours.today.${g.key}`)}</span>
+                  <span className={s.listCount}>{g.list.length}</span>
+                  <span className={clsx(s.chevron, listOpen[g.key] && s.chevronOpen)} aria-hidden>▾</span>
+                </button>
+              </h3>
+              {listOpen[g.key] && (
+                <ul className={s.rows}>
+                  {g.list.map(b => (
+                    <li key={b.id} className={s.row}>
+                      <span className={s.rowName}>{b.name}</span>
+                      <Points value={b.points} />
+                      {b.parent_only ? (
+                        <span className={s.grownUp}>{t('behaviours.grownUpOnly')}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={clsx(s.button, s.primary)}
+                          aria-pressed={asking?.id === b.id}
+                          disabled={busy}
+                          onClick={() => { setAskingId(b.id); setError(''); }}
+                          aria-label={t('behaviours.today.askFor', { name: b.name })}
+                        >
+                          {t('behaviours.mine.ask')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           ))}
           {asking && (

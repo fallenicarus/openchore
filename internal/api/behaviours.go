@@ -25,6 +25,9 @@ type behaviourRequest struct {
 	Name      string `json:"name"`
 	Points    int    `json:"points"`
 	SortOrder int    `json:"sort_order"`
+	// ParentOnly, when sent, sets whether kids may ask for it (left as is
+	// on an edit that doesn't send it).
+	ParentOnly *bool `json:"parent_only"`
 }
 
 func (req *behaviourRequest) validate() string {
@@ -67,6 +70,9 @@ func (h *BehaviourHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b := &model.Behaviour{Name: req.Name, Points: req.Points, SortOrder: req.SortOrder}
+	if req.ParentOnly != nil {
+		b.ParentOnly = *req.ParentOnly
+	}
 	if err := h.store.CreateBehaviour(r.Context(), b); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create behaviour")
 		return
@@ -106,6 +112,9 @@ func (h *BehaviourHandler) Update(w http.ResponseWriter, r *http.Request) {
 	existing.Name = req.Name
 	existing.Points = req.Points
 	existing.SortOrder = req.SortOrder
+	if req.ParentOnly != nil {
+		existing.ParentOnly = *req.ParentOnly
+	}
 	if err := h.store.UpdateBehaviour(r.Context(), existing); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update behaviour")
 		return

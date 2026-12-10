@@ -72,6 +72,9 @@ test.describe('Behaviour requests', () => {
     await selectUser(page, 'Lily');
     const before = await balance();
     await page.getByRole('button', { name: /^Behaviours/ }).click();
+    // The lists start folded.
+    await expect(page.getByRole('button', { name: 'Ask a grown-up for E2E Helped' })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Could earn/ }).click();
     await page.getByRole('button', { name: 'Ask a grown-up for E2E Helped' }).click();
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect(page.getByText('Waiting', { exact: true })).toBeVisible();
@@ -152,6 +155,8 @@ test.describe('Behaviour summary', () => {
     await expect(page.getByText('E2E Sum Kind ×2 +6')).toBeVisible();
     await expect(page.getByText('E2E Sum Rude ×1 −1')).toBeVisible();
     // Kids can still ask, for good and for bad ones.
+    await page.getByRole('button', { name: /^Could earn/ }).click();
+    await page.getByRole('button', { name: /^Could lose/ }).click();
     await expect(page.getByRole('region', { name: 'Could earn' })).toContainText('E2E Sum Kind');
     await expect(page.getByRole('region', { name: 'Could lose' }).getByRole('button', { name: 'Ask a grown-up for E2E Sum Rude' })).toBeVisible();
     await page.screenshot({ path: 'test-results/kid-behaviour-day.png', fullPage: true });

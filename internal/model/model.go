@@ -139,11 +139,13 @@ func ValidTodayLayout(l string) bool {
 // positive for good behaviour, negative for misbehaviour. Applying one to a
 // person writes a ReasonBehaviour ledger row.
 type Behaviour struct {
-	ID        int64     `json:"id"`
-	Name      string    `json:"name"`
-	Points    int       `json:"points"`
-	SortOrder int       `json:"sort_order"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Points    int    `json:"points"`
+	SortOrder int    `json:"sort_order"`
+	// ParentOnly: only a parent can give it; kids see it but can't ask.
+	ParentOnly bool      `json:"parent_only"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // BehaviourRequest is a person asking a parent for a behaviour's points. Name

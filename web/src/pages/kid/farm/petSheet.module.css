@@ -83,7 +83,10 @@
 .meters { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
 .meter { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; font-size: 13px; font-weight: 700; }
 .meterLabel { white-space: nowrap; }
+.meterValue { font-variant-numeric: tabular-nums; color: var(--ink-muted); font-weight: 600; }
+.meterBox { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .meterTrack {
+  position: relative;
   height: 14px;
   box-sizing: border-box;
   border: var(--outline-w) solid var(--line);
@@ -100,6 +103,29 @@
 .low { animation: meter-pulse 1.4s ease-in-out infinite; }
 @keyframes meter-pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .low { animation: none; } }
+/* Small ticks every 10, a little taller every 20. */
+.meterTicks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to right, transparent 0 calc(20% - 1px), color-mix(in srgb, var(--ink) 35%, transparent) calc(20% - 1px) 20%),
+    repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), color-mix(in srgb, var(--ink) 18%, transparent) calc(10% - 1px) 10%) bottom / 100% 50% no-repeat;
+}
+/* The sick (40) and very sick (15) lines on health. */
+.meterMark {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+.meterScale { position: relative; height: 12px; font-size: 10px; font-weight: 600; color: var(--ink-muted); }
+.meterScale span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.meterScale span:first-child { transform: none; }
+.meterScale span:last-child { transform: translateX(-100%); }
 
 .careList {
   display: grid;
@@ -338,3 +364,4 @@ a.chip { text-decoration: none; color: inherit; }
   font-size: 13px;
   font-weight: 700;
 }
+.meterKey { margin: var(--space-1) 0 0; font-size: 11px; color: var(--ink-muted); }

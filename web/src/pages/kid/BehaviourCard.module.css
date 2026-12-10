@@ -57,3 +57,19 @@
 .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
 .barFill { height: 100%; background: var(--positive); }
 .targetNote { margin: 0; font-size: 13px; color: var(--ink-muted); }
+.listToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.listCount { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.grownUp { font-size: 12px; color: var(--ink-muted); text-align: right; max-width: 9em; }

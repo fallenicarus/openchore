@@ -280,9 +280,9 @@ export const api = {
   // Parent-defined good and bad behaviours, applied in one tap (admin only).
   behaviours: {
     list: () => fetchWithAuth<Behaviour[]>('/behaviours'),
-    create: (data: { name: string; points: number; sort_order?: number }) =>
+    create: (data: { name: string; points: number; sort_order?: number; parent_only?: boolean }) =>
       fetchWithAuth<Behaviour>('/behaviours', { method: 'POST', body: JSON.stringify(data) }),
-    update: (id: number, data: { name: string; points: number; sort_order?: number }) =>
+    update: (id: number, data: { name: string; points: number; sort_order?: number; parent_only?: boolean }) =>
       fetchWithAuth<Behaviour>(`/behaviours/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id: number) => fetchWithAuth<void>(`/behaviours/${id}`, { method: 'DELETE' }),
     /** Returns the ledger row, so the tap can be undone (api.points.undo). */
@@ -369,6 +369,8 @@ export const api = {
     }),
     removeGrave: (id: number) => fetchWithAuth(`/admin/pets/graves/${id}`, { method: 'DELETE' }),
     remove: (userId: number) => fetchWithAuth(`/admin/users/${userId}/pet`, { method: 'DELETE' }),
+    /** Back to a new pet's health, food and joy; out of sickness and hiding. */
+    reset: (userId: number) => fetchWithAuth(`/admin/users/${userId}/pet/reset`, { method: 'POST' }),
     removePicture: (userId: number) => fetchWithAuth(`/admin/users/${userId}/pet/picture`, { method: 'DELETE' }),
     // sprite: the id of the picture the parent is looking at, so one swapped since isn't approved unseen.
     approvePicture: (userId: number, approved: boolean, sprite?: string) => fetchWithAuth(`/admin/users/${userId}/pet/picture`, {

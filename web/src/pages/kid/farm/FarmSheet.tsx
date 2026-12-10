@@ -118,12 +118,30 @@ function Adopt({ data }: { data: KidData }) {
   );
 }
 
+// Same lines as internal/pet (SickBelow, VerySickBelow).
+const SICK_BELOW = 40;
+const VERY_SICK_BELOW = 15;
+const SCALE = [0, 20, 40, 60, 80, 100];
+
 function Meter({ label, value, tone }: { label: string; value: number; tone: 'health' | 'food' | 'joy' }) {
+  const { t } = useTranslation();
+  const marks = tone === 'health'
+    ? [{ at: SICK_BELOW, name: t('kid.farm.sickLine') }, { at: VERY_SICK_BELOW, name: t('kid.farm.verySickLine') }]
+    : [];
   return (
     <div className={s.meter}>
-      <span className={s.meterLabel}>{label}</span>
-      <span className={s.meterTrack} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
-        <span className={clsx(s.meterFill, s[tone], value < 30 && s.low)} style={{ width: `${value}%` }} />
+      <span className={s.meterLabel}>{label} <span className={s.meterValue}>{value}</span></span>
+      <span className={s.meterBox}>
+        <span className={s.meterTrack} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+          <span className={clsx(s.meterFill, s[tone], value < 30 && s.low)} style={{ width: `${value}%` }} />
+          <span className={s.meterTicks} aria-hidden />
+          {marks.map(m => (
+            <span key={m.at} className={s.meterMark} style={{ left: `${m.at}%` }} title={m.name} aria-hidden />
+          ))}
+        </span>
+        <span className={s.meterScale} aria-hidden>
+          {SCALE.map(n => <span key={n} style={{ left: `${n}%` }}>{n}</span>)}
+        </span>
       </span>
     </div>
   );
@@ -258,6 +276,7 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
         <Meter label={t('kid.farm.food')} value={pet.fullness} tone="food" />
         <Meter label={t('kid.farm.joy')} value={pet.joy} tone="joy" />
       </div>
+      <p className={s.meterKey}>{t('kid.farm.healthKey')}</p>
 
       <h4 className={s.subheading}>{t('kid.farm.careTitle')}</h4>
       {rewards && care.length === 0 && <p className={k.helpLine}>{t('kid.farm.noCare')}</p>}

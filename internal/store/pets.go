@@ -276,6 +276,22 @@ func (s *Store) AdjustPetNeeds(ctx context.Context, userID int64, fullness, joy 
 	return err
 }
 
+// ResetPetForUser puts a person's animal back to a new pet's health, food
+// and joy and clears its sick nights and missed day (so it comes out of
+// hiding). Name, look, picture and items stay. last_day_checked is kept, so
+// the nightly check doesn't go back over days already settled. Reports
+// whether there was an animal to reset.
+func (s *Store) ResetPetForUser(ctx context.Context, userID int64, health, fullness, joy int) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE pets SET health = ?, fullness = ?, joy = ?, sick_days = 0, last_missed_date = NULL
+		 WHERE user_id = ?`, health, fullness, joy, userID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
 // DeletePetForUser removes a person's pet (a grown-up's choice).
 func (s *Store) DeletePetForUser(ctx context.Context, userID int64) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM pets WHERE user_id = ?`, userID)

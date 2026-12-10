@@ -217,3 +217,15 @@ export function timeWindow(
   if (from) return t('kid.chore.from', { time: from });
   return undefined;
 }
+
+/**
+ * The order chores are listed in (and "Next" walks): by day, then by
+ * due-by time (chores with no time last), then by name. Category grouping
+ * (Must do → Every day → Bonus) is applied on top by the screens.
+ */
+export function sortChores<T extends Pick<ScheduledChore, 'date' | 'due_by' | 'title'>>(list: T[]): T[] {
+  return [...list].sort((a, b) =>
+    (a.date ?? '').localeCompare(b.date ?? '')
+    || (a.due_by ?? '￿').localeCompare(b.due_by ?? '￿')
+    || a.title.localeCompare(b.title));
+}

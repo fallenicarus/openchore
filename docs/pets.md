@@ -94,6 +94,12 @@ Settings → Farm pets (or `PUT /api/admin/pets` with `death_days`, or the
 - A parent can remove a tombstone in Settings (`DELETE
   /api/admin/pets/graves/{id}`, `remove_farm_grave`). Graves are never sent
   to friend families.
+- A parent can **reset** an animal in Settings (`POST
+  /api/admin/users/{id}/pet/reset`, `reset_farm_pet`): health, food and joy
+  go back to a new pet's (80/70/70), sick nights and the missed day are
+  cleared (so it comes out of hiding). Name, look, picture and items stay;
+  `last_day_checked` is kept so the nightly check doesn't revisit settled
+  days. No points are involved.
 
 ## Pet-care rewards
 

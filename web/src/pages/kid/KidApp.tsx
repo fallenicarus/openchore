@@ -167,11 +167,43 @@ export const KidApp: React.FC = () => {
     speak(text);
   }, [speak]);
 
+  const goToChore = useCallback((c: ScheduledChore) => {
+    if (tab !== 'today') navigate('/');
+    requestAnimationFrame(() => {
+      const row = document.getElementById(choreDomId(c));
+      row?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      row?.querySelector<HTMLButtonElement>('.oc-chore__check, [data-chore-tap]')?.focus({ preventScroll: true });
+    });
+  }, [tab, navigate]);
+
+  // The first open chore in the order the screen shows (category, then due time).
+  const findNext = useCallback((skipId: number): ScheduledChore | null => {
+    for (const cat of CAT_ORDER) {
+      for (const c of todayChores) {
+        if (catFromCategory(c.category) !== cat || c.schedule_id === skipId) continue;
+        const v = viewOf(c);
+        if (v.state === 'todo' && v.canToggle) return c;
+      }
+    }
+    return null;
+  }, [todayChores, viewOf]);
+
+  // The full celebration only when this tick finishes the day; any other
+  // tick gets a short toast and the screen moves to the next chore.
   const celebrate = useCallback((chore: ScheduledChore) => {
     playComplete();
     const late = chore.expired && chore.expiry_penalty !== 'block';
-    setCelebrating({ chore, points: late ? 0 : chore.points_value || 0 });
-  }, [playComplete]);
+    const points = late ? 0 : chore.points_value || 0;
+    const finishesDay = expected.some(c => c.schedule_id === chore.schedule_id)
+      && expected.every(c => c.schedule_id === chore.schedule_id || isDone(c));
+    if (finishesDay) {
+      setCelebrating({ chore, points });
+      return;
+    }
+    data.showToast(points > 0 ? t('kid.chore.doneToast', { count: points }) : t('kid.chore.doneToastNoPoints'));
+    const next = findNext(chore.schedule_id);
+    if (next && tab === 'today') goToChore(next);
+  }, [playComplete, expected, findNext, goToChore, tab, data, t]);
 
   const onToggle = useCallback(async (c: ScheduledChore, view: ChoreView) => {
     const result = await data.toggle(c, { retry: view.retry });
@@ -184,26 +216,12 @@ export const KidApp: React.FC = () => {
   }, [data, celebrate, isAdmin, playComplete, t]);
 
   // The next thing to do after a celebration: the first open chore in order.
-  const nextChore = useMemo(() => {
-    if (!celebrating) return null;
-    for (const cat of CAT_ORDER) {
-      for (const c of todayChores) {
-        if (catFromCategory(c.category) !== cat || c.schedule_id === celebrating.chore.schedule_id) continue;
-        const v = viewOf(c);
-        if (v.state === 'todo' && v.canToggle) return c;
-      }
-    }
-    return null;
-  }, [celebrating, todayChores, viewOf]);
+  const nextChore = useMemo(
+    () => (celebrating ? findNext(celebrating.chore.schedule_id) : null),
+    [celebrating, findNext],
+  );
 
-  const goToChore = (c: ScheduledChore) => {
-    if (tab !== 'today') navigate('/');
-    requestAnimationFrame(() => {
-      const row = document.getElementById(choreDomId(c));
-      row?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      row?.querySelector<HTMLButtonElement>('.oc-chore__check, [data-chore-tap]')?.focus({ preventScroll: true });
-    });
-  };
+
 
   const onPhotoDone = useCallback(async () => {
     const c = photoChore;

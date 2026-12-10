@@ -262,6 +262,8 @@ export interface Behaviour {
   name: string;
   points: number;
   sort_order: number;
+  /** Only a parent can give it; kids see it but can't ask. */
+  parent_only: boolean;
   created_at: string;
 }
 

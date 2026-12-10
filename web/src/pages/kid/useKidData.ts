@@ -10,6 +10,7 @@ import type {
 } from '../../types';
 import { lateTickFloor, localDateStr } from '../../utils';
 import { siblingTook } from '../../choreRules';
+import { sortChores } from './choreView';
 
 export interface ToggleResult {
   /** The chore was finished (show the celebration). */
@@ -72,7 +73,7 @@ export function useKidData(user: User | null, opts: {
   const loadChores = useCallback(async () => {
     if (!userId) return;
     try {
-      setChores(await api.users.getChores(userId, 'daily', today));
+      setChores(sortChores(await api.users.getChores(userId, 'daily', today)));
     } catch (e) {
       console.error(e);
       setChores(prev => prev ?? []);
@@ -89,7 +90,7 @@ export function useKidData(user: User | null, opts: {
         api.users.getChores(userId, 'weekly', today),
         floor < weekStart(today) ? api.users.getChores(userId, 'daily', floor) : Promise.resolve([]),
       ]);
-      setWeekChores([...before, ...week]);
+      setWeekChores(sortChores([...before, ...week]));
     } catch (e) {
       console.error(e);
       setWeekChores(prev => prev ?? []);

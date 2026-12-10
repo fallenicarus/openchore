@@ -194,18 +194,20 @@ func allTools() []*Tool {
 		desc:   "Add a behaviour parents can give in one tap, e.g. \"Kind to a sibling\" +5 or \"Hitting\" -10.",
 		method: http.MethodPost, path: "/behaviours", required: []string{"name", "points"},
 		props: map[string]any{
-			"name":       str("What the behaviour is (up to 60 characters)."),
-			"points":     integer("Points it gives (negative takes them away). Not zero; -1000 to 1000."),
-			"sort_order": integer("Position in the list (lower first)."),
+			"name":        str("What the behaviour is (up to 60 characters)."),
+			"points":      integer("Points it gives (negative takes them away). Not zero; -1000 to 1000."),
+			"sort_order":  integer("Position in the list (lower first)."),
+			"parent_only": boolean("Only a parent can give it; kids see it but can't ask for it. Default false."),
 		}})
 	add(endpoint{name: "update_behaviour", title: "Edit a behaviour",
 		desc:   "Rename a behaviour or change its points. Points already given are not changed.",
 		method: http.MethodPut, path: "/behaviours/{id}", required: []string{"name", "points"},
 		props: map[string]any{
-			"id":         integer("Behaviour id."),
-			"name":       str("What the behaviour is."),
-			"points":     integer("Points it gives (negative takes them away). Not zero."),
-			"sort_order": integer("Position in the list (lower first)."),
+			"id":          integer("Behaviour id."),
+			"name":        str("What the behaviour is."),
+			"points":      integer("Points it gives (negative takes them away). Not zero."),
+			"sort_order":  integer("Position in the list (lower first)."),
+			"parent_only": boolean("Only a parent can give it; kids can't ask for it. Left as is when not sent."),
 		}})
 	add(endpoint{name: "delete_behaviour", title: "Remove a behaviour",
 		desc:   "Remove a behaviour from the list. Points already given stay in everyone's history.",
@@ -285,6 +287,10 @@ func allTools() []*Tool {
 		desc:   "Take the tombstone of an animal that died off the farm (ids from list_farm_pets' graves). Confirm first.",
 		method: http.MethodDelete, path: "/admin/pets/graves/{id}",
 		props: map[string]any{"id": integer("Grave id.")}})
+	add(endpoint{name: "reset_farm_pet", title: "Reset a person's farm animal",
+		desc:   "Put a person's farm animal back to a new pet's health, food and joy, out of sickness and hiding. Name, look and items stay. Confirm first.",
+		method: http.MethodPost, path: "/admin/users/{id}/pet/reset",
+		props: map[string]any{"id": integer("Person id.")}})
 	add(endpoint{name: "remove_farm_pet", title: "Remove a person's farm animal",
 		desc:   "Delete a person's farm animal and its accessories so they can adopt again. Confirm first.",
 		method: http.MethodDelete, path: "/admin/users/{id}/pet",

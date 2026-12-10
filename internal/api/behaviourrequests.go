@@ -69,6 +69,10 @@ func (h *BehaviourHandler) CreateMyRequest(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusNotFound, "behaviour not found")
 		return
 	}
+	if b.ParentOnly {
+		writeError(w, http.StatusForbidden, "only a grown-up can give that one")
+		return
+	}
 	if req.Points != nil && *req.Points != b.Points {
 		writeError(w, http.StatusConflict, "the points for that behaviour just changed, check and ask again")
 		return

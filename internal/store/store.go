@@ -1244,7 +1244,7 @@ func (s *Store) ListSettings(ctx context.Context) (map[string]string, error) {
 // ListBehaviours returns the behaviour list, good ones first.
 func (s *Store) ListBehaviours(ctx context.Context) ([]model.Behaviour, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, name, points, sort_order, created_at FROM behaviours
+		`SELECT id, name, points, sort_order, parent_only, created_at FROM behaviours
 		 ORDER BY points > 0 DESC, sort_order, name`)
 	if err != nil {
 		return nil, err
@@ -1253,7 +1253,7 @@ func (s *Store) ListBehaviours(ctx context.Context) ([]model.Behaviour, error) {
 	var out []model.Behaviour
 	for rows.Next() {
 		var b model.Behaviour
-		if err := rows.Scan(&b.ID, &b.Name, &b.Points, &b.SortOrder, &b.CreatedAt); err != nil {
+		if err := rows.Scan(&b.ID, &b.Name, &b.Points, &b.SortOrder, &b.ParentOnly, &b.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, b)
@@ -1265,8 +1265,8 @@ func (s *Store) ListBehaviours(ctx context.Context) ([]model.Behaviour, error) {
 func (s *Store) GetBehaviour(ctx context.Context, id int64) (*model.Behaviour, error) {
 	b := &model.Behaviour{}
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, points, sort_order, created_at FROM behaviours WHERE id = ?`, id).
-		Scan(&b.ID, &b.Name, &b.Points, &b.SortOrder, &b.CreatedAt)
+		`SELECT id, name, points, sort_order, parent_only, created_at FROM behaviours WHERE id = ?`, id).
+		Scan(&b.ID, &b.Name, &b.Points, &b.SortOrder, &b.ParentOnly, &b.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -1278,8 +1278,8 @@ func (s *Store) GetBehaviour(ctx context.Context, id int64) (*model.Behaviour, e
 
 func (s *Store) CreateBehaviour(ctx context.Context, b *model.Behaviour) error {
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO behaviours (name, points, sort_order) VALUES (?, ?, ?)`,
-		b.Name, b.Points, b.SortOrder)
+		`INSERT INTO behaviours (name, points, sort_order, parent_only) VALUES (?, ?, ?, ?)`,
+		b.Name, b.Points, b.SortOrder, b.ParentOnly)
 	if err != nil {
 		return err
 	}
@@ -1289,8 +1289,8 @@ func (s *Store) CreateBehaviour(ctx context.Context, b *model.Behaviour) error {
 
 func (s *Store) UpdateBehaviour(ctx context.Context, b *model.Behaviour) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE behaviours SET name = ?, points = ?, sort_order = ? WHERE id = ?`,
-		b.Name, b.Points, b.SortOrder, b.ID)
+		`UPDATE behaviours SET name = ?, points = ?, sort_order = ?, parent_only = ? WHERE id = ?`,
+		b.Name, b.Points, b.SortOrder, b.ParentOnly, b.ID)
 	return err
 }
 

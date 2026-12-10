@@ -214,3 +214,12 @@ describe('optional chores', () => {
     expect(choreView(chore({ category: 'optional', points_value: 10 }), ctx).points).toBe(10);
   });
 });
+
+describe('sortChores', () => {
+  it('orders by day, then due time (none last), then name', async () => {
+    const { sortChores } = await import('./choreView');
+    const c = (date: string, title: string, due_by?: string) => ({ date, title, due_by });
+    const out = sortChores([c('2026-12-10', 'A'), c('2026-12-10', 'Zed', '08:00'), c('2026-12-10', 'Bed', '19:30'), c('2026-12-09', 'Old'), c('2026-12-10', 'Apple', '08:00')]);
+    expect(out.map(x => x.title)).toEqual(['Old', 'Apple', 'Zed', 'Bed', 'A']);
+  });
+});

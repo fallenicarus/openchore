@@ -71,6 +71,22 @@ test.describe('Chore Completion', () => {
     await expect(choreCard.locator('button[aria-label="Mark incomplete"]')).toBeVisible();
   });
 
+  test('only the tick that finishes the day gets the big celebration', async ({ page }) => {
+    const { kid, titles: [FIRST, LAST] } = await seedKid(page, 'Quickstep', [
+      { title: 'Fold Quilt', category: 'required' },
+      { title: 'Zip Lunchbox', category: 'core' },
+    ]);
+    await selectUser(page, kid.name);
+    const celebration = page.getByRole('heading', { name: 'Nailed it!' });
+
+    await cardFor(page, FIRST).locator('button[aria-label="Mark complete"]').click();
+    await expect(page.getByText('Done! +5 pts')).toBeVisible({ timeout: 5_000 });
+    await expect(celebration).toBeHidden();
+
+    await cardFor(page, LAST).locator('button[aria-label="Mark complete"]').click();
+    await expect(celebration).toBeVisible({ timeout: 5_000 });
+  });
+
   test('a photo chore can be finished without a photo, and waits for a grown-up', async ({ page }) => {
     const { kid, titles: [CHORE] } = await seedKid(page, 'NoCamera', [{ title: 'Feed the Fish', category: 'core', requires_photo: true }]);
     await selectUser(page, kid.name);

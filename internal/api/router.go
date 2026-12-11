@@ -216,6 +216,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Post("/admin/wall-ai/write", wallAI.WriteNow)
 				r.Put("/admin/wall-ai/open-today", wallAI.OpenToday)
 				r.Post("/admin/wall-ai/new", wallAI.NewOneParent)
+				r.Post("/admin/wall-ai/summary/regenerate", wallAI.RegenerateSummary)
 
 				r.Get("/admin/calendars", calendarH.List)
 				r.Post("/admin/calendars", calendarH.Create)

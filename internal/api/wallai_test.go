@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -277,5 +278,211 @@ func TestWallAI_CoachNotesWorkWithSummaryOff(t *testing.T) {
 	decodeBody(t, env.expectStatus(t, "GET", "/api/me/coach", nil, childHeaders(kid), http.StatusOK), &coach)
 	if coach["note"] != "Keep going!" {
 		t.Fatalf("coach = %q", coach["note"])
+	}
+}
+
+func TestWallAI_NewOneLimitIsAHouseholdSetting(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_fun", "joke")
+	env.setSetting(t, "wallai_new_per_day", "2")
+	for i := 0; i < 2; i++ {
+		env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusOK)
+	}
+	env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusTooManyRequests)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusOK) // parents: no limit
+
+	env.setSetting(t, "wallai_new_per_day", "0")
+	env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusTooManyRequests)
+	for _, bad := range []string{"lots", "-1", "51"} {
+		env.expectStatus(t, "PUT", "/api/admin/settings/wallai_new_per_day", map[string]string{"value": bad}, adminHeaders(), http.StatusBadRequest)
+	}
+}
+
+func wallStatus(t *testing.T, env *testEnv) map[string]any {
+	t.Helper()
+	var st map[string]any
+	decodeBody(t, env.expectStatus(t, "GET", "/api/admin/wall-ai", nil, adminHeaders(), http.StatusOK), &st)
+	return st
+}
+
+func TestWallAI_RegenerateRewritesOnlyTheSummary(t *testing.T) {
+	env, f, kid := wallEnv(t, true)
+	env.setSetting(t, "wallai_word", "false")
+	env.setSetting(t, "wallai_fun", "riddle")
+	f.set(fmt.Sprintf(`{"summary":"One.","coach":{"%d":"First note"}}`, kid), 200)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK)
+	before := getWall(t, env)
+	if before.Fun == nil {
+		t.Fatal("no riddle written")
+	}
+	if left := wallStatus(t, env)["summary_rewrites_left"]; left != float64(3) {
+		t.Fatalf("default rewrites left = %v, want 3", left)
+	}
+
+	f.set(`{"summary":"Two.","coach":{}}`, 200)
+	var res model.WallRegenerateResult
+	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, adminHeaders(), http.StatusOK), &res)
+	if res.Wall.Summary != "Two." || res.RewritesLeft != 2 {
+		t.Fatalf("regenerate = %q, %d left", res.Wall.Summary, res.RewritesLeft)
+	}
+	if res.Wall.Fun == nil || res.Wall.Fun.Text != before.Fun.Text {
+		t.Fatalf("regenerate changed the riddle: %+v", res.Wall.Fun)
+	}
+	var coach map[string]string
+	decodeBody(t, env.expectStatus(t, "GET", "/api/me/coach", nil, childHeaders(kid), http.StatusOK), &coach)
+	if coach["note"] != "First note" {
+		t.Fatalf("regenerate touched coach notes: %q", coach["note"])
+	}
+}
+
+func TestWallAI_RegenerateLimitAndRefund(t *testing.T) {
+	env, f, _ := wallEnv(t, true)
+	env.setSetting(t, "wallai_word", "false")
+	env.setSetting(t, "wallai_fun", "off")
+	env.setSetting(t, "wallai_summary_rewrites_per_day", "1")
+
+	// A failed AI call gives its slot back.
+	f.set("", http.StatusInternalServerError)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, adminHeaders(), http.StatusBadGateway)
+	if left := wallStatus(t, env)["summary_rewrites_left"]; left != float64(1) {
+		t.Fatalf("rewrites left after a failure = %v, want 1", left)
+	}
+	f.set(`{"summary":"Fresh."}`, 200)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, adminHeaders(), http.StatusOK)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, adminHeaders(), http.StatusTooManyRequests)
+	if left := wallStatus(t, env)["summary_rewrites_left"]; left != float64(0) {
+		t.Fatalf("rewrites left = %v, want 0", left)
+	}
+
+	// Raising the limit opens another; 0 means none at all.
+	env.setSetting(t, "wallai_summary_rewrites_per_day", "2")
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, adminHeaders(), http.StatusOK)
+	env.setSetting(t, "wallai_summary_rewrites_per_day", "0")
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, adminHeaders(), http.StatusTooManyRequests)
+
+	// The count starts again at the family's midnight.
+	env.setSetting(t, "wallai_summary_rewrites_per_day", "1")
+	tomorrow := time.Now().AddDate(0, 0, 1)
+	env.reports.WallAI().SetClock(func() time.Time {
+		return time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 1, 0, 0, time.Local)
+	})
+	if left := wallStatus(t, env)["summary_rewrites_left"]; left != float64(1) {
+		t.Fatalf("rewrites left after midnight = %v, want 1", left)
+	}
+}
+
+func TestWallAI_RegenerateIsForParentsWithAI(t *testing.T) {
+	env, _, kid := wallEnv(t, true)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, nil, http.StatusUnauthorized)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, childHeaders(kid), http.StatusForbidden)
+
+	off, _, _ := wallEnv(t, false)
+	off.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, adminHeaders(), http.StatusBadRequest)
+	if left := wallStatus(t, off)["summary_rewrites_left"]; left != float64(3) {
+		t.Fatalf("a refused request used a slot: %v left", left)
+	}
+}
+
+func TestWallAI_TodaysJokesAreKeptInOrderUntilMidnight(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_fun", "riddle")
+	env.setSetting(t, "wallai_reveal", "parent")
+	h := env.reports.WallAI()
+	today := time.Now()
+	h.SetClock(func() time.Time { return time.Date(today.Year(), today.Month(), today.Day(), 12, 0, 0, 0, time.Local) })
+
+	var texts []string
+	for i := 0; i < 3; i++ {
+		var out model.WallAI
+		path, hdr := "/api/wall-ai/new", map[string]string(nil)
+		if i == 2 {
+			path, hdr = "/api/admin/wall-ai/new", adminHeaders()
+		}
+		decodeBody(t, env.expectStatus(t, "POST", path, nil, hdr, http.StatusOK), &out)
+		texts = append(texts, out.Fun.Text)
+	}
+	out := getWall(t, env)
+	if len(out.FunToday) != 3 {
+		t.Fatalf("fun_today has %d, want 3: %+v", len(out.FunToday), out.FunToday)
+	}
+	for i, f := range out.FunToday {
+		if f.Text != texts[i] {
+			t.Fatalf("fun_today[%d] = %q, want %q", i, f.Text, texts[i])
+		}
+		if f.Answer != "" || !f.HasAnswer {
+			t.Fatalf("an earlier riddle's answer leaked while locked: %+v", f)
+		}
+	}
+	if out.Fun == nil || out.Fun.Text != texts[2] {
+		t.Fatalf("the newest should be current: %+v", out.Fun)
+	}
+	env.expectStatus(t, "PUT", "/api/admin/wall-ai/open-today", map[string]any{"open": true}, adminHeaders(), http.StatusOK)
+	for _, f := range getWall(t, env).FunToday {
+		if f.Answer == "" {
+			t.Fatalf("earlier riddle has no answer once opened: %+v", f)
+		}
+	}
+
+	tomorrow := today.AddDate(0, 0, 1)
+	h.SetClock(func() time.Time {
+		return time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 1, 0, 0, time.Local)
+	})
+	if out := getWall(t, env); out.Fun != nil || len(out.FunToday) != 0 {
+		t.Fatalf("yesterday's jokes still shown after midnight: %+v", out)
+	}
+	var next model.WallAI
+	decodeBody(t, env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusOK), &next)
+	if len(next.FunToday) != 1 {
+		t.Fatalf("new day's list = %+v, want one", next.FunToday)
+	}
+}
+
+func TestWallAI_SnapshotCarriesTheNewOneLimit(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_fun", "joke")
+	if w := getWall(t, env); w.NewPerDay != 5 || w.NewLeft != 5 {
+		t.Fatalf("default = %d/%d, want 5/5", w.NewLeft, w.NewPerDay)
+	}
+	env.setSetting(t, "wallai_new_per_day", "2")
+	var out model.WallAI
+	decodeBody(t, env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusOK), &out)
+	if out.NewPerDay != 2 || out.NewLeft != 1 {
+		t.Fatalf("after one = %d/%d, want 1/2", out.NewLeft, out.NewPerDay)
+	}
+	// A parent's own request doesn't use a kid slot.
+	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusOK), &out)
+	if out.NewLeft != 1 {
+		t.Fatalf("parent request used a slot: %d left", out.NewLeft)
+	}
+	env.setSetting(t, "wallai_new_per_day", "0")
+	if w := getWall(t, env); w.NewPerDay != 0 || w.NewLeft != 0 {
+		t.Fatalf("limit 0 = %d/%d, want 0/0", w.NewLeft, w.NewPerDay)
+	}
+}
+
+func TestWallAI_RefundSurvivesACancelledRequest(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_summary_rewrites_per_day", "1")
+	ctx, cancel := context.WithCancel(context.Background())
+	// The "AI" answers only after the parent's request has gone away.
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body) // lets the server notice the client hang up
+		cancel()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	defer slow.Close()
+	env.reports.SetAI(llm.New(slow.URL+"/v1", "", "test-model"))
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/admin/wall-ai/summary/regenerate", nil).WithContext(ctx)
+	env.reports.WallAI().RegenerateSummary(rec, req)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502", rec.Code)
+	}
+	if left := wallStatus(t, env)["summary_rewrites_left"]; left != float64(1) {
+		t.Fatalf("a cancelled request kept its slot: %v left, want 1", left)
 	}
 }

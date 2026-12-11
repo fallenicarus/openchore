@@ -5,8 +5,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { api, APIError } from '../../api';
-import type { WallAI } from '../../types';
-import { hasAnswer, lockOf, timeLabel } from './WallFun.data';
+import type { WallAI, WallAIStatus } from '../../types';
+import { useAuth } from '../../AuthContext';
+import { funIndex, funList, hasAnswer, lockOf, regenState, showNewOne, stepFun, timeLabel } from './WallFun.data';
 import styles from './WallFun.module.css';
 
 const REFRESH_MS = 5 * 60_000;
@@ -51,7 +52,11 @@ export function WordCard({ wall, tone, className, isolate }: CardProps & { wall:
   );
 }
 
-/** Callers give it key={fun.text}, so a different joke starts hidden again. */
+/**
+ * Callers give it key={fun.text}, so a different joke starts hidden again.
+ * ◀ ▶ step through today's earlier ones (kept on the server, the same on every
+ * screen); the newest shows by default.
+ */
 export function FunCard({ wall, onChange, tone, className, isolate, asParent }: CardProps & {
   wall: WallAI;
   onChange: (next: WallAI) => void;
@@ -59,8 +64,16 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
   asParent?: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const fun = wall.fun;
+  const list = funList(wall);
+  const [picked, setPicked] = useState<number | null>(null);
+  const at = funIndex(picked, list.length);
+  const fun = at >= 0 ? list[at] : undefined;
   const [shown, setShown] = useState(false);
+  const step = (by: -1 | 1) => {
+    const next = stepFun(at, by, list.length);
+    setPicked(next === list.length - 1 ? null : next);
+    setShown(false);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -85,7 +98,20 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
 
   return (
     <section className={clsx(styles.card, styles[tone], className)} aria-labelledby="wall-fun" onClick={isolate ? stop : undefined}>
-      <h2 id="wall-fun" className={styles.label}>{title}</h2>
+      <div className={styles.funHead}>
+        <h2 id="wall-fun" className={styles.label}>{title}</h2>
+        {list.length > 1 && (
+          <div className={styles.stepper}>
+            <button type="button" className={styles.arrow} disabled={at <= 0} onClick={() => step(-1)} aria-label={t('wall.fun.earlier')}>
+              <span aria-hidden>◀</span>
+            </button>
+            <span className={styles.position} aria-live="polite">{t('wall.fun.position', { n: at + 1, total: list.length })}</span>
+            <button type="button" className={styles.arrow} disabled={at >= list.length - 1} onClick={() => step(1)} aria-label={t('wall.fun.later')}>
+              <span aria-hidden>▶</span>
+            </button>
+          </div>
+        )}
+      </div>
       <p className={styles.funText}>{fun.text}</p>
       {shown && !lock && answer && <p className={styles.answer} role="status"><span className={styles.visuallyHidden}>{answerLabel}: </span>{answer}</p>}
       <div className={styles.buttons}>
@@ -100,7 +126,7 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
             {lock ? t('wall.fun.locked') : shown ? t('wall.fun.hide') : fun.kind === 'riddle' ? t('wall.fun.showAnswer') : t('wall.fun.showPunchline')}
           </button>
         )}
-        <button type="button" className={styles.btn} disabled={busy} onClick={another}>{t('wall.fun.newOne')}</button>
+        {showNewOne(wall, !!asParent) && <button type="button" className={styles.btn} disabled={busy} onClick={another}>{t('wall.fun.newOne')}</button>}
       </div>
       {lock && holdsAnswer && (
         <p className={styles.note}>
@@ -109,5 +135,59 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
       )}
       {error && <p className={styles.note} role="alert">{error}</p>}
     </section>
+  );
+}
+
+/**
+ * Regenerate under the wall note: only for a signed-in parent, and only while
+ * AI is set up and the household allows rewrites (Manage → Settings → Wall AI).
+ * Rewrites the note alone; the word and joke stay.
+ */
+export function RegenerateSummary({ day, onChange, className }: { day?: string; onChange: (next: WallAI) => void; className?: string }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const isParent = user?.role === 'admin';
+  const [status, setStatus] = useState<WallAIStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isParent) { setStatus(null); return; }
+    let alive = true;
+    api.wallAI.status().then((s) => { if (alive) setStatus(s); }).catch(() => {});
+    return () => { alive = false; };
+  }, [isParent, day]); // a new family day brings a fresh count
+
+  const state = isParent ? regenState(status) : { show: false as const };
+  if (!state.show) return null;
+  const left = state.left;
+
+  const run = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api.wallAI.regenerateSummary();
+      onChange(r.wall);
+      setStatus((s) => (s ? { ...s, summary_rewrites_left: r.rewrites_left } : s));
+    } catch (err) {
+      if (err instanceof APIError && err.status === 429) {
+        setStatus((s) => (s ? { ...s, summary_rewrites_left: 0 } : s));
+        setError(t('wall.regenerateNone'));
+      } else {
+        setError(err instanceof APIError && err.message ? err.message : t('wall.regenerateFailed'));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={clsx(styles.regen, className)} onClick={stop}>
+      <button type="button" className={styles.btn} disabled={busy || left <= 0} onClick={run} data-testid="wall-regenerate">
+        {busy ? t('wall.regenerating') : left > 0 ? t('wall.regenerate', { count: left }) : t('wall.regenerateNone')}
+      </button>
+      {error && <p className={styles.note} role="alert">{error}</p>}
+    </div>
   );
 }

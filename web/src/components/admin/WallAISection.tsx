@@ -9,14 +9,17 @@ import { Icon } from '../../design';
 import { FormMessage, type Msg } from './FormMessage';
 import ui from './ui.module.css';
 
-const KEYS = ['wallai_summary', 'wallai_coach', 'wallai_word', 'wallai_titles', 'wallai_time', 'wallai_fun', 'wallai_reveal', 'wallai_reveal_time'] as const;
+const KEYS = ['wallai_summary', 'wallai_coach', 'wallai_word', 'wallai_titles', 'wallai_time', 'wallai_fun', 'wallai_reveal', 'wallai_reveal_time', 'wallai_summary_rewrites_per_day', 'wallai_new_per_day'] as const;
 type Key = (typeof KEYS)[number];
 type Values = Record<Key, string>;
 
 const DEFAULTS: Values = {
   wallai_summary: 'true', wallai_coach: 'true', wallai_word: 'true', wallai_titles: 'false',
   wallai_time: '06:30', wallai_fun: 'alternate', wallai_reveal: 'anytime', wallai_reveal_time: '16:00',
+  wallai_summary_rewrites_per_day: '3', wallai_new_per_day: '5',
 };
+/** The most either daily limit can be set to (the server agrees). */
+const MAX_PER_DAY = 50;
 
 export const WallAISection: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -79,6 +82,25 @@ export const WallAISection: React.FC = () => {
     </div>
   );
 
+  const countField = (key: Key, label: string, help: string) => (
+    <div className={ui.field}>
+      <label className={ui.label} htmlFor={`wallai-${key}`}>{label}</label>
+      <input id={`wallai-${key}`} type="number" inputMode="numeric" min={0} max={MAX_PER_DAY} step={1} className={ui.input} style={{ maxWidth: '7rem' }}
+        defaultValue={values[key]}
+        onBlur={(e) => {
+          const v = e.target.value.trim();
+          const n = Number(v);
+          if (v === '' || !Number.isInteger(n) || n < 0 || n > MAX_PER_DAY) {
+            e.target.value = values[key];
+            setMessage({ type: 'error', text: k('countInvalid', { max: MAX_PER_DAY }) });
+            return;
+          }
+          if (String(n) !== values[key]) save(key, String(n)).then(loadStatus);
+        }} />
+      <span className={ui.help}>{help}</span>
+    </div>
+  );
+
   const writeNow = async () => {
     setWriting(true);
     setMessage(null);
@@ -126,6 +148,8 @@ export const WallAISection: React.FC = () => {
         </span>
       </div>
 
+      {values.wallai_summary !== 'false' && countField('wallai_summary_rewrites_per_day', k('rewritesPerDay'), k('rewritesPerDayHelp'))}
+
       {flag('wallai_word', k('word'), k('wordHelp'))}
       {choice('wallai_fun', k('funLegend'), ['joke', 'riddle', 'alternate', 'off'], 'fun')}
       {values.wallai_fun !== 'off' && (
@@ -140,7 +164,7 @@ export const WallAISection: React.FC = () => {
               </label>
             </div>
           )}
-          <p className={ui.help}>{k('newOneHelp')}</p>
+          {countField('wallai_new_per_day', k('newPerDay'), k('newOneHelp'))}
         </>
       )}
       <FormMessage msg={message} />

@@ -26,20 +26,26 @@ import (
 // are simply not shown; the word and the joke or riddle fall back to a
 // bundled list.
 const (
-	settingWallSummary     = "wallai_summary"     // "false" turns off; default on
-	settingWallCoach       = "wallai_coach"       // same
-	settingWallWord        = "wallai_word"        // same
-	settingWallTitles      = "wallai_titles"      // "true" sends event titles; default off
-	settingWallTime        = "wallai_time"        // "HH:MM", default 06:30
-	settingWallFun         = "wallai_fun"         // joke | riddle | alternate | off
-	settingWallReveal      = "wallai_reveal"      // anytime | time | parent
-	settingWallRevealTime  = "wallai_reveal_time" // "HH:MM", default 16:00
-	settingWallRevealOpen  = "wallai_reveal_open" // a date: answers open for that day (parent mode)
-	settingWallAttemptDay  = "wallai_attempt_day" // last day the scheduled run was tried
-	settingWallNewCount    = "wallai_new_count"   // "date:n" New-one requests by kids
+	settingWallSummary     = "wallai_summary"                  // "false" turns off; default on
+	settingWallCoach       = "wallai_coach"                    // same
+	settingWallWord        = "wallai_word"                     // same
+	settingWallTitles      = "wallai_titles"                   // "true" sends event titles; default off
+	settingWallTime        = "wallai_time"                     // "HH:MM", default 06:30
+	settingWallFun         = "wallai_fun"                      // joke | riddle | alternate | off
+	settingWallReveal      = "wallai_reveal"                   // anytime | time | parent
+	settingWallRevealTime  = "wallai_reveal_time"              // "HH:MM", default 16:00
+	settingWallRevealOpen  = "wallai_reveal_open"              // a date: answers open for that day (parent mode)
+	settingWallAttemptDay  = "wallai_attempt_day"              // last day the scheduled run was tried
+	settingWallNewCount    = "wallai_new_count"                // "date:n" New-one requests by kids
+	settingWallNewPerDay   = "wallai_new_per_day"              // kids' New-one limit, default 5
+	settingWallRewrites    = "wallai_summary_rewrites_per_day" // parents' Regenerate limit, default 3
+	settingWallRewriteUsed = "wallai_summary_rewrite_count"    // "date:n" Regenerate requests
 	defaultWallTime        = "06:30"
 	defaultWallRevealTime  = "16:00"
-	maxKidNewPerDay        = 5
+	defaultKidNewPerDay    = 5
+	defaultRewritesPerDay  = 3
+	maxWallDailyLimit      = 50 // the most either limit can be set to
+	maxFunToday            = 50 // the most of today's jokes and riddles kept for ◀ ▶
 	wallHistoryForPrompt   = 60
 	wallFallbackSource     = "bundled"
 	wallAISource           = "ai"
@@ -47,6 +53,7 @@ const (
 	wallKindCoach          = "coach"
 	wallKindWord           = "word"
 	wallKindFun            = "fun"
+	wallKindFunToday       = "fun_today" // today's jokes and riddles, oldest first
 	wallRunTimeout         = 3 * time.Minute
 	wallDailyRetentionDays = 10
 )
@@ -58,7 +65,7 @@ type WallAIHandler struct {
 	now      func() time.Time
 
 	mu    sync.Mutex // one generation at a time: each is a paid request
-	capMu sync.Mutex // guards the daily New-one count
+	capMu sync.Mutex // guards the daily New-one and Regenerate counts
 	lists *wallfun.Lists
 }
 
@@ -72,6 +79,9 @@ func NewWallAIHandler(s *store.Store, ai *AIServices, cal *calendar.Service) *Wa
 	h.lists = l
 	return h
 }
+
+// SetClock replaces the handler's clock (tests).
+func (h *WallAIHandler) SetClock(now func() time.Time) { h.now = now }
 
 func (h *WallAIHandler) on(ctx context.Context, key string) bool {
 	v, _ := h.store.GetSetting(ctx, key)
@@ -148,6 +158,8 @@ func (h *WallAIHandler) snapshot(ctx context.Context, now time.Time) model.WallA
 	day := now.Format(model.DateFormat)
 	open, mode, opensAt := h.reveal(ctx, now)
 	out := model.WallAI{Day: day, RevealOpen: open, RevealMode: mode, OpensAt: opensAt}
+	out.NewPerDay = h.dailyLimit(ctx, settingWallNewPerDay, defaultKidNewPerDay)
+	out.NewLeft = max(0, out.NewPerDay-h.dayCount(ctx, settingWallNewCount, day))
 	if h.on(ctx, settingWallSummary) {
 		if row, ok, _ := h.store.GetWallDaily(ctx, wallKindSummary, "", day); ok {
 			out.Summary = row.Payload
@@ -165,18 +177,46 @@ func (h *WallAIHandler) snapshot(ctx context.Context, now time.Time) model.WallA
 		if row, ok, _ := h.store.GetWallDaily(ctx, wallKindFun, "", day); ok {
 			var f model.WallFun
 			if json.Unmarshal([]byte(row.Payload), &f) == nil && f.Text != "" {
-				if f.Kind == "joke" && f.Answer == "" {
-					f.Text, f.Answer = splitJoke(f.Text)
+				list := h.funToday(ctx, day)
+				// A day written before the list was kept has only its current one.
+				if n := len(list); n == 0 || list[n-1].Kind != f.Kind || list[n-1].Text != f.Text {
+					list = append(list, f)
 				}
-				f.HasAnswer = f.Answer != ""
-				if !open {
-					f.Answer = "" // locked: the answer never leaves the server
+				for _, item := range list {
+					out.FunToday = append(out.FunToday, prepFun(item, open))
 				}
-				out.Fun = &f
+				cur := out.FunToday[len(out.FunToday)-1]
+				out.Fun = &cur
 			}
 		}
 	}
 	return out
+}
+
+// prepFun splits a joke's punchline off and, while answers are locked,
+// leaves the answer out: it never leaves the server.
+func prepFun(f model.WallFun, open bool) model.WallFun {
+	if f.Kind == "joke" && f.Answer == "" {
+		f.Text, f.Answer = splitJoke(f.Text)
+	}
+	f.HasAnswer = f.Answer != ""
+	if !open {
+		f.Answer = ""
+	}
+	return f
+}
+
+// funToday is the day's jokes and riddles so far, oldest first.
+func (h *WallAIHandler) funToday(ctx context.Context, day string) []model.WallFun {
+	row, ok, _ := h.store.GetWallDaily(ctx, wallKindFunToday, "", day)
+	if !ok {
+		return nil
+	}
+	var list []model.WallFun
+	if json.Unmarshal([]byte(row.Payload), &list) != nil {
+		return nil
+	}
+	return list
 }
 
 // splitJoke separates a question-and-answer joke into its setup and its
@@ -221,6 +261,8 @@ func (h *WallAIHandler) Status(w http.ResponseWriter, r *http.Request) {
 		st["summary_written_at"] = row.CreatedAt
 		st["summary_tokens"] = row.Tokens
 	}
+	st["summary_rewrites_per_day"] = h.dailyLimit(ctx, settingWallRewrites, defaultRewritesPerDay)
+	st["summary_rewrites_left"] = h.rewritesLeft(ctx, day)
 	writeJSON(w, http.StatusOK, st)
 }
 
@@ -513,12 +555,35 @@ func (h *WallAIHandler) saveFun(ctx context.Context, day string, f *model.WallFu
 	if f == nil {
 		return "failed"
 	}
+	list := h.funToday(ctx, day)
+	if len(list) == 0 {
+		// Keep the one shown before the list existed (a day written by an
+		// older version), so it doesn't vanish from ◀.
+		if row, ok, _ := h.store.GetWallDaily(ctx, wallKindFun, "", day); ok {
+			var prev model.WallFun
+			if json.Unmarshal([]byte(row.Payload), &prev) == nil && prev.Text != "" {
+				list = append(list, prev)
+			}
+		}
+	}
 	b, _ := json.Marshal(f)
 	if err := h.store.PutWallDaily(ctx, wallKindFun, "", day, string(b), source, tokens); err != nil {
 		return "failed"
 	}
 	_, _ = h.store.AddWallHistory(ctx, f.Kind, f.Text, day)
+	h.putFunToday(ctx, day, append(list, *f))
 	return source
+}
+
+// putFunToday saves the day's jokes and riddles, so the wall can step back
+// through them. The row is keyed by day: a new list starts at the family's
+// midnight, and old ones are pruned with the rest of wall_daily.
+func (h *WallAIHandler) putFunToday(ctx context.Context, day string, list []model.WallFun) {
+	if len(list) > maxFunToday {
+		list = list[len(list)-maxFunToday:]
+	}
+	b, _ := json.Marshal(list)
+	_ = h.store.PutWallDaily(ctx, wallKindFunToday, "", day, string(b), wallFallbackSource, 0)
 }
 
 // bundledWord picks a word not shown before, starting over if all were.
@@ -630,8 +695,9 @@ func (h *WallAIHandler) writeFunOnly(ctx context.Context, day, kind string) (str
 	return h.writeFun(ctx, h.ai.AI(), day, false, kind)
 }
 
-func (h *WallAIHandler) newCount(ctx context.Context, day string) int {
-	v, _ := h.store.GetSetting(ctx, settingWallNewCount)
+// dayCount reads a "date:n" counter; it is 0 on any other day.
+func (h *WallAIHandler) dayCount(ctx context.Context, key, day string) int {
+	v, _ := h.store.GetSetting(ctx, key)
 	d, n, ok := strings.Cut(v, ":")
 	if !ok || d != day {
 		return 0
@@ -640,23 +706,94 @@ func (h *WallAIHandler) newCount(ctx context.Context, day string) int {
 	return c
 }
 
-// reserveNew takes one of the day's New-one slots, if any are left.
-func (h *WallAIHandler) reserveNew(ctx context.Context, day string) bool {
+// dailyLimit reads a per-day limit setting (0 to maxWallDailyLimit).
+func (h *WallAIHandler) dailyLimit(ctx context.Context, key string, def int) int {
+	v, _ := h.store.GetSetting(ctx, key)
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 0 {
+		return def
+	}
+	return min(n, maxWallDailyLimit)
+}
+
+// reserve takes one of the day's slots on a counter, if any are left.
+func (h *WallAIHandler) reserve(ctx context.Context, key, day string, limit int) bool {
 	h.capMu.Lock()
 	defer h.capMu.Unlock()
-	n := h.newCount(ctx, day)
-	if n >= maxKidNewPerDay {
+	n := h.dayCount(ctx, key, day)
+	if n >= limit {
 		return false
 	}
-	return h.store.SetSetting(ctx, settingWallNewCount, fmt.Sprintf("%s:%d", day, n+1)) == nil
+	return h.store.SetSetting(ctx, key, fmt.Sprintf("%s:%d", day, n+1)) == nil
+}
+
+// refund gives a slot back after the request it was taken for failed.
+func (h *WallAIHandler) refund(ctx context.Context, key, day string) {
+	// The request may have been cancelled (client gone, timeout) by the time
+	// it failed; the slot must still come back.
+	ctx = context.WithoutCancel(ctx)
+	h.capMu.Lock()
+	defer h.capMu.Unlock()
+	if n := h.dayCount(ctx, key, day); n > 0 {
+		_ = h.store.SetSetting(ctx, key, fmt.Sprintf("%s:%d", day, n-1))
+	}
+}
+
+// reserveNew takes one of the day's New-one slots, if any are left.
+func (h *WallAIHandler) reserveNew(ctx context.Context, day string) bool {
+	return h.reserve(ctx, settingWallNewCount, day, h.dailyLimit(ctx, settingWallNewPerDay, defaultKidNewPerDay))
 }
 
 func (h *WallAIHandler) refundNew(ctx context.Context, day string) {
-	h.capMu.Lock()
-	defer h.capMu.Unlock()
-	if n := h.newCount(ctx, day); n > 0 {
-		_ = h.store.SetSetting(ctx, settingWallNewCount, fmt.Sprintf("%s:%d", day, n-1))
+	h.refund(ctx, settingWallNewCount, day)
+}
+
+// ---- Regenerate (parents) ----
+
+func (h *WallAIHandler) rewritesLeft(ctx context.Context, day string) int {
+	limit := h.dailyLimit(ctx, settingWallRewrites, defaultRewritesPerDay)
+	return max(0, limit-h.dayCount(ctx, settingWallRewriteUsed, day))
+}
+
+// RegenerateSummary rewrites today's wall note only (not the coach notes,
+// word or joke). Parents only, and limited per day by a household setting.
+func (h *WallAIHandler) RegenerateSummary(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), wallRunTimeout)
+	defer cancel()
+	now := h.now()
+	day := now.Format(model.DateFormat)
+	if !h.on(ctx, settingWallSummary) {
+		writeError(w, http.StatusBadRequest, "the daily wall note is switched off")
+		return
 	}
+	ai := h.ai.AI()
+	if ai == nil {
+		writeError(w, http.StatusBadRequest, "no AI connection is set up")
+		return
+	}
+	// The slot is taken before the paid call and given back if it fails.
+	if !h.reserve(ctx, settingWallRewriteUsed, day, h.dailyLimit(ctx, settingWallRewrites, defaultRewritesPerDay)) {
+		writeError(w, http.StatusTooManyRequests, "No rewrites left today. The note can be rewritten again tomorrow.")
+		return
+	}
+	if !h.mu.TryLock() {
+		h.refund(ctx, settingWallRewriteUsed, day)
+		writeError(w, http.StatusConflict, "Busy writing today's text. Try again in a minute.")
+		return
+	}
+	defer h.mu.Unlock()
+	switch res, _ := h.writeNotes(ctx, ai, now, true, false); res {
+	case "written":
+	case "no_people":
+		h.refund(ctx, settingWallRewriteUsed, day)
+		writeError(w, http.StatusBadRequest, "Nobody has chores today, so there is nothing to write about.")
+		return
+	default:
+		h.refund(ctx, settingWallRewriteUsed, day)
+		writeError(w, http.StatusBadGateway, "The AI couldn't rewrite the note. Try again in a minute.")
+		return
+	}
+	writeJSON(w, http.StatusOK, model.WallRegenerateResult{Wall: h.snapshot(ctx, now), RewritesLeft: h.rewritesLeft(ctx, day)})
 }
 
 // ---- schedule ----

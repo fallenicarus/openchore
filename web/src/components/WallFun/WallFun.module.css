@@ -42,3 +42,26 @@
 .photo .note { color: #cfd8ee; }
 .plain .note { color: var(--ink-muted); }
 .visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ◀ ▶ through today's jokes and riddles: big enough for a finger on a wall tablet. */
+.funHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.stepper { display: flex; align-items: center; gap: 6px; }
+.arrow {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.arrow:focus-visible { outline: 3px solid #ffd479; outline-offset: 2px; }
+.arrow:disabled { cursor: default; opacity: 0.35; }
+.position { font-size: 14px; font-variant-numeric: tabular-nums; min-width: 4ch; text-align: center; }
+.photo .position { color: #cfd8ee; }
+.plain .position { color: var(--ink-muted); }
+.regen { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-1); color: #fff; }

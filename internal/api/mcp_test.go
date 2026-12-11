@@ -628,7 +628,8 @@ func TestMCPCoversAPI(t *testing.T) {
 		"GET /wall-ai": "the wall display's daily text", "POST /wall-ai/new": "the wall display's New one button",
 		"GET /me/coach": "the coach note on a person's own screen", "GET /admin/wall-ai": "settings page status",
 		"POST /admin/wall-ai/write": "settings page button (paid AI call)", "POST /admin/wall-ai/new": "settings page button (paid AI call)",
-		"PUT /admin/wall-ai/open-today": "settings page checkbox",
+		"PUT /admin/wall-ai/open-today":          "settings page checkbox",
+		"POST /admin/wall-ai/summary/regenerate": "the wall's Regenerate button for a parent (paid AI call)",
 		// The MCP endpoint itself.
 		"POST /mcp": "self", "GET /mcp": "self", "PUT /mcp": "self", "DELETE /mcp": "self", "PATCH /mcp": "self",
 		"HEAD /mcp": "self", "OPTIONS /mcp": "self", "CONNECT /mcp": "self", "TRACE /mcp": "self", "QUERY /mcp": "self",

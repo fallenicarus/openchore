@@ -374,8 +374,13 @@ func (f *Service) Snapshot(ctx context.Context, linkID int64) (*model.FriendSnap
 			if err != nil {
 				return nil, err
 			}
-			pet.ShowToday(p, chores, yesterday, u.Paused)
-			pet.Describe(p, yesterday, pet.CaughtUp(chores))
+			// Under the New rules health is given as chores are ticked, so
+			// there's no preview of tonight, and nothing hides.
+			isNew := pet.Rules(ctx, f.store).IsNew()
+			if !isNew {
+				pet.ShowToday(p, chores, yesterday, u.Paused)
+			}
+			pet.Describe(p, yesterday, isNew || pet.CaughtUp(chores))
 			acc := p.Accessory
 			if strings.HasPrefix(acc, "img:") {
 				acc = "" // drawn accessories are pictures on this server; not sent

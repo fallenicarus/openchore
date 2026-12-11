@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"slices"
@@ -287,19 +288,23 @@ func lookOf(p *model.Pet) model.PetLook {
 		Sprite: p.Sprite, SpriteFrames: p.SpriteFrames, SpriteApproved: p.SpriteApproved, Character: p.Character}
 }
 
-// sameGroup reports whether two joy item kinds change the same part of the
-// look (species and coat, or the picture shown).
-func sameGroup(a, b string) bool {
-	group := func(k string) int {
-		switch k {
-		case model.PetJoyKindCoat, model.PetJoyKindAnimal:
-			return 1
-		case model.PetJoyKindCharacter, model.PetJoyKindPicture:
-			return 2
-		}
-		return 0
+// inherits reports whether a new joy item of kind next takes over an
+// earlier one of kind prev that is still showing: it changes the same part
+// of the look, so when it expires the animal should go back to what was
+// there before both. A new animal covers an earlier coat or animal; a coat
+// only an earlier coat (a coat on a free animal is undone on its own, and
+// the animal's own expiry still puts the old animal back); a character or
+// picture covers either.
+func inherits(prev, next string) bool {
+	switch next {
+	case model.PetJoyKindCoat:
+		return prev == model.PetJoyKindCoat
+	case model.PetJoyKindAnimal:
+		return prev == model.PetJoyKindCoat || prev == model.PetJoyKindAnimal
+	case model.PetJoyKindCharacter, model.PetJoyKindPicture:
+		return prev == model.PetJoyKindCharacter || prev == model.PetJoyKindPicture
 	}
-	return group(a) != 0 && group(a) == group(b)
+	return false
 }
 
 // inEffect reports whether an earlier joy item is what the animal shows now.
@@ -330,11 +335,31 @@ func (h *PetHandler) giveJoyItem(ctx context.Context, p *model.Pet, it *model.Pe
 		return err
 	}
 	for _, old := range active {
-		if sameGroup(old.Kind, it.Kind) && inEffect(p, old) {
+		if !inherits(old.Kind, it.Kind) || !inEffect(p, old) {
+			continue
+		}
+		switch {
+		case old.ExpiresAt != nil:
+			// An expiring item is taken over: the new one goes back to
+			// the look from before both.
+			won, err := h.store.MarkPetJoyItemReverted(ctx, old.ID, h.now())
+			if err != nil {
+				return err
+			}
+			if !won {
+				// The nightly check is putting it back right now.
+				return errors.New("free item expiring meanwhile; try again")
+			}
 			it.Replaced = old.Replaced
+		case it.ExpiresAt == nil:
+			// A forever item replaced by another forever item is gone.
 			if _, err := h.store.MarkPetJoyItemReverted(ctx, old.ID, h.now()); err != nil {
 				return err
 			}
+		default:
+			// A forever item covered by an expiring one comes back when
+			// that one expires (it.Replaced is the current look), so it
+			// stays on the books and its picture is kept.
 		}
 	}
 	var cleanup []string // picture files that may no longer be needed

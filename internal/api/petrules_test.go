@@ -456,15 +456,16 @@ func TestNewRulesTreatPlayCostJoy(t *testing.T) {
 	if b := env.balance(t, kid); b != 100 {
 		t.Fatalf("treat/play cost points: balance %d", b)
 	}
-	// Play is still refused when very sick or hiding; nothing is spent.
+	// Play is still refused when very sick; nothing is spent.
 	env.setPet(t, `joy = 90, health = 10`)
-	env.expectStatus(t, "POST", play, nil, childHeaders(kid), http.StatusUnprocessableEntity).Body.Close()
-	env.setPet(t, `health = 80, last_missed_date = ?`, dayOffset(-1))
-	env.createScheduledChore(t, "Not done", kid, nil)
 	env.expectStatus(t, "POST", play, nil, childHeaders(kid), http.StatusUnprocessableEntity).Body.Close()
 	if _, _, j := env.meters(t, kid); j != 90 {
 		t.Fatalf("refused play spent joy: %d", j)
 	}
+	// Nothing hides under New, so a stale missed day doesn't block play.
+	env.setPet(t, `health = 80, last_missed_date = ?`, dayOffset(-1))
+	env.createScheduledChore(t, "Not done", kid, nil)
+	env.expectStatus(t, "POST", play, nil, childHeaders(kid), http.StatusCreated).Body.Close()
 }
 
 func TestNewRulesFeedGiftPlaydateRefused(t *testing.T) {
@@ -487,5 +488,107 @@ func TestNewRulesFeedGiftPlaydateRefused(t *testing.T) {
 	}
 	if b := env.balance(t, kid); b != 100 {
 		t.Fatalf("refused care cost points: %d", b)
+	}
+}
+
+// Switching to New clears a Classic "hiding": nothing hides under New, so an
+// animal that missed chores yesterday comes straight out (and can play),
+// and the New nightly check never makes it hide again.
+func TestNewRulesSwitchClearsHiding(t *testing.T) {
+	env := setupTest(t)
+	env.createAdmin(t)
+	kid := env.createChild(t, "Kid")
+	env.enablePets(t)
+	env.expectStatus(t, "POST", "/api/me/pet", map[string]any{"name": "Daisy", "species": "cow"}, childHeaders(kid), http.StatusCreated).Body.Close()
+	env.createScheduledChore(t, "Make bed", kid, nil) // today's chore, not done
+	env.setPet(t, `last_missed_date = ?, joy = 90`, dayOffset(-1))
+	if p := env.myPet(t, kid); p["hiding"] != true {
+		t.Fatalf("Classic should hide after a missed day: %v", p)
+	}
+
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"ruleset": "new"}, adminHeaders(), http.StatusOK).Body.Close()
+	p := env.myPet(t, kid)
+	if p["hiding"] == true || p["mood"] == "hiding" || p["can_play"] != true {
+		t.Fatalf("still hiding under New: %v", p)
+	}
+	var missed *string
+	env.db.QueryRow(`SELECT last_missed_date FROM pets`).Scan(&missed)
+	if missed != nil {
+		t.Fatalf("last_missed_date kept: %v", *missed)
+	}
+	// Play (paid with joy) isn't refused for hiding.
+	env.expectStatus(t, "POST", fmt.Sprintf("/api/rewards/%d/redeem", env.petRewardID(t, kid, "play")), nil, childHeaders(kid), http.StatusCreated).Body.Close()
+
+	// A Classic missed day written by a check that raced the switch is
+	// ignored on the farm and cleared by the next New night.
+	env.setPet(t, `last_missed_date = ?, last_day_checked = ?`, dayOffset(-1), dayOffset(-2))
+	if p := env.myPet(t, kid); p["hiding"] == true {
+		t.Fatalf("hiding under New: %v", p)
+	}
+	newChecker(env).CheckAt(context.Background(), time.Now())
+	env.db.QueryRow(`SELECT last_missed_date FROM pets`).Scan(&missed)
+	if missed != nil {
+		t.Fatalf("New night left last_missed_date: %v", *missed)
+	}
+	if p := env.myPet(t, kid); p["hiding"] == true {
+		t.Fatalf("hiding after a New night: %v", p)
+	}
+}
+
+// A free item is never skipped over when it expires: an expiring pick over
+// a forever one goes back to the forever one (whose picture is kept), and a
+// coat picked on a free animal is undone without stopping the animal from
+// going back.
+func TestNewRulesStackedJoyItems(t *testing.T) {
+	all := []string{"hats", "glasses", "bandana", "flower_crown", "coat", "character", "animal", "picture"}
+	env, kid := newRulesEnv(t, map[string]any{"joy_item_days": 0, "free_joy_items": all})
+	ctx := context.Background()
+	later := time.Now().AddDate(0, 0, 2)
+	expire := func() {
+		t.Helper()
+		env.setPet(t, `last_day_checked = ?`, later.AddDate(0, 0, -1).Format(model.DateFormat))
+		newChecker(env).CheckAt(ctx, later)
+	}
+	setDays := func(n int) {
+		env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"new_rules": map[string]any{"joy_item_days": n}}, adminHeaders(), http.StatusOK).Body.Close()
+	}
+	colors := model.PetColors["cow"]
+
+	// Forever coat, then an expiring coat: expiry puts the forever coat back.
+	env.pickNow(t, kid, map[string]any{"choice": "coat", "color": colors[1]})
+	setDays(1)
+	env.pickNow(t, kid, map[string]any{"choice": "coat", "color": colors[2]})
+	expire()
+	if p := env.myPet(t, kid); p["color"] != colors[1] {
+		t.Fatalf("expiring coat over a forever one went back to %v, want %s", p["color"], colors[1])
+	}
+
+	// Forever character, then an expiring picture: the character's file is
+	// kept and it comes back.
+	setDays(0)
+	dragon := env.pickNow(t, kid, map[string]any{"choice": "character", "item": "dragon"})["sprite"].(string)
+	t.Cleanup(func() { os.Remove(petFile(dragon)) })
+	setDays(1)
+	free := env.pickNow(t, kid, map[string]any{"choice": "picture", "image": spritePNG(t, 48, 48, false, 1)})["sprite"].(string)
+	t.Cleanup(func() { os.Remove(petFile(free)) })
+	if !exists(petFile(dragon)) {
+		t.Fatal("forever character's picture deleted while an expiring picture covers it")
+	}
+	expire()
+	if p := env.myPet(t, kid); p["sprite"] != dragon || p["character"] != "dragon" || !exists(petFile(dragon)) || exists(petFile(free)) {
+		t.Fatalf("after the picture expired: %v (dragon file %v, free file %v)", p, exists(petFile(dragon)), exists(petFile(free)))
+	}
+	env.expectStatus(t, "PATCH", "/api/me/pet", map[string]any{"sprite": ""}, childHeaders(kid), http.StatusOK).Body.Close()
+
+	// Expiring animal, then an expiring coat on it: both go back.
+	env.pickNow(t, kid, map[string]any{"choice": "animal", "species": "dog"})
+	dogCoat := model.PetColors["dog"][1]
+	env.pickNow(t, kid, map[string]any{"choice": "coat", "color": dogCoat})
+	if p := env.myPet(t, kid); p["species"] != "dog" || p["color"] != dogCoat {
+		t.Fatalf("dog coat: %v", p)
+	}
+	expire()
+	if p := env.myPet(t, kid); p["species"] != "cow" || p["color"] != colors[1] {
+		t.Fatalf("animal + coat expiry: %v, want cow %s", p, colors[1])
 	}
 }

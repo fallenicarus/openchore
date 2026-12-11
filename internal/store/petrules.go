@@ -68,6 +68,13 @@ func (s *Store) SetPetRules(ctx context.Context, ruleset string, rules *model.Pe
 	if err := set(SettingPetRuleset, ruleset); err != nil {
 		return err
 	}
+	// Nothing hides under New: a missed day the Classic check recorded
+	// would otherwise keep an animal hiding for the rest of today.
+	if ruleset == model.PetRulesetNew {
+		if _, err := tx.ExecContext(ctx, `UPDATE pets SET last_missed_date = NULL WHERE last_missed_date IS NOT NULL`); err != nil {
+			return err
+		}
+	}
 	if rules != nil {
 		b, err := json.Marshal(rules)
 		if err != nil {
@@ -120,6 +127,18 @@ func (s *Store) ApplyPetGrant(ctx context.Context, completionID, userID int64, h
 	}
 	if err != sql.ErrNoRows {
 		return nil, false, err
+	}
+	// Only a live completion that is done or waiting for a grown-up gives
+	// anything: an un-tick or rejection that got in first wins.
+	var live bool
+	err = tx.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM chore_completions WHERE id = ? AND uncompleted_at IS NULL AND status IN ('approved', 'pending'))`,
+		completionID).Scan(&live)
+	if err != nil {
+		return nil, false, err
+	}
+	if !live {
+		return nil, false, nil
 	}
 	var petID int64
 	var h, f int
@@ -288,7 +307,8 @@ func (s *Store) SetPetJoyPickPending(ctx context.Context, petID int64, pending b
 // changes on top of whatever the animal holds now, so health and food a
 // chore gave meanwhile (ApplyPetGrant) aren't lost. The last_day_checked
 // guard makes a concurrent or repeated run a no-op. Nothing can die under
-// New, so the sick-night count is cleared. reached marks that joy just hit
+// New, so the sick-night count is cleared, and nothing hides, so a missed
+// day is cleared too. reached marks that joy just hit
 // 100 (a free pick is now pending); while a pick is pending joy is left as
 // it is. It reports whether this call wrote.
 func (s *Store) SavePetNewDay(ctx context.Context, petID int64, prevDayChecked, dayChecked string, dHealth, dFood, dJoy int, reached bool) (bool, error) {
@@ -298,7 +318,7 @@ func (s *Store) SavePetNewDay(ctx context.Context, petID int64, prevDayChecked, 
 			fullness = MAX(0, MIN(100, fullness + ?)),
 			joy = CASE WHEN joy_pick_pending = 1 THEN joy ELSE MAX(0, MIN(100, joy + ?)) END,
 			joy_pick_pending = CASE WHEN ? THEN 1 ELSE joy_pick_pending END,
-			last_day_checked = ?, sick_days = 0
+			last_day_checked = ?, sick_days = 0, last_missed_date = NULL
 		 WHERE id = ? AND last_day_checked = ?`,
 		dHealth, dFood, dJoy, reached, dayChecked, petID, prevDayChecked)
 	if err != nil {
@@ -430,12 +450,13 @@ func (s *Store) FCFSGroupCompletionIDs(ctx context.Context, groupID, date string
 
 // PetImageInUse reports whether a pet picture is still needed: the animal
 // shows it, or a free joy item that hasn't gone back yet would restore it
-// when it expires (a forever item never restores anything).
+// when it expires (a forever item never restores anything, and only a
+// character or picture item puts a picture back).
 func (s *Store) PetImageInUse(ctx context.Context, petID int64, id string) (bool, error) {
 	var used bool
 	err := s.db.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM pets WHERE id = ? AND sprite = ?)
 		     OR EXISTS (SELECT 1 FROM pet_joy_items WHERE pet_id = ? AND reverted_at IS NULL AND expires_at IS NOT NULL
-		                AND json_extract(replaced, '$.sprite') = ?)`, petID, id, petID, id).Scan(&used)
+		                AND kind IN ('character', 'picture') AND json_extract(replaced, '$.sprite') = ?)`, petID, id, petID, id).Scan(&used)
 	return used, err
 }

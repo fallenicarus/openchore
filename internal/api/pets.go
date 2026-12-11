@@ -77,7 +77,8 @@ func (h *PetHandler) describe(ctx context.Context, p *model.Pet, owner *model.Us
 	if !isNew {
 		pet.ShowToday(p, chores, yesterday, owner != nil && owner.Paused)
 	}
-	pet.Describe(p, yesterday, pet.CaughtUp(chores))
+	// Nothing hides under New (todayDone = true clears hiding).
+	pet.Describe(p, yesterday, isNew || pet.CaughtUp(chores))
 	if !isNew {
 		p.DaysLeft = pet.DaysLeft(p, deathDays)
 	} else {
@@ -87,6 +88,11 @@ func (h *PetHandler) describe(ctx context.Context, p *model.Pet, owner *model.Us
 		}
 		p.JoyItems = nil
 		for _, it := range items {
+			// Only what it has now: a look covered by a later pick (or
+			// changed since) isn't listed.
+			if it.Kind != model.PetJoyKindAccessory && !inEffect(p, it) {
+				continue
+			}
 			fi := model.PetFreeItem{Kind: it.Kind, Item: it.Item, ExpiresAt: it.ExpiresAt}
 			if it.Kind == model.PetJoyKindPicture {
 				fi.Item = ""

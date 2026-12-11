@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -103,11 +104,26 @@ func TestPetNewRulesValidate(t *testing.T) {
 
 // A completion's grant is applied once, records what was really applied
 // after clamping, and reverses exactly that much, once.
+// liveCompletions inserts completions with the given ids (approved, today)
+// for the grant tests: a grant only goes to a live completion.
+func liveCompletions(t *testing.T, s *store.Store, db *sql.DB, userID int64, ids ...int64) {
+	t.Helper()
+	chore := createTestChore(t, s, "Chore", 5, userID)
+	sched := createTestSchedule(t, s, chore.ID, userID, 1)
+	for _, id := range ids {
+		if _, err := db.Exec(`INSERT INTO chore_completions (id, chore_schedule_id, completed_by, status, completion_date)
+			VALUES (?, ?, ?, 'approved', ?)`, id, sched.ID, userID, time.Now().Format(model.DateFormat)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestPetGrantApplyRevert(t *testing.T) {
-	s := setupStore(t)
+	s, db := setupStoreWithDB(t)
 	ctx := context.Background()
 	kid := createTestUser(t, s, "Kid", "child")
 	p := createTestPet(t, s, kid.ID, 90, 50)
+	liveCompletions(t, s, db, kid.ID, 101, 102, 103)
 
 	g, applied, err := s.ApplyPetGrant(ctx, 101, kid.ID, 15, 20)
 	if err != nil || !applied {
@@ -160,6 +176,20 @@ func TestPetGrantApplyRevert(t *testing.T) {
 	}
 	if got, _ = s.GetPetForUser(ctx, kid.ID); got.Health != 95 {
 		t.Fatalf("delete touched pet: %d", got.Health)
+	}
+
+	// A completion un-ticked or turned down before the grant got there
+	// gives nothing (an un-tick or rejection racing the tick wins).
+	liveCompletions(t, s, db, kid.ID, 104, 105)
+	db.Exec(`UPDATE chore_completions SET uncompleted_at = CURRENT_TIMESTAMP WHERE id = 104`)
+	db.Exec(`UPDATE chore_completions SET status = 'rejected' WHERE id = 105`)
+	for _, id := range []int64{104, 105, 999} {
+		if g, applied, err := s.ApplyPetGrant(ctx, id, kid.ID, 5, 5); err != nil || applied || g != nil {
+			t.Fatalf("completion %d not live: %+v %v %v", id, g, applied, err)
+		}
+	}
+	if got, _ = s.GetPetForUser(ctx, kid.ID); got.Health != 95 {
+		t.Fatalf("dead completion changed pet: %d", got.Health)
 	}
 }
 

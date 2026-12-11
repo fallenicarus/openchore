@@ -378,6 +378,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(pick),
     }),
+    /** New rules: the kid has seen "Treats unlocked!" (takes the notice down). */
+    treatsSeen: () => fetchWithAuth('/me/pet/treats-seen', { method: 'POST' }),
     removeGrave: (id: number) => fetchWithAuth(`/admin/pets/graves/${id}`, { method: 'DELETE' }),
     remove: (userId: number) => fetchWithAuth(`/admin/users/${userId}/pet`, { method: 'DELETE' }),
     /** Back to a new pet's health, food and joy; out of sickness and hiding. */

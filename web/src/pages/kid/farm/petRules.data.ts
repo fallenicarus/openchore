@@ -26,11 +26,20 @@ export function isJoyCare(r: Pick<Reward, 'pet_action'>, rules: PetNewRules | nu
   return !!rules && (r.pet_action === 'treat' || r.pet_action === 'play');
 }
 
-/** Why a treat or play can't happen yet under the New rules. */
-export type JoyCareState = 'ready' | 'pending' | 'locked';
+/** Same line as internal/pet VerySickBelow. */
+export const VERY_SICK_BELOW = 15;
 
-export function joyCareState(pet: Pick<Pet, 'joy' | 'joy_pick_pending'>, rules: PetNewRules): JoyCareState {
+/** Why a treat or play can't happen yet under the New rules (pet.CanTreatOrPlay). */
+export type JoyCareState = 'ready' | 'pending' | 'sick' | 'locked';
+
+export function joyCareState(
+  pet: Pick<Pet, 'joy' | 'joy_pick_pending' | 'health'>,
+  rules: PetNewRules,
+  action?: PetAction,
+): JoyCareState {
   if (pet.joy_pick_pending) return 'pending';
+  // A treat waits while the animal is very sick (play has its own can_play check).
+  if (action === 'treat' && pet.health < VERY_SICK_BELOW) return 'sick';
   if (pet.joy < rules.treat_play_unlock_joy || pet.joy < rules.treat_play_cost) return 'locked';
   return 'ready';
 }
@@ -63,15 +72,18 @@ const dueKey = (c: Pick<ScheduledChore, 'due_by'>) => c.due_by || '99:99';
  * The health and food ticking one of today's chores gives under the New
  * rules (pet.CompletionShare): its share of the full day among the chores
  * that count, earliest due first, health doubled (or so) during a comeback.
- * null when the chore doesn't count toward the day.
+ * A first-come chore a sibling took drops out (the others grow). null when
+ * the chore doesn't count toward the day or a sibling took it. An estimate:
+ * the server also keeps what was already given today fixed and never goes
+ * past the full day.
  */
 export function choreShare(
-  today: Pick<ScheduledChore, 'schedule_id' | 'category' | 'due_by'>[],
+  today: Pick<ScheduledChore, 'schedule_id' | 'category' | 'due_by' | 'completed_by_sibling'>[],
   scheduleId: number,
   rules: PetNewRules,
   health: number,
 ): { health: number; food: number } | null {
-  const counted = today.filter(c => countsTowardDay(c.category)).sort((a, b) => {
+  const counted = today.filter(c => countsTowardDay(c.category) && !c.completed_by_sibling).sort((a, b) => {
     const ka = dueKey(a), kb = dueKey(b);
     if (ka !== kb) return ka < kb ? -1 : 1;
     return a.schedule_id - b.schedule_id;
@@ -100,6 +112,11 @@ export function choreGain(
     return before.health >= 100 && before.fullness >= 100 ? null : share;
   }
   return share;
+}
+
+/** Whether to show "Treats unlocked!" (New rules): joy just crossed the treat line, unseen, and no free gift is waiting (that prompt wins). */
+export function showTreatsUnlocked(pet: Pick<Pet, 'treats_unlocked' | 'joy_pick_pending'> | null | undefined, rules: PetNewRules | null): boolean {
+  return !!rules && !!pet?.treats_unlocked && !pet.joy_pick_pending;
 }
 
 /** Accessories each accessory choice offers (model.PetJoyAccessories), for an older farm payload. */

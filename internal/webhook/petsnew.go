@@ -26,6 +26,9 @@ func (pc *PetChecker) catchUpNew(ctx context.Context, p *model.Pet, yesterday st
 	}
 	prev := p.LastDayChecked
 	h0, f0, j0, pending0 := p.Health, p.Fullness, p.Joy, p.JoyPickPending
+	// Starting from "not raised", TreatsUnlocked ends up true only if joy
+	// crossed up to the unlock line (and stayed) during these nights.
+	p.TreatsUnlocked = false
 	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
 		date := d.Format(model.DateFormat)
 		night := pet.NewNight{Paused: user.Paused}
@@ -42,7 +45,8 @@ func (pc *PetChecker) catchUpNew(ctx context.Context, p *model.Pet, yesterday st
 		p.LastDayChecked = date
 	}
 	reached := p.JoyPickPending && !pending0
-	_, err = pc.store.SavePetNewDay(ctx, p.ID, prev, p.LastDayChecked, p.Health-h0, p.Fullness-f0, p.Joy-j0, reached)
+	_, err = pc.store.SavePetNewDay(ctx, p.ID, prev, p.LastDayChecked, p.Health-h0, p.Fullness-f0, p.Joy-j0, reached,
+		p.TreatsUnlocked, r.TreatPlayUnlockJoy)
 	return err
 }
 

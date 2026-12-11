@@ -395,6 +395,8 @@ a.chip { text-decoration: none; color: inherit; }
 .joyPrompt:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
 @keyframes joy-prompt { 0%, 100% { transform: none; } 50% { transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .joyPrompt { animation: none; } }
+/* New pet rules: joy crossed the treat line ("Treats unlocked!"), shown once. */
+.treatsNotice { cursor: default; }
 /* Why a treat or play is locked (New rules). */
 .careHint { grid-column: 1 / -1; font-size: 12px; font-weight: 600; opacity: 0.85; }
 /* A free gift's "goes away in N days". */

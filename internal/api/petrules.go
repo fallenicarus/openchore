@@ -28,12 +28,14 @@ func RemovePetImage(id string) {
 
 // grantPetForCompletion gives the completer's animal this chore's share of
 // today's health and food under the New rules. Only a completion for today
-// (the family day) that is done or waiting for a grown-up counts; a late
-// tick for an earlier day gives nothing, and so does a chore that doesn't
-// count toward the day. One grant per completion (store.ApplyPetGrant), so
-// a repeat is a no-op. Errors are logged: the pet never blocks a chore.
+// (the family day) that is done, waiting for a grown-up or excused counts
+// (an excused chore counts as done for the animal); a late tick for an
+// earlier day gives nothing, and so does a chore that doesn't count toward
+// the day or a first-come chore a sibling took. One grant per completion
+// (store.ApplyPetGrant), so a repeat is a no-op. Errors are logged: the pet
+// never blocks a chore.
 func grantPetForCompletion(ctx context.Context, s *store.Store, c *model.ChoreCompletion) {
-	if c == nil || (c.Status != model.StatusApproved && c.Status != model.StatusPending) {
+	if c == nil || (c.Status != model.StatusApproved && c.Status != model.StatusPending && c.Status != model.StatusExcused) {
 		return
 	}
 	if !petsEnabled(ctx, s) {
@@ -56,11 +58,16 @@ func grantPetForCompletion(ctx context.Context, s *store.Store, c *model.ChoreCo
 		log.Printf("pets: grant for completion %d: %v", c.ID, err)
 		return
 	}
-	h, f, ok := pet.CompletionShare(chores, c.ChoreScheduleID, rules.NewRules, p.Health)
+	var g pet.Granted
+	if g.Health, g.Food, g.Schedules, err = s.PetGrantedOn(ctx, c.CompletedBy, c.CompletionDate); err != nil {
+		log.Printf("pets: grant for completion %d: %v", c.ID, err)
+		return
+	}
+	share, ok := pet.CompletionShare(chores, c.ChoreScheduleID, rules.NewRules, p.Health, g)
 	if !ok {
 		return
 	}
-	if _, _, err := s.ApplyPetGrant(ctx, c.ID, c.CompletedBy, h, f); err != nil {
+	if _, _, err := s.ApplyPetGrant(ctx, c.ID, c.CompletedBy, share.Health, share.Food, share.BaseHealth, share.BaseFood); err != nil {
 		log.Printf("pets: grant for completion %d: %v", c.ID, err)
 	}
 }
@@ -81,8 +88,9 @@ func revertPetGrants(ctx context.Context, s *store.Store, completionIDs ...int64
 
 // newRulesRefusal refuses pet care the New rules don't allow ("" = allowed
 // or Classic). Feeding, gifts and playdates are off; a treat or play
-// unlocks at enough joy and costs joy (playing still needs the animal out
-// of hiding and not very sick, which checkPetReward checks after).
+// unlocks at enough joy and costs joy; a treat waits while the animal is
+// very sick (playing still needs the animal out of hiding and not very
+// sick, which checkPetReward checks after).
 func (h *PetHandler) newRulesRefusal(ctx context.Context, p *model.Pet, action string) (string, bool) {
 	rules := pet.Rules(ctx, h.store)
 	if !rules.IsNew() {
@@ -94,7 +102,7 @@ func (h *PetHandler) newRulesRefusal(ctx context.Context, p *model.Pet, action s
 	case model.PetActionGift, model.PetActionPlaydate:
 		return "Gifts and playdates aren't part of the new farm rules.", true
 	case model.PetActionTreat, model.PetActionPlay:
-		return pet.CanTreatOrPlay(p, rules.NewRules), true
+		return pet.CanTreatOrPlay(p, rules.NewRules, action), true
 	}
 	return "", true
 }
@@ -125,6 +133,20 @@ func (h *PetHandler) spendJoyCare(w http.ResponseWriter, r *http.Request, u *mod
 		"reward_id": rw.ID, "user_id": u.ID, "pet_action": rw.PetAction,
 		"points_spent": 0, "joy_spent": nr.TreatPlayCost,
 	})
+}
+
+// TreatsSeen takes down the signed-in person's "Treats unlocked!" notice
+// (New rules): the kid's farm calls it once the notice has been shown.
+func (h *PetHandler) TreatsSeen(w http.ResponseWriter, r *http.Request) {
+	u := requirePerson(w, r)
+	if u == nil {
+		return
+	}
+	if _, err := h.store.ClearPetTreatsUnlocked(r.Context(), u.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to update pet")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // joyPickRequest is the free item a kid picks when joy reached 100.

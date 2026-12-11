@@ -1351,6 +1351,9 @@ func (h *ChoreHandler) Excuse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// New pet rules: an excused chore counts as done for the animal.
+	grantPetForCompletion(r.Context(), h.store, completion)
+
 	// Excusing a required chore can open the core or bonus gate
 	schedule, _ := h.store.GetSchedule(r.Context(), scheduleID)
 	if schedule != nil {

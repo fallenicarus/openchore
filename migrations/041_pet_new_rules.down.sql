@@ -1,3 +1,4 @@
+ALTER TABLE pets DROP COLUMN treats_unlocked;
 ALTER TABLE pets DROP COLUMN joy_pick_pending;
 DROP INDEX IF EXISTS idx_pet_joy_items_due;
 DROP INDEX IF EXISTS idx_pet_joy_items_pet;

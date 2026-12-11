@@ -125,7 +125,7 @@ func TestPetGrantApplyRevert(t *testing.T) {
 	p := createTestPet(t, s, kid.ID, 90, 50)
 	liveCompletions(t, s, db, kid.ID, 101, 102, 103)
 
-	g, applied, err := s.ApplyPetGrant(ctx, 101, kid.ID, 15, 20)
+	g, applied, err := s.ApplyPetGrant(ctx, 101, kid.ID, 15, 20, 15, 20)
 	if err != nil || !applied {
 		t.Fatalf("apply: %v %v", applied, err)
 	}
@@ -137,7 +137,7 @@ func TestPetGrantApplyRevert(t *testing.T) {
 		t.Fatalf("pet after apply = %d/%d", got.Health, got.Fullness)
 	}
 	// Idempotent.
-	g2, applied, err := s.ApplyPetGrant(ctx, 101, kid.ID, 15, 20)
+	g2, applied, err := s.ApplyPetGrant(ctx, 101, kid.ID, 15, 20, 15, 20)
 	if err != nil || applied || g2.ID != g.ID {
 		t.Fatalf("second apply: %+v %v %v", g2, applied, err)
 	}
@@ -164,11 +164,11 @@ func TestPetGrantApplyRevert(t *testing.T) {
 
 	// No animal: nothing recorded.
 	other := createTestUser(t, s, "Other", "child")
-	if g, applied, err = s.ApplyPetGrant(ctx, 102, other.ID, 15, 20); err != nil || applied || g != nil {
+	if g, applied, err = s.ApplyPetGrant(ctx, 102, other.ID, 15, 20, 15, 20); err != nil || applied || g != nil {
 		t.Fatalf("no pet: %+v %v %v", g, applied, err)
 	}
 	// Delete forgets without touching the animal.
-	if _, _, err := s.ApplyPetGrant(ctx, 103, kid.ID, 5, 0); err != nil {
+	if _, _, err := s.ApplyPetGrant(ctx, 103, kid.ID, 5, 0, 5, 0); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.DeletePetGrant(ctx, 103); err != nil || !ok {
@@ -184,7 +184,7 @@ func TestPetGrantApplyRevert(t *testing.T) {
 	db.Exec(`UPDATE chore_completions SET uncompleted_at = CURRENT_TIMESTAMP WHERE id = 104`)
 	db.Exec(`UPDATE chore_completions SET status = 'rejected' WHERE id = 105`)
 	for _, id := range []int64{104, 105, 999} {
-		if g, applied, err := s.ApplyPetGrant(ctx, id, kid.ID, 5, 5); err != nil || applied || g != nil {
+		if g, applied, err := s.ApplyPetGrant(ctx, id, kid.ID, 5, 5, 5, 5); err != nil || applied || g != nil {
 			t.Fatalf("completion %d not live: %+v %v %v", id, g, applied, err)
 		}
 	}

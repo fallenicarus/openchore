@@ -89,11 +89,11 @@ func (s *Store) SetPetRules(ctx context.Context, ruleset string, rules *model.Pe
 
 // --- Per-completion grants (New rules) ---
 
-const petGrantColumns = `id, completion_id, pet_id, user_id, health_delta, food_delta, created_at`
+const petGrantColumns = `id, completion_id, pet_id, user_id, health_delta, food_delta, base_health, base_food, created_at`
 
 func scanPetGrant(row interface{ Scan(...any) error }) (*model.PetGrant, error) {
 	g := &model.PetGrant{}
-	if err := row.Scan(&g.ID, &g.CompletionID, &g.PetID, &g.UserID, &g.HealthDelta, &g.FoodDelta, &g.CreatedAt); err != nil {
+	if err := row.Scan(&g.ID, &g.CompletionID, &g.PetID, &g.UserID, &g.HealthDelta, &g.FoodDelta, &g.BaseHealth, &g.BaseFood, &g.CreatedAt); err != nil {
 		return nil, err
 	}
 	return g, nil
@@ -110,11 +110,12 @@ func (s *Store) GetPetGrant(ctx context.Context, completionID int64) (*model.Pet
 }
 
 // ApplyPetGrant gives the person's animal health and food for a completion
-// and records the amounts actually applied (after clamping to 0-100), in one
-// transaction. It is idempotent: a completion that already has a grant gets
+// and records the amounts actually applied (after clamping to 0-100), and
+// the chore's base share of the full day (baseHealth, baseFood: see
+// PetGrantedOn), in one transaction. It is idempotent: a completion that already has a grant gets
 // that grant back with applied false and the animal is left alone. A person
 // with no animal gets nil, false.
-func (s *Store) ApplyPetGrant(ctx context.Context, completionID, userID int64, health, food int) (*model.PetGrant, bool, error) {
+func (s *Store) ApplyPetGrant(ctx context.Context, completionID, userID int64, health, food, baseHealth, baseFood int) (*model.PetGrant, bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, false, err
@@ -128,11 +129,11 @@ func (s *Store) ApplyPetGrant(ctx context.Context, completionID, userID int64, h
 	if err != sql.ErrNoRows {
 		return nil, false, err
 	}
-	// Only a live completion that is done or waiting for a grown-up gives
-	// anything: an un-tick or rejection that got in first wins.
+	// Only a live completion that is done, waiting for a grown-up or
+	// excused gives anything: an un-tick or rejection that got in first wins.
 	var live bool
 	err = tx.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM chore_completions WHERE id = ? AND uncompleted_at IS NULL AND status IN ('approved', 'pending'))`,
+		`SELECT EXISTS (SELECT 1 FROM chore_completions WHERE id = ? AND uncompleted_at IS NULL AND status IN ('approved', 'pending', 'excused'))`,
 		completionID).Scan(&live)
 	if err != nil {
 		return nil, false, err
@@ -154,9 +155,9 @@ func (s *Store) ApplyPetGrant(ctx context.Context, completionID, userID int64, h
 		return nil, false, err
 	}
 	g, err = scanPetGrant(tx.QueryRowContext(ctx,
-		`INSERT INTO pet_completion_grants (completion_id, pet_id, user_id, health_delta, food_delta)
-		 VALUES (?, ?, ?, ?, ?) RETURNING `+petGrantColumns,
-		completionID, petID, userID, nh-h, nf-f))
+		`INSERT INTO pet_completion_grants (completion_id, pet_id, user_id, health_delta, food_delta, base_health, base_food)
+		 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING `+petGrantColumns,
+		completionID, petID, userID, nh-h, nf-f, baseHealth, baseFood))
 	if err != nil {
 		return nil, false, err
 	}
@@ -186,6 +187,31 @@ func (s *Store) RevertPetGrant(ctx context.Context, completionID int64) (*model.
 		return nil, err
 	}
 	return g, tx.Commit()
+}
+
+// PetGrantedOn sums the base shares of a person's chores on date that still
+// hold a grant (an un-tick, rejection or undo removes it), and lists the
+// schedules they came from, for pet.CompletionShare.
+func (s *Store) PetGrantedOn(ctx context.Context, userID int64, date string) (health, food int, schedules map[int64]bool, err error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT cc.chore_schedule_id, g.base_health, g.base_food FROM pet_completion_grants g
+		 JOIN chore_completions cc ON cc.id = g.completion_id
+		 WHERE g.user_id = ? AND cc.completion_date = ?`, userID, date)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	defer rows.Close()
+	schedules = map[int64]bool{}
+	for rows.Next() {
+		var sid int64
+		var h, f int
+		if err := rows.Scan(&sid, &h, &f); err != nil {
+			return 0, 0, nil, err
+		}
+		health, food = health+h, food+f
+		schedules[sid] = true
+	}
+	return health, food, schedules, rows.Err()
 }
 
 // DeletePetGrant forgets a grant without touching the animal. It reports
@@ -310,17 +336,21 @@ func (s *Store) SetPetJoyPickPending(ctx context.Context, petID int64, pending b
 // New, so the sick-night count is cleared, and nothing hides, so a missed
 // day is cleared too. reached marks that joy just hit
 // 100 (a free pick is now pending); while a pick is pending joy is left as
-// it is. It reports whether this call wrote.
-func (s *Store) SavePetNewDay(ctx context.Context, petID int64, prevDayChecked, dayChecked string, dHealth, dFood, dJoy int, reached bool) (bool, error) {
+// it is. unlocked marks that joy crossed up to unlockJoy (the "Treats
+// unlocked!" notice goes up); joy ending below unlockJoy takes it down. It
+// reports whether this call wrote.
+func (s *Store) SavePetNewDay(ctx context.Context, petID int64, prevDayChecked, dayChecked string, dHealth, dFood, dJoy int, reached, unlocked bool, unlockJoy int) (bool, error) {
+	const newJoy = `CASE WHEN joy_pick_pending = 1 THEN joy ELSE MAX(0, MIN(100, joy + ?)) END`
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE pets SET
 			health = MAX(0, MIN(100, health + ?)),
 			fullness = MAX(0, MIN(100, fullness + ?)),
-			joy = CASE WHEN joy_pick_pending = 1 THEN joy ELSE MAX(0, MIN(100, joy + ?)) END,
+			treats_unlocked = CASE WHEN `+newJoy+` < ? THEN 0 WHEN ? THEN 1 ELSE treats_unlocked END,
+			joy = `+newJoy+`,
 			joy_pick_pending = CASE WHEN ? THEN 1 ELSE joy_pick_pending END,
 			last_day_checked = ?, sick_days = 0, last_missed_date = NULL
 		 WHERE id = ? AND last_day_checked = ?`,
-		dHealth, dFood, dJoy, reached, dayChecked, petID, prevDayChecked)
+		dHealth, dFood, dJoy, unlockJoy, unlocked, dJoy, reached, dayChecked, petID, prevDayChecked)
 	if err != nil {
 		return false, err
 	}
@@ -333,7 +363,7 @@ func (s *Store) SavePetNewDay(ctx context.Context, petID int64, prevDayChecked, 
 // quick taps wins; it reports whether this one did.
 func (s *Store) ClaimPetJoyPick(ctx context.Context, petID int64, resetJoy int) (bool, error) {
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE pets SET joy = ?, joy_pick_pending = 0 WHERE id = ? AND joy_pick_pending = 1`, resetJoy, petID)
+		`UPDATE pets SET joy = ?, joy_pick_pending = 0, treats_unlocked = 0 WHERE id = ? AND joy_pick_pending = 1`, resetJoy, petID)
 	if err != nil {
 		return false, err
 	}
@@ -348,12 +378,24 @@ func (s *Store) UnclaimPetJoyPick(ctx context.Context, petID int64) error {
 }
 
 // SpendPetJoy takes cost joy for a treat or play under the New rules, only
-// if the animal has at least minJoy and no free pick waiting. It reports
+// if the animal has at least minJoy and no free pick waiting. The kid has
+// used treats, so the "Treats unlocked!" notice goes too. It reports
 // whether it did.
 func (s *Store) SpendPetJoy(ctx context.Context, userID int64, cost, minJoy int) (bool, error) {
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE pets SET joy = MAX(0, joy - ?) WHERE user_id = ? AND joy >= ? AND joy >= ? AND joy_pick_pending = 0`,
+		`UPDATE pets SET joy = MAX(0, joy - ?), treats_unlocked = 0 WHERE user_id = ? AND joy >= ? AND joy >= ? AND joy_pick_pending = 0`,
 		cost, userID, minJoy, cost)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// ClearPetTreatsUnlocked takes down the person's "Treats unlocked!" notice
+// (they've seen it). It reports whether there was one.
+func (s *Store) ClearPetTreatsUnlocked(ctx context.Context, userID int64) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE pets SET treats_unlocked = 0 WHERE user_id = ? AND treats_unlocked = 1`, userID)
 	if err != nil {
 		return false, err
 	}

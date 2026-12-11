@@ -556,6 +556,8 @@ export interface Pet {
   owner_color?: string;
   /** New rules: joy reached 100 and a free gift is waiting to be picked. */
   joy_pick_pending?: boolean;
+  /** New rules: joy just crossed up to the treat line and the kid hasn't opened the farm since. */
+  treats_unlocked?: boolean;
   /** New rules: the free gifts it has now, with when each goes away. */
   joy_items?: PetFreeItem[];
 }

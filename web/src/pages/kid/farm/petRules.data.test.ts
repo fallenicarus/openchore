@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PetNewRules } from '../../../types';
 import {
-  careDeltas, careOffered, choreGain, choreShare, daysUntil, freeAccessories, freeItemFor, isJoyCare, joyCareState, joyChoices, newRulesOf, split,
+  careDeltas, careOffered, choreGain, choreShare, daysUntil, freeAccessories, freeItemFor, isJoyCare, joyCareState, joyChoices, newRulesOf, showTreatsUnlocked, split,
 } from './petRules.data';
 
 const rules: PetNewRules = {
@@ -39,9 +39,24 @@ describe('care under each ruleset', () => {
   });
 
   it('unlocks treats at the joy line, never while a gift waits', () => {
-    expect(joyCareState({ joy: 79 }, rules)).toBe('locked');
-    expect(joyCareState({ joy: 80 }, rules)).toBe('ready');
-    expect(joyCareState({ joy: 100, joy_pick_pending: true }, rules)).toBe('pending');
+    expect(joyCareState({ joy: 79, health: 50 }, rules)).toBe('locked');
+    expect(joyCareState({ joy: 80, health: 50 }, rules)).toBe('ready');
+    expect(joyCareState({ joy: 100, health: 50, joy_pick_pending: true }, rules)).toBe('pending');
+  });
+
+  it('holds treats (not play) while the animal is very sick', () => {
+    expect(joyCareState({ joy: 90, health: 14 }, rules, 'treat')).toBe('sick');
+    expect(joyCareState({ joy: 90, health: 15 }, rules, 'treat')).toBe('ready');
+    expect(joyCareState({ joy: 90, health: 14 }, rules, 'play')).toBe('ready');
+    expect(joyCareState({ joy: 100, health: 5, joy_pick_pending: true }, rules, 'treat')).toBe('pending');
+  });
+
+  it('shows "Treats unlocked!" once, under New, and never over a waiting gift', () => {
+    expect(showTreatsUnlocked({ treats_unlocked: true }, rules)).toBe(true);
+    expect(showTreatsUnlocked({ treats_unlocked: true }, null)).toBe(false);
+    expect(showTreatsUnlocked({ treats_unlocked: false }, rules)).toBe(false);
+    expect(showTreatsUnlocked({ treats_unlocked: true, joy_pick_pending: true }, rules)).toBe(false);
+    expect(showTreatsUnlocked(null, rules)).toBe(false);
   });
 
   it('shows classic deltas under Classic and only the joy cost under New', () => {
@@ -75,6 +90,14 @@ describe('chore shares', () => {
     expect(choreShare(today, 9, rules, 60)).toEqual({ health: 3, food: 5 });
     expect(choreShare(today, 5, rules, 60)).toBeNull();
     expect(choreShare(today, 4, rules, 60)).toBeNull();
+  });
+
+  it('drops a first-come chore a sibling took, so the rest grow', () => {
+    const taken = today.map(c => c.schedule_id === 9 ? { ...c, completed_by_sibling: true } : c);
+    // counted: 3, 7, 1 → health 5,5,5; food 7,7,6
+    expect(choreShare(taken, 3, rules, 60)).toEqual({ health: 5, food: 7 });
+    expect(choreShare(taken, 1, rules, 60)).toEqual({ health: 5, food: 6 });
+    expect(choreShare(taken, 9, rules, 60)).toBeNull();
   });
 
   it('multiplies health during a comeback', () => {

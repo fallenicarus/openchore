@@ -632,6 +632,10 @@ type Pet struct {
 	// JoyPickPending: New rules only. Joy reached 100 and the owner hasn't
 	// picked their free item yet.
 	JoyPickPending bool `json:"joy_pick_pending,omitempty"`
+	// TreatsUnlocked: New rules only. Joy just crossed up to the treat/play
+	// unlock line and the owner hasn't opened the farm since (the farm
+	// shows "Treats unlocked!" once). Cleared when joy drops below it.
+	TreatsUnlocked bool `json:"treats_unlocked,omitempty"`
 	// JoyItems: New rules only. The free joy items it has now, with when
 	// each goes away, so the kid's farm can say "goes away in N days".
 	JoyItems []PetFreeItem `json:"joy_items,omitempty"`
@@ -771,13 +775,17 @@ func (r PetRules) IsNew() bool { return r.Ruleset == PetRulesetNew }
 // PetGrant is the health and food one chore completion gave an animal under
 // the New rules, exactly as applied, so it can be taken back exactly once.
 type PetGrant struct {
-	ID           int64     `json:"id"`
-	CompletionID int64     `json:"completion_id"`
-	PetID        int64     `json:"pet_id"`
-	UserID       int64     `json:"user_id"`
-	HealthDelta  int       `json:"health_delta"`
-	FoodDelta    int       `json:"food_delta"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID           int64 `json:"id"`
+	CompletionID int64 `json:"completion_id"`
+	PetID        int64 `json:"pet_id"`
+	UserID       int64 `json:"user_id"`
+	HealthDelta  int   `json:"health_delta"`
+	FoodDelta    int   `json:"food_delta"`
+	// BaseHealth / BaseFood: the chore's part of the full day before the
+	// comeback multiplier and clamping (what counts toward the day's cap).
+	BaseHealth int       `json:"base_health"`
+	BaseFood   int       `json:"base_food"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // Kinds of free joy item (pet_joy_items.kind).

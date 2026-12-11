@@ -18,7 +18,7 @@ import { FriendPickSheet } from './FriendPickSheet';
 import { ReactingAnimal, reactionLine, type ReactionEvent } from './PetReaction';
 import { JoyPickSheet } from './JoyPickSheet';
 import { colorLabel, itemLabel, needsPick, petRewardOwned } from './petLook';
-import { careOffered, daysUntil, freeItemFor, isJoyCare, joyCareState } from './petRules.data';
+import { careOffered, daysUntil, freeItemFor, isJoyCare, joyCareState, showTreatsUnlocked } from './petRules.data';
 import type { PetFreeItem } from '../../../types';
 import { PetRewardThumb } from './PetRewardThumb';
 import k from '../kid.module.css';
@@ -165,6 +165,15 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
   // The New rules (null = Classic): chores feed and heal, joy pays for treats and play.
   const rules = data.petRules;
   const [joyPicking, setJoyPicking] = useState(false);
+  // New rules: "Treats unlocked!" shows once. Opening the farm counts as
+  // seeing it: tell the server straight away, but keep it up while the
+  // sheet stays open.
+  const [treatsNotice] = useState(() => showTreatsUnlocked(pet, rules));
+  useEffect(() => {
+    if (!treatsNotice) return;
+    api.pets.treatsSeen().then(() => data.loadExtras()).catch(() => { /* shows again next time */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
+  }, [treatsNotice]);
 
   const loadRewards = useCallback(() => {
     api.rewards.list().then(setRewards).catch(() => setRewards([]));
@@ -250,6 +259,11 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
           <span aria-hidden="true">🎁</span> {t('kid.farm.joyPick.prompt')}
         </button>
       )}
+      {treatsNotice && !pet.joy_pick_pending && (
+        <p className={clsx(s.joyPrompt, s.treatsNotice)} role="status">
+          {t('kid.farm.treatsUnlocked')} <span aria-hidden="true">🍪</span>
+        </p>
+      )}
       <div className={s.mineHead}>
         <ReactingAnimal pet={pet} reaction={reaction} accessory={tryOn ?? undefined} artClassName={s.mineArt} rules={rules} />
         <div className={s.mineText}>
@@ -297,9 +311,10 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
         {care.map(r => {
           const blocked = r.pet_action === 'play' && !pet.can_play;
           // New rules: a treat or play costs joy, unlocks at enough joy, and waits for a free gift to be picked.
-          const joy = rules && isJoyCare(r, rules) ? joyCareState(pet, rules) : null;
+          const joy = rules && isJoyCare(r, rules) ? joyCareState(pet, rules, r.pet_action) : null;
           const short = joy ? joy !== 'ready' : balance < r.effective_cost;
           const joyHint = joy === 'pending' ? t('kid.farm.joyCare.pending')
+            : joy === 'sick' ? t('kid.farm.joyCare.sick', { name: pet.name })
             : joy === 'locked' ? t('kid.farm.joyCare.locked', { count: rules?.treat_play_unlock_joy ?? 0 })
             : null;
           return (

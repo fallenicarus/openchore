@@ -1839,8 +1839,10 @@
         "cost_one": "costs {{count}} joy",
         "cost_other": "costs {{count}} joy",
         "locked": "Unlocks at {{count}} joy. Good behaviour brings joy.",
-        "pending": "Pick your free gift first!"
+        "pending": "Pick your free gift first!",
+        "sick": "{{name}} is too poorly for treats. Doing your chores will help them get better."
       },
+      "treatsUnlocked": "Treats unlocked!",
       "joyPick": {
         "prompt": "Joy is full! Pick a free gift",
         "title": "Pick a free gift",

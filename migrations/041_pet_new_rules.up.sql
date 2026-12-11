@@ -4,7 +4,10 @@
 
 -- Health and food a chore completion gave an animal under the New rules,
 -- exactly as applied (after clamping), so un-ticking, a rejection or an undo
--- can take back precisely that much, once. completion_id is not a foreign
+-- can take back precisely that much, once. base_health / base_food are the
+-- chore's part of the full day before the comeback multiplier and clamping,
+-- so later shares that day can't take the total past the setting.
+-- completion_id is not a foreign
 -- key on purpose: un-ticking deletes the completion, and the grant has to
 -- outlive it long enough to be reversed.
 CREATE TABLE pet_completion_grants (
@@ -14,6 +17,8 @@ CREATE TABLE pet_completion_grants (
     user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     health_delta  INTEGER NOT NULL DEFAULT 0,
     food_delta    INTEGER NOT NULL DEFAULT 0,
+    base_health   INTEGER NOT NULL DEFAULT 0,
+    base_food     INTEGER NOT NULL DEFAULT 0,
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_pet_completion_grants_pet ON pet_completion_grants(pet_id);
@@ -37,3 +42,7 @@ CREATE INDEX idx_pet_joy_items_due ON pet_joy_items(expires_at)
 
 -- Joy reached 100 and the owner hasn't picked their free item yet.
 ALTER TABLE pets ADD COLUMN joy_pick_pending INTEGER NOT NULL DEFAULT 0;
+
+-- Joy crossed up to the treat/play unlock line and the owner hasn't seen
+-- the "Treats unlocked!" notice yet.
+ALTER TABLE pets ADD COLUMN treats_unlocked INTEGER NOT NULL DEFAULT 0;

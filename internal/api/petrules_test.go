@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,7 +171,7 @@ func TestNewRulesApprovalIsIdempotent(t *testing.T) {
 	env.tick(t, kid, sid, childHeaders(kid))
 	id := env.completionID(t, sid, dayOffset(0))
 	env.expectStatus(t, "POST", fmt.Sprintf("/api/completions/%d/approve", id), nil, adminHeaders(), http.StatusNoContent).Body.Close()
-	if g, _, _ := env.store.ApplyPetGrant(context.Background(), id, int64(kid), 15, 20); g == nil || g.HealthDelta != 15 {
+	if g, _, _ := env.store.ApplyPetGrant(context.Background(), id, int64(kid), 15, 20, 15, 20); g == nil || g.HealthDelta != 15 {
 		t.Fatalf("grant record: %+v", g)
 	}
 	if h, f, _ := env.meters(t, kid); h != 65 || f != 70 {
@@ -590,5 +591,170 @@ func TestNewRulesStackedJoyItems(t *testing.T) {
 	expire()
 	if p := env.myPet(t, kid); p["species"] != "cow" || p["color"] != colors[1] {
 		t.Fatalf("animal + coat expiry: %v, want cow %s", p, colors[1])
+	}
+}
+
+// An excused chore counts as done for the animal: it gives its share like a
+// tick (once), a full day with it reaches the full total, and taking the
+// excuse away takes the share back.
+func TestNewRulesExcusedChoreGivesShare(t *testing.T) {
+	env, kid := newRulesEnv(t, nil)
+	a := env.scheduleOn(t, "A", kid, dayOffset(0), nil, map[string]any{"due_by": "23:58"})
+	b := env.scheduleOn(t, "B", kid, dayOffset(0), nil, map[string]any{"due_by": "23:59"})
+	env.setPet(t, `health = 50, fullness = 50`)
+	excuse := fmt.Sprintf("/api/schedules/%d/excuse", a)
+	env.expectStatus(t, "POST", excuse, map[string]any{"date": dayOffset(0), "reason": "ill"}, adminHeaders(), http.StatusCreated).Body.Close()
+	if h, f, _ := env.meters(t, kid); h != 58 || f != 60 {
+		t.Fatalf("after excuse: %d %d, want 58 / 60", h, f)
+	}
+	env.expectStatus(t, "POST", excuse, map[string]any{"date": dayOffset(0), "reason": "ill"}, adminHeaders(), http.StatusCreated).Body.Close()
+	env.tick(t, kid, b, childHeaders(kid))
+	if h, f, _ := env.meters(t, kid); h != 65 || f != 70 {
+		t.Fatalf("full day with an excuse: %d %d, want 65 / 70", h, f)
+	}
+	env.untick(t, a, adminHeaders()) // the excuse is taken away
+	if h, f, _ := env.meters(t, kid); h != 57 || f != 60 {
+		t.Fatalf("after removing the excuse: %d %d, want 57 / 60", h, f)
+	}
+	env.untick(t, a, adminHeaders())
+	if h, _, _ := env.meters(t, kid); h != 57 {
+		t.Fatalf("second removal took more: %d", h)
+	}
+
+	// Excusing a chore already ticked keeps its one grant.
+	env.untick(t, b, childHeaders(kid))
+	env.tick(t, kid, b, childHeaders(kid))
+	h0, _, _ := env.meters(t, kid)
+	env.expectStatus(t, "POST", fmt.Sprintf("/api/schedules/%d/excuse", b), map[string]any{"date": dayOffset(0)}, adminHeaders(), http.StatusCreated).Body.Close()
+	if h, _, _ := env.meters(t, kid); h != h0 {
+		t.Fatalf("excusing a ticked chore gave again: %d -> %d", h0, h)
+	}
+}
+
+func TestNewRulesTreatRefusedWhenVerySick(t *testing.T) {
+	env, kid := newRulesEnv(t, nil)
+	env.expectStatus(t, "POST", "/api/points/adjust", map[string]any{"user_id": kid, "amount": 100, "note": "seed"}, adminHeaders(), http.StatusNoContent).Body.Close()
+	treat := fmt.Sprintf("/api/rewards/%d/redeem", env.petRewardID(t, kid, "treat"))
+	env.setPet(t, `joy = 90, health = 14`)
+	resp := env.expectStatus(t, "POST", treat, nil, childHeaders(kid), http.StatusUnprocessableEntity)
+	var out map[string]any
+	decodeBody(t, resp, &out)
+	if msg, _ := out["error"].(string); !strings.Contains(msg, "too poorly for treats") {
+		t.Fatalf("refusal: %v", out)
+	}
+	if _, _, j := env.meters(t, kid); j != 90 {
+		t.Fatalf("refused treat spent joy: %d", j)
+	}
+	env.setPet(t, `health = 15`)
+	env.expectStatus(t, "POST", treat, nil, childHeaders(kid), http.StatusCreated).Body.Close()
+
+	// Classic is unchanged: a very sick animal still gets its treat.
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"ruleset": "classic"}, adminHeaders(), http.StatusOK).Body.Close()
+	env.setPet(t, `health = 10`)
+	env.expectStatus(t, "POST", treat, nil, childHeaders(kid), http.StatusCreated).Body.Close()
+}
+
+// A first-come chore a sibling took drops out of the other kid's split, so
+// the rest grow; shares already given stay, and a kid's day never goes over
+// the full-day setting, even when the chore comes back.
+func TestNewRulesFirstComeSplit(t *testing.T) {
+	env := setupTest(t)
+	env.createAdmin(t)
+	alice := env.createChild(t, "Alice")
+	bob := env.createChild(t, "Bob")
+	env.enablePets(t)
+	for _, kid := range []int{alice, bob} {
+		env.expectStatus(t, "POST", "/api/me/pet", map[string]any{"name": "Pet", "species": "cow"}, childHeaders(kid), http.StatusCreated).Body.Close()
+	}
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"ruleset": "new"}, adminHeaders(), http.StatusOK).Body.Close()
+	resp := env.expectStatus(t, "POST", "/api/chores", map[string]any{"title": "Empty dryer", "category": "core"}, adminHeaders(), http.StatusCreated)
+	var c map[string]any
+	decodeBody(t, resp, &c)
+	trig := env.createTrigger(t, int(c["id"].(float64)), map[string]any{"assignment_type": "fcfs"})
+	if got := fireTriggerStatus(t, env, trig["uuid"].(string)); got != http.StatusCreated {
+		t.Fatalf("fire trigger: %d", got)
+	}
+	copyOf := func(kid int) int {
+		var id int
+		if err := env.db.QueryRow(`SELECT id FROM chore_schedules WHERE assigned_to = ? AND fcfs_group_id IS NOT NULL`, kid).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	aFCFS, bFCFS := copyOf(alice), copyOf(bob)
+	a1 := env.scheduleOn(t, "A1", alice, dayOffset(0), nil, map[string]any{"due_by": "23:57"})
+	a2 := env.scheduleOn(t, "A2", alice, dayOffset(0), nil, map[string]any{"due_by": "23:58"})
+	a3 := env.scheduleOn(t, "A3", alice, dayOffset(0), nil, map[string]any{"due_by": "23:59"})
+	env.setPet(t, `health = 50, fullness = 50`)
+
+	step := func(sid, wantH, wantF int) {
+		t.Helper()
+		env.tick(t, alice, sid, childHeaders(alice))
+		if h, f, _ := env.meters(t, alice); h != wantH || f != wantF {
+			t.Fatalf("after schedule %d: %d %d, want %d / %d", sid, h, f, wantH, wantF)
+		}
+	}
+	step(a1, 54, 55) // 15 / 20 over 4 chores: 4 / 5
+	env.tick(t, bob, bFCFS, childHeaders(bob))
+	step(a2, 60, 63) // the dryer is Bob's: 11 / 15 over 2: 6 / 8
+	step(a3, 65, 70) // 5 / 7: the full day exactly
+	// Bob un-ticks; the dryer is Alice's to do, but her day is already full.
+	env.untick(t, bFCFS, childHeaders(bob))
+	step(aFCFS, 65, 70)
+	var grants int
+	env.db.QueryRow(`SELECT COALESCE(SUM(base_health), 0) FROM pet_completion_grants WHERE user_id = ?`, alice).Scan(&grants)
+	if grants > 15 {
+		t.Fatalf("Alice's day went over the full total: %d", grants)
+	}
+}
+
+// "Treats unlocked!" goes up when joy crosses up to the unlock line, stays
+// down once seen while joy stays above, and goes up again after a fall and
+// another crossing.
+func TestNewRulesTreatsUnlockedNotice(t *testing.T) {
+	env, kid := newRulesEnv(t, nil)
+	env.expectStatus(t, "POST", "/api/points/adjust", map[string]any{"user_id": kid, "amount": 100, "note": "seed"}, adminHeaders(), http.StatusNoContent).Body.Close()
+	treat := fmt.Sprintf("/api/rewards/%d/redeem", env.petRewardID(t, kid, "treat"))
+	checker := newChecker(env)
+	unlocked := func() bool { return env.myPet(t, kid)["treats_unlocked"] == true }
+	env.give(t, kid, env.behaviour(t, "Kind", 5))
+	crossToday := func(from int) {
+		t.Helper()
+		env.setPet(t, `joy = ?, fullness = 80, last_day_checked = ?`, from, dayOffset(-1))
+		checker.CheckAt(context.Background(), time.Now().AddDate(0, 0, 1)) // judges today: +20
+	}
+
+	crossToday(70)
+	if _, _, j := env.meters(t, kid); j != 90 || !unlocked() {
+		t.Fatalf("crossing to %d didn't raise the notice", j)
+	}
+	env.expectStatus(t, "POST", "/api/me/pet/treats-seen", nil, childHeaders(kid), http.StatusNoContent).Body.Close()
+	if unlocked() {
+		t.Fatal("seen notice still up")
+	}
+	// Staying above (a night with nothing logged) doesn't raise it again.
+	env.setPet(t, `last_day_checked = ?`, dayOffset(-2))
+	checker.CheckAt(context.Background(), time.Now())
+	if _, _, j := env.meters(t, kid); j != 90 || unlocked() {
+		t.Fatalf("staying above at %d raised it again", j)
+	}
+	// Starting at the line, the same +20 isn't a crossing.
+	crossToday(80)
+	if unlocked() {
+		t.Fatal("80 -> 100 raised it")
+	}
+	env.setPet(t, `joy_pick_pending = 0`)
+	// Two treats take joy below the line; crossing again raises it.
+	env.setPet(t, `joy = 85`)
+	env.expectStatus(t, "POST", treat, nil, childHeaders(kid), http.StatusCreated).Body.Close()
+	env.expectStatus(t, "POST", treat, nil, childHeaders(kid), http.StatusUnprocessableEntity).Body.Close() // 75: locked
+	crossToday(75)
+	if !unlocked() {
+		t.Fatal("crossing again didn't raise it")
+	}
+	// Spending joy below the line takes an unseen notice down too.
+	env.expectStatus(t, "POST", treat, nil, childHeaders(kid), http.StatusCreated).Body.Close()
+	if unlocked() {
+		t.Fatal("spent treat left the notice up")
 	}
 }

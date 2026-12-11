@@ -9,6 +9,7 @@ import { ChoreTiles } from './ChoreTiles';
 import type { KidData } from './useKidData';
 import { FarmScene } from './farm/FarmScene';
 import { DeltaBadges } from './farm/PetReaction';
+import { showTreatsUnlocked } from './farm/petRules.data';
 import { LeaderboardCard } from './board/Leaderboard';
 import s from './kid.module.css';
 import fs from './farm/petSheet.module.css';
@@ -146,6 +147,11 @@ export function TodayScreen({
           {data.petRules && data.myPet?.joy_pick_pending && (
             <button type="button" className={fs.joyPrompt} onClick={onFarm}>
               <span aria-hidden="true">🎁</span> {t('kid.farm.joyPick.prompt')}
+            </button>
+          )}
+          {showTreatsUnlocked(data.myPet, data.petRules) && (
+            <button type="button" className={fs.joyPrompt} onClick={onFarm}>
+              {t('kid.farm.treatsUnlocked')} <span aria-hidden="true">🍪</span>
             </button>
           )}
           <div className={fs.farmGain}>

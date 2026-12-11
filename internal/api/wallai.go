@@ -158,6 +158,8 @@ func (h *WallAIHandler) snapshot(ctx context.Context, now time.Time) model.WallA
 	day := now.Format(model.DateFormat)
 	open, mode, opensAt := h.reveal(ctx, now)
 	out := model.WallAI{Day: day, RevealOpen: open, RevealMode: mode, OpensAt: opensAt}
+	out.NewPerDay = h.dailyLimit(ctx, settingWallNewPerDay, defaultKidNewPerDay)
+	out.NewLeft = max(0, out.NewPerDay-h.dayCount(ctx, settingWallNewCount, day))
 	if h.on(ctx, settingWallSummary) {
 		if row, ok, _ := h.store.GetWallDaily(ctx, wallKindSummary, "", day); ok {
 			out.Summary = row.Payload
@@ -727,6 +729,9 @@ func (h *WallAIHandler) reserve(ctx context.Context, key, day string, limit int)
 
 // refund gives a slot back after the request it was taken for failed.
 func (h *WallAIHandler) refund(ctx context.Context, key, day string) {
+	// The request may have been cancelled (client gone, timeout) by the time
+	// it failed; the slot must still come back.
+	ctx = context.WithoutCancel(ctx)
 	h.capMu.Lock()
 	defer h.capMu.Unlock()
 	if n := h.dayCount(ctx, key, day); n > 0 {

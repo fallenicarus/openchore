@@ -937,6 +937,9 @@ export interface WallAI {
   fun?: WallFun;
   /** Every joke and riddle shown today, oldest first; the last is `fun`. Starts again at midnight. */
   fun_today?: WallFun[];
+  /** Daily limit on New one from the wall and kid screens (0: only a signed-in parent) and what is left today. Parents have no limit. */
+  new_per_day?: number;
+  new_left?: number;
   /** Answers may be shown now; the server leaves them out until then. */
   reveal_open: boolean;
   reveal_mode: 'anytime' | 'time' | 'parent';

@@ -1159,6 +1159,11 @@ type WallAI struct {
 	// is Fun. It starts again at the family's midnight. Answers follow the
 	// same lock as Fun's.
 	FunToday []WallFun `json:"fun_today,omitempty"`
+	// NewPerDay is the household's daily limit on New one from the wall and
+	// kid screens (0: only a signed-in parent can), and NewLeft what is left
+	// of it today. Parents have no limit.
+	NewPerDay int `json:"new_per_day"`
+	NewLeft   int `json:"new_left"`
 	// RevealOpen: answers may be shown now. OpensAt is the time of day
 	// ("15:04") when the rule is "after a time".
 	RevealOpen bool   `json:"reveal_open"`

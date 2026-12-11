@@ -7,7 +7,7 @@ import clsx from 'clsx';
 import { api, APIError } from '../../api';
 import type { WallAI, WallAIStatus } from '../../types';
 import { useAuth } from '../../AuthContext';
-import { funIndex, funList, hasAnswer, lockOf, regenState, stepFun, timeLabel } from './WallFun.data';
+import { funIndex, funList, hasAnswer, lockOf, regenState, showNewOne, stepFun, timeLabel } from './WallFun.data';
 import styles from './WallFun.module.css';
 
 const REFRESH_MS = 5 * 60_000;
@@ -126,7 +126,7 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
             {lock ? t('wall.fun.locked') : shown ? t('wall.fun.hide') : fun.kind === 'riddle' ? t('wall.fun.showAnswer') : t('wall.fun.showPunchline')}
           </button>
         )}
-        <button type="button" className={styles.btn} disabled={busy} onClick={another}>{t('wall.fun.newOne')}</button>
+        {showNewOne(wall, !!asParent) && <button type="button" className={styles.btn} disabled={busy} onClick={another}>{t('wall.fun.newOne')}</button>}
       </div>
       {lock && holdsAnswer && (
         <p className={styles.note}>
@@ -143,7 +143,7 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
  * AI is set up and the household allows rewrites (Manage → Settings → Wall AI).
  * Rewrites the note alone; the word and joke stay.
  */
-export function RegenerateSummary({ onChange, className }: { onChange: (next: WallAI) => void; className?: string }) {
+export function RegenerateSummary({ day, onChange, className }: { day?: string; onChange: (next: WallAI) => void; className?: string }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const isParent = user?.role === 'admin';
@@ -156,7 +156,7 @@ export function RegenerateSummary({ onChange, className }: { onChange: (next: Wa
     let alive = true;
     api.wallAI.status().then((s) => { if (alive) setStatus(s); }).catch(() => {});
     return () => { alive = false; };
-  }, [isParent]);
+  }, [isParent, day]); // a new family day brings a fresh count
 
   const state = isParent ? regenState(status) : { show: false as const };
   if (!state.show) return null;

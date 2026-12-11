@@ -47,3 +47,8 @@ export function regenState(status: { ai_configured: boolean; summary_rewrites_pe
   if (!status || !status.ai_configured || !(status.summary_rewrites_per_day > 0)) return { show: false };
   return { show: true, left: Math.max(0, status.summary_rewrites_left ?? 0) };
 }
+
+/** Whether to offer "New one": always for a parent; hidden on the wall and kid screens when the household set the limit to 0. */
+export function showNewOne(wall: Pick<WallAI, 'new_per_day'>, asParent: boolean): boolean {
+  return asParent || wall.new_per_day !== 0;
+}

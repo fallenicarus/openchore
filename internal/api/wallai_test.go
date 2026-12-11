@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -433,5 +434,55 @@ func TestWallAI_TodaysJokesAreKeptInOrderUntilMidnight(t *testing.T) {
 	decodeBody(t, env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusOK), &next)
 	if len(next.FunToday) != 1 {
 		t.Fatalf("new day's list = %+v, want one", next.FunToday)
+	}
+}
+
+func TestWallAI_SnapshotCarriesTheNewOneLimit(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_fun", "joke")
+	if w := getWall(t, env); w.NewPerDay != 5 || w.NewLeft != 5 {
+		t.Fatalf("default = %d/%d, want 5/5", w.NewLeft, w.NewPerDay)
+	}
+	env.setSetting(t, "wallai_new_per_day", "2")
+	var out model.WallAI
+	decodeBody(t, env.expectStatus(t, "POST", "/api/wall-ai/new", nil, nil, http.StatusOK), &out)
+	if out.NewPerDay != 2 || out.NewLeft != 1 {
+		t.Fatalf("after one = %d/%d, want 1/2", out.NewLeft, out.NewPerDay)
+	}
+	// A parent's own request doesn't use a kid slot.
+	decodeBody(t, env.expectStatus(t, "POST", "/api/admin/wall-ai/new", nil, adminHeaders(), http.StatusOK), &out)
+	if out.NewLeft != 1 {
+		t.Fatalf("parent request used a slot: %d left", out.NewLeft)
+	}
+	env.setSetting(t, "wallai_new_per_day", "0")
+	if w := getWall(t, env); w.NewPerDay != 0 || w.NewLeft != 0 {
+		t.Fatalf("limit 0 = %d/%d, want 0/0", w.NewLeft, w.NewPerDay)
+	}
+}
+
+func TestWallAI_RefundSurvivesACancelledRequest(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	env.setSetting(t, "wallai_summary_rewrites_per_day", "1")
+	ctx, cancel := context.WithCancel(context.Background())
+	// The "AI" answers only after the parent's request has gone away.
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body) // lets the server notice the client hang up
+		cancel()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	defer slow.Close()
+	env.reports.SetAI(llm.New(slow.URL+"/v1", "", "test-model"))
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/admin/wall-ai/summary/regenerate", nil).WithContext(ctx)
+	env.reports.WallAI().RegenerateSummary(rec, req)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502", rec.Code)
+	}
+	if left := wallStatus(t, env)["summary_rewrites_left"]; left != float64(1) {
+		t.Fatalf("a cancelled request kept its slot: %v left, want 1", left)
 	}
 }

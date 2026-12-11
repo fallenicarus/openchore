@@ -178,7 +178,7 @@ pick anytime, after a set time, or parents decide (a checkbox that opens them
 for the rest of the day). While locked, the server does not send the answer.
 **New one** swaps in another; on the wall and kid screens it is limited by
 **New jokes/riddles per day** (`wallai_new_per_day`, default 5, 0–50; 0 means
-only a signed-in parent can), and a parent signed in has no limit. Every joke
+only a signed-in parent can, and the wall and kid screens hide the button), and a parent signed in (on the wall too) has no limit. `GET /api/wall-ai` carries `new_per_day` and `new_left`. Every joke
 and riddle shown today is kept in order (`wall_daily`, kind `fun_today`) and
 sent with `GET /api/wall-ai` as `fun_today`, so **◀ ▶** on the card step back
 through them on any screen and after a reload; the newest shows by default,

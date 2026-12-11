@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { funIndex, funList, hasAnswer, lockOf, regenState, stepFun, timeLabel } from './WallFun.data';
+import { funIndex, funList, hasAnswer, lockOf, regenState, showNewOne, stepFun, timeLabel } from './WallFun.data';
 import type { WallAI } from '../../types';
 
 const wall = (over: Partial<WallAI>): WallAI => ({ day: '2026-12-06', reveal_open: true, reveal_mode: 'anytime', ...over });
@@ -76,5 +76,16 @@ describe('regenState', () => {
   it('shows what is left, even when none are', () => {
     expect(regenState(st(3, 2))).toEqual({ show: true, left: 2 });
     expect(regenState(st(3, 0))).toEqual({ show: true, left: 0 });
+  });
+});
+
+describe('showNewOne', () => {
+  it('hides for the wall and kids when the limit is 0', () => {
+    expect(showNewOne({ new_per_day: 0 }, false)).toBe(false);
+    expect(showNewOne({ new_per_day: 0 }, true)).toBe(true);
+  });
+  it('shows otherwise, including from an older server', () => {
+    expect(showNewOne({ new_per_day: 5 }, false)).toBe(true);
+    expect(showNewOne({}, false)).toBe(true);
   });
 });

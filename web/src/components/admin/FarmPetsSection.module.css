@@ -9,3 +9,9 @@
 .deathDays .daysInput { width: 5.5em; flex: none; margin: 0; }
 .subTitle { margin: 12px 0 4px; font-size: 14px; }
 .row .graveThumb { width: 54px; height: 63px; flex: none; margin: 0 5px; }
+/* Ruleset switch and the New rules' tunables. */
+.ruleset { margin: 8px 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.newRules { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
+.ruleGroup { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ruleField { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; }
+.ruleField .daysInput { width: 5.5em; flex: none; margin: 0; }

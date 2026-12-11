@@ -12,13 +12,13 @@ import (
 // ErrPetExists is returned when a person who already has a pet adopts another.
 var ErrPetExists = fmt.Errorf("you already have a pet")
 
-const petColumns = `id, user_id, name, species, color, health, fullness, joy, accessory, sprite, sprite_frames, sprite_approved, sprite_character, last_missed_date, last_day_checked, sick_days, created_at`
+const petColumns = `id, user_id, name, species, color, health, fullness, joy, accessory, sprite, sprite_frames, sprite_approved, sprite_character, last_missed_date, last_day_checked, sick_days, created_at, joy_pick_pending, treats_unlocked`
 
 func scanPet(row interface{ Scan(...any) error }) (*model.Pet, error) {
 	p := &model.Pet{}
 	var missed sql.NullString
 	if err := row.Scan(&p.ID, &p.UserID, &p.Name, &p.Species, &p.Color, &p.Health, &p.Fullness, &p.Joy, &p.Accessory, &p.Sprite, &p.SpriteFrames, &p.SpriteApproved, &p.Character,
-		&missed, &p.LastDayChecked, &p.SickDays, &p.CreatedAt); err != nil {
+		&missed, &p.LastDayChecked, &p.SickDays, &p.CreatedAt, &p.JoyPickPending, &p.TreatsUnlocked); err != nil {
 		return nil, err
 	}
 	if p.Sprite == "" {

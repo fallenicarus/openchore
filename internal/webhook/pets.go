@@ -25,6 +25,9 @@ type PetChecker struct {
 	// OnDeath, when set, runs after an animal has died and been buried,
 	// e.g. to delete its picture files.
 	OnDeath func(p *model.Pet)
+	// RemoveImage, when set, deletes a stored pet picture by id (an expired
+	// free picture or character, or a kept picture no longer needed).
+	RemoveImage func(id string)
 }
 
 // SettingPetDeathDays is how many days in a row an animal can end sick
@@ -71,11 +74,38 @@ func (pc *PetChecker) check(ctx context.Context, now time.Time) {
 	if on, _ := pc.store.GetSetting(ctx, store.SettingPetsEnabled); on == "true" {
 		deathDays = PetDeathDays(ctx, pc.store)
 	}
+	rules := pet.Rules(ctx, pc.store)
 	for i := range pets {
-		if err := pc.catchUp(ctx, &pets[i], yesterday, now, deathDays); err != nil {
+		var err error
+		if rules.IsNew() {
+			err = pc.catchUpNew(ctx, &pets[i], yesterday, now, rules.NewRules)
+		} else {
+			err = pc.catchUp(ctx, &pets[i], yesterday, now, deathDays)
+		}
+		if err != nil {
 			log.Printf("pets: user %d: %v", pets[i].UserID, err)
 		}
 	}
+	// After the day's rules: free joy items whose time is up go back.
+	pc.expireJoyItems(ctx, now)
+}
+
+// checkWindow is the run of unchecked days up to yesterday, at most
+// pet.CatchUpDays of them; ok is false when there's nothing to do.
+func checkWindow(p *model.Pet, yesterday string, now time.Time) (start, end time.Time, ok bool, err error) {
+	if p.LastDayChecked >= yesterday {
+		return start, end, false, nil
+	}
+	last, err := time.ParseInLocation(model.DateFormat, p.LastDayChecked, now.Location())
+	if err != nil {
+		return start, end, false, err
+	}
+	end, _ = time.ParseInLocation(model.DateFormat, yesterday, now.Location())
+	start = last.AddDate(0, 0, 1)
+	if skip := end.AddDate(0, 0, -(pet.CatchUpDays - 1)); start.Before(skip) {
+		start = skip
+	}
+	return start, end, true, nil
 }
 
 func (pc *PetChecker) catchUp(ctx context.Context, p *model.Pet, yesterday string, now time.Time, deathDays int) error {

@@ -179,6 +179,8 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 			r.Get("/me/pet", pets.Mine)
 			r.Post("/me/pet", pets.Adopt)
 			r.Patch("/me/pet", pets.Update)
+			r.Post("/me/pet/joy-pick", pets.JoyPick)
+			r.Post("/me/pet/treats-seen", pets.TreatsSeen)
 
 			// The weekly leaderboard and friend families' farms. Signed-in
 			// only: they show other families' kids.

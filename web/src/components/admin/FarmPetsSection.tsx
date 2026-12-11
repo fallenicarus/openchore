@@ -1,13 +1,15 @@
 // Settings → Farm pets: turn the optional farm pets on or off. The first
 // time they're turned on, a starter set of pet-care rewards is added.
+// Choose the Classic or New ruleset (docs/pets.md); New has its own tunables.
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { api, APIError } from '../../api';
-import type { Pet, PetGrave } from '../../types';
+import { PET_JOY_CHOICES, type Pet, type PetGrave, type PetJoyChoice, type PetNewRules } from '../../types';
 import { FarmAnimal, petPicture } from '../../pages/kid/farm/FarmAnimal';
 import { Tombstone, graveDate } from '../../pages/kid/farm/Tombstone';
 import { FormMessage } from './FormMessage';
+import { JOY_ITEM_DAYS, RULE_GROUPS, draftChanged, fromDraft, toDraft, type RulesDraft } from './FarmPetsSection.data';
 import ui from './ui.module.css';
 import fp from './FarmPetsSection.module.css';
 
@@ -24,12 +26,17 @@ export const FarmPetsSection: React.FC = () => {
   const [confirmingReset, setConfirmingReset] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  // Ruleset: Classic (the default) or New, and the New tunables.
+  const [ruleset, setRuleset] = useState<'classic' | 'new'>('classic');
+  const [newRules, setNewRules] = useState<PetNewRules | null>(null);
 
   const load = useCallback(() => {
     api.pets.farm().then(f => {
       setEnabled(f.enabled);
       setPets(f.pets);
       setGraves(f.graves ?? []);
+      setRuleset(f.ruleset === 'new' ? 'new' : 'classic');
+      setNewRules(f.new_rules ?? null);
       const d = f.death_days ?? 0;
       setDeathDays(d);
       if (d > 0) setDaysDraft(String(d));
@@ -118,6 +125,22 @@ export const FarmPetsSection: React.FC = () => {
     }
   };
 
+  const switchRuleset = async (next: 'classic' | 'new') => {
+    if (next === ruleset) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      const res = await api.pets.setRules({ ruleset: next });
+      setRuleset(res.ruleset);
+      setNewRules(res.new_rules);
+      setMessage({ type: 'success', text: t(res.ruleset === 'new' ? 'admin.settingsTab.pets.rules.nowNew' : 'admin.settingsTab.pets.rules.nowClassic') });
+      load();
+    } catch (e) {
+      setMessage({ type: 'error', text: e instanceof APIError ? e.message : t('admin.settingsTab.pets.failed') });
+    }
+    setSaving(false);
+  };
+
   const draftDays = Number(daysDraft);
   const draftValid = Number.isInteger(draftDays) && draftDays >= 2 && draftDays <= 60;
 
@@ -154,6 +177,23 @@ export const FarmPetsSection: React.FC = () => {
         <span className={ui.checkLabel}>{t('admin.settingsTab.pets.toggle')}</span>
       </label>
       {enabled && (
+        <fieldset className={fp.ruleset}>
+          <legend className={fp.subTitle}>{t('admin.settingsTab.pets.rules.title')}</legend>
+          {(['classic', 'new'] as const).map(r => (
+            <label key={r} className={ui.check}>
+              <input type="radio" name="pet-ruleset" checked={ruleset === r} disabled={saving} onChange={() => switchRuleset(r)} />
+              <span className={ui.checkLabel}>
+                <strong>{t(`admin.settingsTab.pets.rules.${r}`)}</strong> {t(`admin.settingsTab.pets.rules.${r}Help`)}
+              </span>
+            </label>
+          ))}
+          <p className={ui.help}>{t('admin.settingsTab.pets.rules.keeps')}</p>
+        </fieldset>
+      )}
+      {enabled && ruleset === 'new' && newRules && (
+        <NewRulesForm saved={newRules} onSaved={r => { setNewRules(r); load(); }} />
+      )}
+      {enabled && ruleset === 'classic' && (
         <div className={fp.deaths}>
           <label className={ui.check}>
             <input
@@ -240,5 +280,90 @@ export const FarmPetsSection: React.FC = () => {
       )}
       <FormMessage msg={message} />
     </section>
+  );
+};
+
+/** The New ruleset's tunables: Health, Food, Joy, free items and how long they last. */
+const NewRulesForm: React.FC<{ saved: PetNewRules; onSaved: (r: PetNewRules) => void }> = ({ saved, onSaved }) => {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<RulesDraft>(() => toDraft(saved));
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  useEffect(() => setDraft(toDraft(saved)), [saved]);
+
+  const changed = draftChanged(draft, saved);
+  const set = (key: keyof RulesDraft, value: string) => setDraft(d => ({ ...d, [key]: value }));
+  const toggleItem = (item: PetJoyChoice, on: boolean) => setDraft(d => ({
+    ...d,
+    free_joy_items: on ? PET_JOY_CHOICES.filter(c => c === item || d.free_joy_items.includes(c)) : d.free_joy_items.filter(c => c !== item),
+  }));
+
+  const save = async () => {
+    const parsed = fromDraft(draft);
+    if ('bad' in parsed) {
+      setMessage({ type: 'error', text: parsed.bad === 'free_joy_items'
+        ? t('admin.settingsTab.pets.rules.needOneItem')
+        : t('admin.settingsTab.pets.rules.badField', { field: t(`admin.settingsTab.pets.rules.field.${parsed.bad}`) }) });
+      return;
+    }
+    setSaving(true);
+    setMessage(null);
+    try {
+      const res = await api.pets.setRules({ new_rules: parsed.rules });
+      setMessage({ type: 'success', text: t('admin.settingsTab.pets.rules.saved') });
+      onSaved(res.new_rules);
+    } catch (e) {
+      // The server's own check (e.g. "comeback_multiplier must be 1-5").
+      setMessage({ type: 'error', text: e instanceof APIError ? e.message : t('admin.settingsTab.pets.failed') });
+    }
+    setSaving(false);
+  };
+
+  const numberField = (key: keyof RulesDraft & string, min: number, max: number) => (
+    <label key={key} className={fp.ruleField}>
+      <span>{t(`admin.settingsTab.pets.rules.field.${key}`)}</span>
+      <input
+        className={clsx(ui.input, fp.daysInput)}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={draft[key] as string}
+        onChange={e => set(key, e.target.value)}
+      />
+    </label>
+  );
+
+  return (
+    <div className={fp.newRules} data-testid="pet-new-rules">
+      {RULE_GROUPS.map(g => (
+        <fieldset key={g.group} className={fp.ruleGroup}>
+          <legend className={fp.subTitle}>{t(`admin.settingsTab.pets.rules.group.${g.group}`)}</legend>
+          <p className={ui.help}>{t(`admin.settingsTab.pets.rules.group.${g.group}Help`)}</p>
+          {g.fields.map(f => numberField(f.key, f.min, f.max))}
+        </fieldset>
+      ))}
+      <fieldset className={fp.ruleGroup}>
+        <legend className={fp.subTitle}>{t('admin.settingsTab.pets.rules.group.items')}</legend>
+        <p className={ui.help}>{t('admin.settingsTab.pets.rules.group.itemsHelp')}</p>
+        <div className={ui.chips}>
+          {PET_JOY_CHOICES.map(c => {
+            const on = draft.free_joy_items.includes(c);
+            return (
+              <label key={c} className={ui.checkChip}>
+                <input type="checkbox" checked={on} disabled={on && draft.free_joy_items.length === 1}
+                  onChange={e => toggleItem(c, e.target.checked)} />
+                {t(`admin.settingsTab.pets.rules.item.${c}`)}
+              </label>
+            );
+          })}
+        </div>
+        {numberField(JOY_ITEM_DAYS.key, JOY_ITEM_DAYS.min, JOY_ITEM_DAYS.max)}
+      </fieldset>
+      <div className={ui.actions}>
+        <button type="button" className={ui.btnPrimary} disabled={!changed || saving} onClick={save}>{t('common.save')}</button>
+      </div>
+      <FormMessage msg={message} />
+    </div>
   );
 };

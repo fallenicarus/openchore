@@ -50,13 +50,15 @@ function blobToPngDataUrl(blob: Blob): Promise<string> {
 
 interface PictureSheetProps {
   pet: Pet;
-  reward: Reward;
+  /** The reward being redeemed; absent for a free gift (then confirmLabel names the button). */
+  reward?: Reward;
+  confirmLabel?: string;
   busy?: boolean;
   onConfirm: (pick: { image: string }) => void;
   onClose: () => void;
 }
 
-export function PictureSheet({ pet, reward, busy, onConfirm, onClose }: PictureSheetProps) {
+export function PictureSheet({ pet, reward, confirmLabel, busy, onConfirm, onClose }: PictureSheetProps) {
   const { t } = useTranslation();
   const [image, setImage] = useState('');
   const [frames, setFrames] = useState(1);
@@ -208,7 +210,7 @@ export function PictureSheet({ pet, reward, busy, onConfirm, onClose }: PictureS
           disabled={!image || busy || !!loadingPack}
           onClick={() => onConfirm({ image })}
         >
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          {confirmLabel ?? t('kid.farm.pick.confirm', { count: reward?.effective_cost ?? 0 })}
         </button>
       </div>
     </Sheet>

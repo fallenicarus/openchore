@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -70,9 +71,35 @@ func (h *PetHandler) describe(ctx context.Context, p *model.Pet, owner *model.Us
 			return err
 		}
 	}
-	pet.ShowToday(p, chores, yesterday, owner != nil && owner.Paused)
-	pet.Describe(p, yesterday, pet.CaughtUp(chores))
-	p.DaysLeft = pet.DaysLeft(p, deathDays)
+	// Under the New rules health is given as each chore is ticked and
+	// nothing dies, so there's no preview of tonight and no countdown.
+	isNew := pet.Rules(ctx, h.store).IsNew()
+	if !isNew {
+		pet.ShowToday(p, chores, yesterday, owner != nil && owner.Paused)
+	}
+	// Nothing hides under New (todayDone = true clears hiding).
+	pet.Describe(p, yesterday, isNew || pet.CaughtUp(chores))
+	if !isNew {
+		p.DaysLeft = pet.DaysLeft(p, deathDays)
+	} else {
+		items, err := h.store.ListPetJoyItems(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		p.JoyItems = nil
+		for _, it := range items {
+			// Only what it has now: a look covered by a later pick (or
+			// changed since) isn't listed.
+			if it.Kind != model.PetJoyKindAccessory && !inEffect(p, it) {
+				continue
+			}
+			fi := model.PetFreeItem{Kind: it.Kind, Item: it.Item, ExpiresAt: it.ExpiresAt}
+			if it.Kind == model.PetJoyKindPicture {
+				fi.Item = ""
+			}
+			p.JoyItems = append(p.JoyItems, fi)
+		}
+	}
 	if owner != nil {
 		p.OwnerName = owner.Name
 		p.OwnerColor = owner.Color
@@ -85,6 +112,7 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	enabled := petsEnabled(ctx, h.store)
 	deathDays := webhook.PetDeathDays(ctx, h.store)
+	rules := pet.Rules(ctx, h.store)
 	out := map[string]any{
 		"enabled": enabled,
 		"species": model.PetSpecies,
@@ -95,6 +123,13 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 		// death_days: animals that end this many nights in a row sick
 		// after missed chores die (0 = never).
 		"death_days": deathDays,
+		// ruleset: "classic" or "new"; new_rules: the New tunables (with
+		// defaults even while Classic is in force).
+		"ruleset":   rules.Ruleset,
+		"new_rules": rules.NewRules,
+		// joy_accessories: the accessories each accessory choice of
+		// new_rules.free_joy_items offers.
+		"joy_accessories": model.PetJoyAccessories,
 	}
 	if !enabled {
 		writeJSON(w, http.StatusOK, out)
@@ -364,6 +399,11 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Enabled   *bool `json:"enabled"` // omitted: left as it is
 		DeathDays *int  `json:"death_days"`
+		// Ruleset: "classic" (default) or "new"; omitted: left as it is.
+		Ruleset *string `json:"ruleset"`
+		// NewRules: the New ruleset's tunables; fields left out keep their
+		// current values.
+		NewRules json.RawMessage `json:"new_rules"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -376,6 +416,33 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	rules, err := h.store.GetPetRules(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read pet rules")
+		return
+	}
+	rulesChanged := false
+	if req.Ruleset != nil {
+		if !model.ValidPetRuleset(*req.Ruleset) {
+			writeError(w, http.StatusBadRequest, "ruleset must be classic or new")
+			return
+		}
+		rules.Ruleset = *req.Ruleset
+		rulesChanged = true
+	}
+	var newRules *model.PetNewRules
+	if len(req.NewRules) > 0 && string(req.NewRules) != "null" {
+		nr := rules.NewRules
+		if err := json.Unmarshal(req.NewRules, &nr); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid new_rules")
+			return
+		}
+		if msg := nr.Validate(); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+		rules.NewRules, newRules, rulesChanged = nr, &nr, true
+	}
 	enabled := petsEnabled(ctx, h.store)
 	if req.Enabled != nil {
 		enabled = *req.Enabled
@@ -386,6 +453,13 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save setting")
 		return
+	}
+	// Switching rulesets keeps every animal's health, food and joy.
+	if rulesChanged {
+		if err := h.store.SetPetRules(ctx, rules.Ruleset, newRules); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to save pet rules")
+			return
+		}
 	}
 	seeded := 0
 	if enabled {
@@ -410,7 +484,8 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"enabled": enabled, "rewards_added": seeded, "death_days": deathDays})
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": enabled, "rewards_added": seeded, "death_days": deathDays,
+		"ruleset": rules.Ruleset, "new_rules": rules.NewRules})
 }
 
 // RemoveGrave takes a grave off the farm (grown-ups).
@@ -439,13 +514,27 @@ func (h *PetHandler) Remove(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid user id")
 		return
 	}
-	// Its pictures go with it: nothing should stay fetchable.
+	// Its pictures go with it: nothing should stay fetchable, including
+	// pictures kept for free joy items to put back.
 	old, _ := h.store.GetPetForUser(r.Context(), id)
+	var kept []string
+	if old != nil {
+		if items, err := h.store.ListPetJoyItems(r.Context(), old.ID); err == nil {
+			for _, it := range items {
+				if it.Replaced.Sprite != "" {
+					kept = append(kept, it.Replaced.Sprite)
+				}
+			}
+		}
+	}
 	if err := h.store.DeletePetForUser(r.Context(), id); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to remove pet")
 		return
 	}
 	removePetFiles(old)
+	for _, k := range kept {
+		RemovePetImage(k)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -583,6 +672,9 @@ func (h *PetHandler) checkPetReward(ctx context.Context, u *model.User, rw *mode
 	}
 	if p == nil {
 		return "adopt a farm animal first", nil
+	}
+	if msg, isNew := h.newRulesRefusal(ctx, p, rw.PetAction); isNew && msg != "" {
+		return msg, nil
 	}
 	switch rw.PetAction {
 	case model.PetActionPlay:

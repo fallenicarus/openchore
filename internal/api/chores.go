@@ -621,6 +621,9 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 				// duplicate events. Revisit if product needs differ.
 				// Clear uncompleted_at on the returned payload too
 				existing.UncompletedAt = nil
+				// New pet rules: the un-tick took the grant back, so a
+				// same-day re-tick gives it again.
+				grantPetForCompletion(r.Context(), h.store, existing)
 				writeJSON(w, http.StatusCreated, existing)
 				return
 			}
@@ -709,6 +712,8 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 	if status == model.StatusPending && completion.PhotoURL != "" {
 		h.queueReview(completion.ID)
 	}
+	// New pet rules: this chore's share of today's health and food.
+	grantPetForCompletion(r.Context(), h.store, completion)
 
 	if status == model.StatusApproved {
 		// Completing a required chore can be the event that opens the core gate.
@@ -869,6 +874,7 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 	// excuse on it) is unchecked on its own, leaving the rest of the group.
 	streakUsers := []int64{completedBy}
 	fcfsTakenBy := int64(0)
+	petCompletions := []int64{completionID} // New pet rules: grants to take back
 	if schedule != nil && schedule.AssignmentType == model.AssignmentFCFS && schedule.FcfsGroupID != nil {
 		takenBy, err := h.store.FcfsGroupTakenBy(r.Context(), *schedule.FcfsGroupID, dateStr)
 		if err != nil {
@@ -885,6 +891,9 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 		fcfsTakenBy = takenBy
 	}
 	if fcfsTakenBy != 0 {
+		if ids, err := h.store.FCFSGroupCompletionIDs(r.Context(), *schedule.FcfsGroupID, dateStr); err == nil {
+			petCompletions = append(petCompletions, ids...)
+		}
 		assignees, err := h.store.UncompleteFCFSGroupAndDebitPoints(r.Context(), *schedule.FcfsGroupID, dateStr)
 		if err != nil {
 			return http.StatusInternalServerError, "failed to uncomplete FCFS group"
@@ -895,6 +904,8 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 			return http.StatusInternalServerError, "failed to uncomplete chore"
 		}
 	}
+
+	revertPetGrants(r.Context(), h.store, petCompletions...)
 
 	// Undoing a late completion that refunded the day's missed-chore
 	// penalty charges it again.
@@ -1015,6 +1026,9 @@ func (h *ChoreHandler) approveCompletion(ctx context.Context, completion *model.
 	if err := h.store.ApproveCompletionAndCreditPoints(ctx, completion.ID, approverID, pts); err != nil {
 		return err
 	}
+	// New pet rules: a pending tick already gave its share; this only
+	// matters for one made before the switch (idempotent either way).
+	grantPetForCompletion(ctx, h.store, completion)
 
 	// Approving a required completion can open the core gate, and a
 	// required/core one the bonus gate: credit anything capped at 0.
@@ -1068,6 +1082,8 @@ func (h *ChoreHandler) Reject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to reject")
 		return
 	}
+	// New pet rules: a turned-down try gives nothing.
+	revertPetGrants(r.Context(), h.store, id)
 
 	// Discord notification for rejection
 	{
@@ -1334,6 +1350,9 @@ func (h *ChoreHandler) Excuse(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to excuse chore")
 		return
 	}
+
+	// New pet rules: an excused chore counts as done for the animal.
+	grantPetForCompletion(r.Context(), h.store, completion)
 
 	// Excusing a required chore can open the core or bonus gate
 	schedule, _ := h.store.GetSchedule(r.Context(), scheduleID)

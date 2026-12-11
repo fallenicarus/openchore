@@ -12,13 +12,105 @@ and New animal.
 
 ## Rules for contributors
 
-Rules in `internal/pet`, daily checker `internal/webhook/pets.go`, API `internal/api/pets.go`. Points never buy health. A person can show their own picture in place of the drawn animal (`pet_action` `picture`, `pets.sprite`, `docs/custom-animals.md`); it goes to a friend family only if a parent approved it (`sprite_approved`) and the receiving parent turned on `show_pictures` for that link, and it is re-checked on arrival (`internal/sprite`). Pet care is an ordinary reward with `pet_action`; check pet rules in `checkPetReward` *before* `RedeemReward` so a refusal costs nothing. Optional pet deaths (`pets_death_days`, off by default): the checker counts `pets.sick_days` (nights ending sick after missed chores; a day with every chore done resets it) and `BuryPet` swaps the animal for a `pet_graves` row. Never let a death happen without a night's warning: caps go with the settings in `SetPetSettings`, a multi-day catch-up can't kill, and `SavePetDay`/`BuryPet` are guarded on the `sick_days` the check read.
+Rules in `internal/pet`, daily checker `internal/webhook/pets.go`, API `internal/api/pets.go`. Points never buy health. A person can show their own picture in place of the drawn animal (`pet_action` `picture`, `pets.sprite`, `docs/custom-animals.md`); it goes to a friend family only if a parent approved it (`sprite_approved`) and the receiving parent turned on `show_pictures` for that link, and it is re-checked on arrival (`internal/sprite`). Pet care is an ordinary reward with `pet_action`; check pet rules in `checkPetReward` *before* `RedeemReward` so a refusal costs nothing. Optional pet deaths (`pets_death_days`, off by default): the checker counts `pets.sick_days` (nights ending sick after missed chores; a day with every chore done resets it) and `BuryPet` swaps the animal for a `pet_graves` row. Never let a death happen without a night's warning: caps go with the settings in `SetPetSettings`, a multi-day catch-up can't kill, and `SavePetDay`/`BuryPet` are guarded on the `sick_days` the check read. Rulesets: `pets_ruleset` (`classic`, the default, or `new`) and the New tunables `pets_new_rules` (JSON `model.PetNewRules`) are read only through `pet.Rules(ctx, store)`; branch on `.IsNew()` and leave Classic untouched. New-rule health/food from a completion goes through `store.ApplyPetGrant`/`RevertPetGrant` (`pet_completion_grants`, one per completion, amounts as applied plus the base share) so it reverses exactly once; `pet.CompletionShare` splits what's left of the full day (`store.PetGrantedOn`, base shares) over the counted chores not yet granted, leaving out first-come chores a sibling took, so a kid's day never goes past the full-day setting; excused completions are granted like ticks (`Excuse` handler); free joy items are recorded in `pet_joy_items` with the look they replaced. New-rule logic lives in `internal/pet/newrules.go` (shares, nights), `internal/webhook/petsnew.go` (nightly check, joy item expiry) and `internal/api/petrules.go` (grants on tick/un-tick/reject/undo, `POST /api/me/pet/joy-pick`, treats/play paid with joy, a treat refused below `VerySickBelow`, `POST /api/me/pet/treats-seen`). `pets.treats_unlocked` is the "Treats unlocked!" notice: raised by the New nightly check when joy crosses up to `treat_play_unlock_joy`, cleared when joy ends below it, when joy is spent or a free pick is claimed, and by `treats-seen` when the kid opens the farm. Under New nothing hides: switching to New clears `pets.last_missed_date` (in `SetPetRules`), the New nightly check clears it too, and the farm never reports hiding under New. Under New no death or burial path may run, points never buy health, food or joy, and a picture a free item replaced is kept on disk until that item expires (`store.PetImageInUse`). The kid's side mirrors the share split and joy-care rules in `web/src/pages/kid/farm/petRules.data.ts` (display only: the server decides); keep them in step with `internal/pet/newrules.go`. The parent's tunables form lives in `web/src/components/admin/FarmPetsSection.tsx` with its ranges in `FarmPetsSection.data.ts` (keep in step with `PetNewRules.Validate`). Points never buy health under either ruleset.
 
 ## The one rule
 
 **Chores keep the animal healthy; points only buy food, play and
 accessories.** Health can't be bought, so the pet is never a way to pay your
 way out of chores.
+
+Under the New ruleset (below) points don't buy food or joy either: they're
+only for looks (accessories, coats, pictures, characters, a new animal).
+
+## Rulesets: Classic and New
+
+A parent picks the ruleset under **Manage → Settings → Farm pets → Rules**
+(or `PUT /api/admin/pets` with `ruleset`):
+
+- **Classic** (the default): missed chores cost health, food and joy are
+  bought with points. Everything from "How it changes" to "Pet deaths" below
+  is Classic.
+- **New**: chores feed and heal, behaviour drives joy, points only for
+  rewards.
+
+Switching keeps every animal's current health, food and joy; nothing is
+reset or replayed. Switching to New brings a hiding animal straight out.
+
+### The New rules
+
+The numbers are the defaults; each can be changed under Settings (shown only
+while New is chosen) or with `new_rules` on `PUT /api/admin/pets`. The server
+checks every value and refuses the save with a message if one is out of range.
+
+**Health**
+
+- Each Must-do and Every-day chore gives its **share** of a full day's
+  health the moment it's ticked (done, waiting for a grown-up, or excused).
+  A full day adds up to exactly **15** and never more. Shares are split
+  evenly, earliest due first, so 15 over 4 chores is 4, 4, 4, 3. (Strictly:
+  what's left of the 15 after today's earlier ticks is split over the chores
+  not ticked yet, which comes to the same thing unless the day's chores
+  change.)
+- **Comeback**: while health is below **40**, health shares count **×2**, so
+  a very sick animal is back on its feet in about two full days.
+- The only health loss: **−5** for a night that ends with the food bowl at 0.
+- Missed chores cost nothing, and **nothing hides or dies** under New (the
+  death setting doesn't apply and the farm shows no countdown).
+
+**Food**
+
+- Chores fill the bowl the same way: a full day gives **20**, shared out like
+  health (no comeback bonus).
+- Food drops by **10** every night.
+- Feed rewards are hidden and refused: food can't be bought.
+
+**Joy**
+
+- Each night joy follows that day's behaviour total (Manage → Behaviours):
+  net positive **+20**, net negative **−20**, logged but evening out **−5**,
+  nothing logged: no change.
+- At **100** the kid gets a **free gift** to pick (the farm shows "Joy is
+  full! Pick a free gift"). Joy stays at 100 until they pick, then drops to
+  **40**.
+- **Treats and play** unlock at **80** joy and cost **10** joy each, never
+  points or food. They're locked while a free gift is waiting. Both are
+  refused while the animal is very sick (health below 15).
+- When joy climbs past **80** from below, the farm (and the farm card on
+  Today) shows a pulsing **"Treats unlocked! 🍪"** once. Opening the farm
+  takes it down; it comes back only after joy drops below 80 and climbs
+  past it again. It never shows while a free gift is waiting (that prompt
+  wins).
+- Friend gifts and playdates are hidden and refused.
+
+**Free gifts**
+
+A parent ticks which gifts are allowed (at least one): hats, glasses, bandana,
+flower crown (the default set, with a new coat colour), a ready-made
+character, a different animal, or the kid's own picture. The kid picks one
+from those, with the same pickers as the rewards.
+
+**Free items last N days (0 = forever)**: the default is 0, so a gift is
+kept. With a number set, each gift shows "goes away in N days" on the farm,
+and when time's up the nightly check puts back exactly what it replaced (the
+previous accessory, coat, animal or picture). Things bought with points never
+expire.
+
+**Judgement calls**
+
+- An **excused** chore counts as done for the animal: it gives its share
+  like a tick, so a day with an excuse still reaches the full total. Taking
+  the excuse away takes the share back.
+- A **first-come** chore a brother or sister has taken drops out of the
+  other kids' split, so their remaining chores give a bit more and the day
+  still adds up to the full total. Shares already given stay as they were,
+  and if the chore comes free again later nothing is re-done: the day never
+  goes over the full total.
+- A share is **fixed when the chore is ticked**: adding or removing chores
+  later in the day doesn't change what earlier ticks gave. Un-ticking,
+  rejecting or undoing a chore takes back exactly what it gave, once.
+- A late tick for an earlier day, Optional and Bonus chores give nothing.
+- A paused person's animal doesn't change overnight.
 
 ## How it changes
 
@@ -144,6 +236,18 @@ From five weeks before Christmas (November 20) through one week after (January 1
   `DELETE /api/admin/users/{id}/pet`, `DELETE /api/admin/pets/graves/{id}`
   (also in Settings → Farm pets).
 - `POST /api/rewards/{id}/redeem` takes an optional `{"pet": {"species", "color"}}`
-  for `new_animal` / `restyle` rewards.
+  for `new_animal` / `restyle` rewards. Under New a treat or play answers
+  `{"pet_action", "points_spent": 0, "joy_spent"}`.
+- `GET /api/pets` also returns `ruleset` (`classic` or `new`), `new_rules`
+  (the New tunables, with defaults even under Classic) and `joy_accessories`
+  (the accessories each accessory gift offers). Under New each animal carries
+  `joy_pick_pending` and `joy_items` (its free gifts: `kind`, `item`,
+  `expires_at` when it goes away).
+- `PUT /api/admin/pets` takes `ruleset` and a partial `new_rules` (fields left
+  out keep their values).
+- `POST /api/me/pet/joy-pick` (New, while `joy_pick_pending`):
+  `{"choice", "item" | "color" | "species" | "image"}` — `item` for an
+  accessory or character, `color` for a coat, `species` (and optional
+  `color`) for a different animal, `image` (a PNG data URL) for a picture.
 
 Tunables live in `internal/pet/pet.go`; keep this page in step.

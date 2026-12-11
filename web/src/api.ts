@@ -1,5 +1,5 @@
 import type {
-  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
+  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, PetNewRules, PetJoyPick, PetFreeItem, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
 
 const API_BASE = '/api';
 
@@ -367,6 +367,19 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ death_days: deathDays }),
     }),
+    /** Ruleset and/or New tunables (fields left out keep their values; the server validates). */
+    setRules: (body: { ruleset?: 'classic' | 'new'; new_rules?: Partial<PetNewRules> }) =>
+      fetchWithAuth<{ enabled: boolean; rewards_added: number; death_days: number; ruleset: 'classic' | 'new'; new_rules: PetNewRules }>('/admin/pets', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    /** New rules: pick the free gift waiting since joy reached 100. */
+    joyPick: (pick: PetJoyPick) => fetchWithAuth<{ pet: Pet; item: PetFreeItem }>('/me/pet/joy-pick', {
+      method: 'POST',
+      body: JSON.stringify(pick),
+    }),
+    /** New rules: the kid has seen "Treats unlocked!" (takes the notice down). */
+    treatsSeen: () => fetchWithAuth('/me/pet/treats-seen', { method: 'POST' }),
     removeGrave: (id: number) => fetchWithAuth(`/admin/pets/graves/${id}`, { method: 'DELETE' }),
     remove: (userId: number) => fetchWithAuth(`/admin/users/${userId}/pet`, { method: 'DELETE' }),
     /** Back to a new pet's health, food and joy; out of sickness and hiding. */

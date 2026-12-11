@@ -8,6 +8,8 @@ import { CAT_ORDER, ChoreGroups, Notice, OwnTaskEntry, PausedNotice, StreakBar }
 import { ChoreTiles } from './ChoreTiles';
 import type { KidData } from './useKidData';
 import { FarmScene } from './farm/FarmScene';
+import { DeltaBadges } from './farm/PetReaction';
+import { showTreatsUnlocked } from './farm/petRules.data';
 import { LeaderboardCard } from './board/Leaderboard';
 import s from './kid.module.css';
 import fs from './farm/petSheet.module.css';
@@ -142,7 +144,20 @@ export function TodayScreen({
           {data.myPet && (
             <p className={fs.farmCardLine}>{t(`kid.farm.mood.${data.myPet.mood}`, { name: data.myPet.name })}</p>
           )}
-          <FarmScene pets={data.farmPets} graves={data.farm?.graves} meId={user.id} compact goalCelebrations={data.goalCelebrations} onSelect={onFarm} />
+          {data.petRules && data.myPet?.joy_pick_pending && (
+            <button type="button" className={fs.joyPrompt} onClick={onFarm}>
+              <span aria-hidden="true">🎁</span> {t('kid.farm.joyPick.prompt')}
+            </button>
+          )}
+          {showTreatsUnlocked(data.myPet, data.petRules) && (
+            <button type="button" className={fs.joyPrompt} onClick={onFarm}>
+              {t('kid.farm.treatsUnlocked')} <span aria-hidden="true">🍪</span>
+            </button>
+          )}
+          <div className={fs.farmGain}>
+            <FarmScene pets={data.farmPets} graves={data.farm?.graves} meId={user.id} compact goalCelebrations={data.goalCelebrations} onSelect={onFarm} />
+            {data.petGain?.deltas && <DeltaBadges key={data.petGain.key} deltas={data.petGain.deltas} />}
+          </div>
         </section>
       )}
 

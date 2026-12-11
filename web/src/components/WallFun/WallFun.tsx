@@ -138,8 +138,9 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
 }
 
 /**
- * Regenerate under the wall note. The wall runs signed out, so anyone at it may
- * rewrite the note while AI is set up and the household's daily limit
+ * Regenerate under the wall note, or Write when there is no note yet (automatic
+ * writing off). The wall runs signed out, so anyone at it may write or rewrite
+ * the note while AI is set up and the household's daily limit
  * (Manage → Settings → Wall AI) has some left. Rewrites the note alone; the
  * word and joke stay.
  */
@@ -181,7 +182,7 @@ export function RegenerateSummary({ wall, onChange, className }: { wall: WallAI;
   return (
     <div className={clsx(styles.regen, className)} onClick={stop}>
       <button type="button" className={styles.btn} disabled={busy || left <= 0} onClick={run} data-testid="wall-regenerate">
-        {busy ? t('wall.regenerating') : left > 0 ? t('wall.regenerate', { count: left }) : t('wall.regenerateNone')}
+        {busy ? t(wall.summary ? 'wall.regenerating' : 'wall.writing') : left > 0 ? t(wall.summary ? 'wall.regenerate' : 'wall.write', { count: left }) : t('wall.regenerateNone')}
       </button>
       {error && <p className={styles.note} role="alert">{error}</p>}
     </div>

@@ -52,3 +52,8 @@ export function regenState(status: { ai_configured: boolean; summary_rewrites_pe
 export function showNewOne(wall: Pick<WallAI, 'new_per_day'>, asParent: boolean): boolean {
   return asParent || wall.new_per_day !== 0;
 }
+
+/** With automatic writing off and no note yet today, the wall offers Write (within the daily limit). */
+export function offerWrite(wall: Pick<WallAI, 'summary' | 'auto_write' | 'ai_configured' | 'summary_rewrites_per_day'>): boolean {
+  return !wall.summary && wall.auto_write === false && !!wall.ai_configured && (wall.summary_rewrites_per_day ?? 0) > 0;
+}

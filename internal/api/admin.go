@@ -153,6 +153,11 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, key+" must be a time like 22:00")
 			return
 		}
+	case settingWallTime:
+		if _, ok := parseWallTimes(req.Value); !ok {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("%s must be off or 1 to %d times like 06:30,17:00", key, maxWallTimes))
+			return
+		}
 	case settingWallNewPerDay, settingWallRewrites:
 		if n, err := strconv.Atoi(req.Value); err != nil || n < 0 || n > maxWallDailyLimit {
 			writeError(w, http.StatusBadRequest, fmt.Sprintf("%s must be a whole number from 0 to %d", key, maxWallDailyLimit))

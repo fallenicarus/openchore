@@ -999,6 +999,8 @@ export interface WallAI {
   summary_rewrites_per_day?: number;
   summary_rewrites_left?: number;
   ai_configured?: boolean;
+  /** False when the household turned automatic writing off; the wall then offers Write. */
+  auto_write?: boolean;
   /** Answers may be shown now; the server leaves them out until then. */
   reveal_open: boolean;
   reveal_mode: 'anytime' | 'time' | 'parent';

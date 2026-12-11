@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { funIndex, funList, hasAnswer, lockOf, regenState, showNewOne, stepFun, timeLabel } from './WallFun.data';
+import { funIndex, funList, hasAnswer, lockOf, offerWrite, regenState, showNewOne, stepFun, timeLabel } from './WallFun.data';
 import type { WallAI } from '../../types';
 
 const wall = (over: Partial<WallAI>): WallAI => ({ day: '2026-12-06', reveal_open: true, reveal_mode: 'anytime', ...over });
@@ -87,5 +87,18 @@ describe('showNewOne', () => {
   it('shows otherwise, including from an older server', () => {
     expect(showNewOne({ new_per_day: 5 }, false)).toBe(true);
     expect(showNewOne({}, false)).toBe(true);
+  });
+});
+
+describe('offerWrite', () => {
+  const w = { auto_write: false, ai_configured: true, summary_rewrites_per_day: 3 };
+  it('offers Write with auto-write off, AI set up and no note yet', () => {
+    expect(offerWrite(w)).toBe(true);
+  });
+  it('not once there is a note, with auto-write on, without AI, or at a 0 limit', () => {
+    expect(offerWrite({ ...w, summary: 'Hi' })).toBe(false);
+    expect(offerWrite({ ...w, auto_write: true })).toBe(false);
+    expect(offerWrite({ ...w, ai_configured: false })).toBe(false);
+    expect(offerWrite({ ...w, summary_rewrites_per_day: 0 })).toBe(false);
   });
 });

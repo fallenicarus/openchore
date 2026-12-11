@@ -154,10 +154,20 @@ above.
 
 ## Wall page text
 
-Manage → Settings → **Wall AI**. Written once a day at the set time (default
-6:30 AM, server time zone), and again when a parent taps **Write it now**.
-If the server was off at that time it writes once when it is back that day.
-A failed run is not retried; nothing is shown in its place.
+Manage → Settings → **Wall AI**. **Write automatically** sets the times
+(`wallai_time`, e.g. `06:30,12:00,17:00`, up to 6; default 06:30, server time
+zone). The first time of the day writes everything; later times rewrite the
+daily note and coach notes with the day's progress (the word and joke stay).
+Automatic writes don't use the wall's daily rewrite limit. If the server was
+off at one or more times it runs once, for the latest that has passed. A
+failed run is not retried; nothing is shown in its place. A parent can always
+tap **Write it now**.
+
+With automatic writing **off** (`wallai_time` = `off`) no AI call is made on
+a schedule: the word and the joke or riddle still change each day from the
+bundled list, and the wall shows **Write today's note** where the note goes.
+That first write also writes the coach notes, and it counts toward **Summary
+rewrites per day** like Regenerate.
 
 | Part | Where | If AI is off or fails |
 |------|-------|-----------------------|

@@ -1385,6 +1385,9 @@ type WallAI struct {
 	RewritesPerDay int  `json:"summary_rewrites_per_day"`
 	RewritesLeft   int  `json:"summary_rewrites_left"`
 	AIConfigured   bool `json:"ai_configured"`
+	// AutoWrite is false when the household turned automatic writing off:
+	// the wall then offers Write until someone writes the day's note.
+	AutoWrite bool `json:"auto_write"`
 	// RevealOpen: answers may be shown now. OpensAt is the time of day
 	// ("15:04") when the rule is "after a time".
 	RevealOpen bool   `json:"reveal_open"`

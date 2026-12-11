@@ -521,3 +521,100 @@ func TestWallAI_RegenerateFromTheSignedOutWall(t *testing.T) {
 	}
 	off.expectStatus(t, "POST", "/api/wall-ai/summary/regenerate", nil, nil, http.StatusBadRequest)
 }
+
+// Several auto-write times: the first writes everything, later ones rewrite
+// the note and coach notes only, each once; missed times run only the latest.
+// None of it uses the Regenerate limit.
+func TestWallAI_SeveralAutoWriteTimes(t *testing.T) {
+	env, f, kid := wallEnv(t, true)
+	env.setSetting(t, "wallai_time", "17:00, 06:30,12:00")
+	h := env.reports.WallAI()
+	now := time.Now()
+	at := func(hr, mn int) time.Time { return time.Date(now.Year(), now.Month(), now.Day(), hr, mn, 0, 0, now.Location()) }
+
+	f.set(fmt.Sprintf(`{"summary":"Morning.","coach":{"%d":"Morning note"}}`, kid), 200)
+	if !h.RunIfDue(t.Context(), at(6, 31)) {
+		t.Fatal("first time didn't run")
+	}
+	first := getWall(t, env)
+	if first.Summary != "Morning." || first.Word == nil || first.Fun == nil {
+		t.Fatalf("first write = %+v", first)
+	}
+	if h.RunIfDue(t.Context(), at(11, 59)) {
+		t.Fatal("ran again before the next time")
+	}
+	f.set(fmt.Sprintf(`{"summary":"Noon.","coach":{"%d":"Noon note"}}`, kid), 200)
+	if !h.RunIfDue(t.Context(), at(12, 1)) {
+		t.Fatal("second time didn't run")
+	}
+	noon := getWall(t, env)
+	if noon.Summary != "Noon." || noon.Word.Word != first.Word.Word || noon.Fun.Text != first.Fun.Text {
+		t.Fatalf("later time should rewrite the note only: %+v", noon)
+	}
+	var coach map[string]string
+	decodeBody(t, env.expectStatus(t, "GET", "/api/me/coach", nil, childHeaders(kid), http.StatusOK), &coach)
+	if coach["note"] != "Noon note" {
+		t.Fatalf("coach note not rewritten: %q", coach["note"])
+	}
+	if h.RunIfDue(t.Context(), at(12, 30)) {
+		t.Fatal("ran the same time twice")
+	}
+	if left := wallStatus(t, env)["summary_rewrites_left"]; left != float64(3) {
+		t.Fatalf("auto writes used the Regenerate limit: %v left", left)
+	}
+
+	// Missed times: a server that comes back at 18:00 runs once, for 17:00.
+	env2, f2, _ := wallEnv(t, true)
+	env2.setSetting(t, "wallai_time", "06:30,12:00,17:00")
+	h2 := env2.reports.WallAI()
+	f2.set(`{"summary":"Late.","coach":{}}`, 200)
+	if !h2.RunIfDue(t.Context(), at(18, 0)) || h2.RunIfDue(t.Context(), at(18, 10)) {
+		t.Fatal("missed times should run exactly once")
+	}
+	if got := getWall(t, env2); got.Summary != "Late." || got.Word == nil {
+		t.Fatalf("first run after missed times should write everything: %+v", got)
+	}
+}
+
+// Automatic writing off: no AI call; the word and joke or riddle still come
+// from the bundled list; the wall offers Write, which (as the day's first
+// write) also writes the coach notes and uses the daily limit.
+func TestWallAI_AutoWriteOff(t *testing.T) {
+	env, f, kid := wallEnv(t, true)
+	env.setSetting(t, "wallai_time", "off")
+	h := env.reports.WallAI()
+	now := time.Now()
+	early := time.Date(now.Year(), now.Month(), now.Day(), 0, 5, 0, 0, now.Location())
+	if !h.RunIfDue(t.Context(), early) || h.RunIfDue(t.Context(), early.Add(10*time.Hour)) {
+		t.Fatal("off should do the bundled word and fun once a day")
+	}
+	if n := len(f.sent()); n != 0 {
+		t.Fatalf("off made %d AI calls", n)
+	}
+	w := getWall(t, env)
+	if w.AutoWrite || w.Summary != "" || w.Word == nil || w.Fun == nil {
+		t.Fatalf("off wall = auto %v, summary %q, word %v, fun %v", w.AutoWrite, w.Summary, w.Word, w.Fun)
+	}
+
+	f.set(fmt.Sprintf(`{"summary":"Tapped.","coach":{"%d":"Tapped note"}}`, kid), 200)
+	var res model.WallRegenerateResult
+	decodeBody(t, env.expectStatus(t, "POST", "/api/wall-ai/summary/regenerate", nil, nil, http.StatusOK), &res)
+	if res.Wall.Summary != "Tapped." || res.RewritesLeft != 2 {
+		t.Fatalf("write = %q, %d left", res.Wall.Summary, res.RewritesLeft)
+	}
+	var coach map[string]string
+	decodeBody(t, env.expectStatus(t, "GET", "/api/me/coach", nil, childHeaders(kid), http.StatusOK), &coach)
+	if coach["note"] != "Tapped note" {
+		t.Fatalf("first write should bring coach notes: %q", coach["note"])
+	}
+}
+
+func TestWallAI_AutoWriteTimesValidated(t *testing.T) {
+	env, _, _ := wallEnv(t, false)
+	for _, bad := range []string{"", "25:00", "6:30", "off,06:30", "01:00,02:00,03:00,04:00,05:00,06:00,07:00"} {
+		env.expectStatus(t, "PUT", "/api/admin/settings/wallai_time", map[string]any{"value": bad}, adminHeaders(), http.StatusBadRequest)
+	}
+	for _, good := range []string{"off", "06:30", "06:30, 12:00,17:00", "06:30,06:30"} {
+		env.setSetting(t, "wallai_time", good)
+	}
+}

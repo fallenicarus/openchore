@@ -369,6 +369,11 @@ func TestNewRulesJoyItemsExpire(t *testing.T) {
 	if p := env.pickNow(t, kid, map[string]any{"choice": "coat", "color": coat}); p["color"] != coat {
 		t.Fatalf("coat: %v", p)
 	}
+	// The farm lists the free item with when it goes away.
+	if items, _ := env.myPet(t, kid)["joy_items"].([]any); len(items) != 1 ||
+		items[0].(map[string]any)["kind"] != "coat" || items[0].(map[string]any)["expires_at"] == nil {
+		t.Fatalf("joy_items: %v", items)
+	}
 	expire()
 	if p := env.myPet(t, kid); p["color"] != nil && p["color"] != "" {
 		t.Fatalf("coat expiry: %v", p)

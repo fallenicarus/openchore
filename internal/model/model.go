@@ -632,6 +632,17 @@ type Pet struct {
 	// JoyPickPending: New rules only. Joy reached 100 and the owner hasn't
 	// picked their free item yet.
 	JoyPickPending bool `json:"joy_pick_pending,omitempty"`
+	// JoyItems: New rules only. The free joy items it has now, with when
+	// each goes away, so the kid's farm can say "goes away in N days".
+	JoyItems []PetFreeItem `json:"joy_items,omitempty"`
+}
+
+// PetFreeItem is what the farm shows of a free joy item (PetJoyItem): what
+// it is and when it goes away. The look it replaced stays on the server.
+type PetFreeItem struct {
+	Kind      string     `json:"kind"`           // PetJoyKind*
+	Item      string     `json:"item,omitempty"` // accessory, colour, character or species; empty for a picture
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 // --- Farm pet rulesets ---

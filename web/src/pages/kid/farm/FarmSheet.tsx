@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { api, APIError } from '../../../api';
 import { PET_COLORS, PET_SPECIES, type Pet, type PetItem, type PetPick, type PetSpecies, type Reward, type User } from '../../../types';
 import { Sheet } from '../Sheet';
@@ -15,7 +16,10 @@ import { DesignSheet } from './DesignSheet';
 import { PictureSheet } from './PictureSheet';
 import { FriendPickSheet } from './FriendPickSheet';
 import { ReactingAnimal, reactionLine, type ReactionEvent } from './PetReaction';
-import { itemLabel, needsPick, petRewardOwned } from './petLook';
+import { JoyPickSheet } from './JoyPickSheet';
+import { colorLabel, itemLabel, needsPick, petRewardOwned } from './petLook';
+import { careOffered, daysUntil, freeItemFor, isJoyCare, joyCareState } from './petRules.data';
+import type { PetFreeItem } from '../../../types';
 import { PetRewardThumb } from './PetRewardThumb';
 import k from '../kid.module.css';
 import s from './petSheet.module.css';
@@ -158,13 +162,16 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
   const [reaction, setReaction] = useState<ReactionEvent | null>(null);
   const react = (kind: ReactionEvent['kind']) => setReaction({ kind, key: Date.now() });
   const balance = data.points?.balance ?? 0;
+  // The New rules (null = Classic): chores feed and heal, joy pays for treats and play.
+  const rules = data.petRules;
+  const [joyPicking, setJoyPicking] = useState(false);
 
   const loadRewards = useCallback(() => {
     api.rewards.list().then(setRewards).catch(() => setRewards([]));
   }, []);
   useEffect(loadRewards, [loadRewards]);
 
-  const care = (rewards ?? []).filter(r => r.pet_action && r.pet_action !== 'accessory' && !petRewardOwned(pet, r));
+  const care = (rewards ?? []).filter(r => r.pet_action && r.pet_action !== 'accessory' && !petRewardOwned(pet, r) && careOffered(r, rules));
   const shopItems = (rewards ?? []).filter(r => r.pet_action === 'accessory' && r.pet_item && !pet.items.includes(r.pet_item));
 
   const redeem = async (r: Reward, pick?: PetPick) => {
@@ -231,14 +238,20 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
     : pet.sick && pet.healed_today ? t('kid.farm.hint.sickHealed', { name: pet.name })
     : pet.sick ? t('kid.farm.hint.sick', { name: pet.name })
     : pet.healed_today ? t('kid.farm.hint.healed', { name: pet.name })
-    : pet.mood === 'hungry' ? t('kid.farm.hint.hungry', { name: pet.name })
-    : pet.mood === 'bored' ? t('kid.farm.hint.bored', { name: pet.name })
+    : pet.mood === 'hungry' ? t(rules ? 'kid.farm.hint.hungryNew' : 'kid.farm.hint.hungry', { name: pet.name })
+    : pet.mood === 'bored' ? t(rules ? 'kid.farm.hint.boredNew' : 'kid.farm.hint.bored', { name: pet.name })
+    : rules ? t('kid.farm.hint.okNew', { name: pet.name })
     : t('kid.farm.hint.ok', { name: pet.name });
 
   return (
     <section className={s.section} aria-labelledby="farm-mine">
+      {rules && pet.joy_pick_pending && (
+        <button type="button" className={s.joyPrompt} onClick={() => setJoyPicking(true)}>
+          <span aria-hidden="true">🎁</span> {t('kid.farm.joyPick.prompt')}
+        </button>
+      )}
       <div className={s.mineHead}>
-        <ReactingAnimal pet={pet} reaction={reaction} accessory={tryOn ?? undefined} artClassName={s.mineArt} />
+        <ReactingAnimal pet={pet} reaction={reaction} accessory={tryOn ?? undefined} artClassName={s.mineArt} rules={rules} />
         <div className={s.mineText}>
           {renaming ? (
             <div className={k.addRow}>
@@ -283,7 +296,12 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
       <ul className={s.careList}>
         {care.map(r => {
           const blocked = r.pet_action === 'play' && !pet.can_play;
-          const short = balance < r.effective_cost;
+          // New rules: a treat or play costs joy, unlocks at enough joy, and waits for a free gift to be picked.
+          const joy = rules && isJoyCare(r, rules) ? joyCareState(pet, rules) : null;
+          const short = joy ? joy !== 'ready' : balance < r.effective_cost;
+          const joyHint = joy === 'pending' ? t('kid.farm.joyCare.pending')
+            : joy === 'locked' ? t('kid.farm.joyCare.locked', { count: rules?.treat_play_unlock_joy ?? 0 })
+            : null;
           return (
             <li key={r.id}>
               <button
@@ -291,11 +309,14 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
                 className={s.careBtn}
                 disabled={blocked || short || data.redeemingId === r.id}
                 onClick={() => redeem(r)}
-                title={blocked ? (pet.hiding ? t('kid.farm.hint.hiding', { name: pet.name }) : t('kid.farm.tooSick', { name: pet.name })) : undefined}
+                title={blocked ? (pet.hiding ? t('kid.farm.hint.hiding', { name: pet.name }) : t('kid.farm.tooSick', { name: pet.name })) : joyHint ?? undefined}
               >
                 <PetRewardThumb pet={pet} reward={r} className={s.careThumb} />
                 <span className={s.careName}>{r.name}</span>
-                <span className={s.careCost}>{t('kid.rewards.cost', { count: r.effective_cost })}</span>
+                <span className={s.careCost}>
+                  {joy ? t('kid.farm.joyCare.cost', { count: rules?.treat_play_cost ?? 0 }) : t('kid.rewards.cost', { count: r.effective_cost })}
+                </span>
+                {joyHint && <span className={s.careHint}>{joyHint}</span>}
               </button>
             </li>
           );
@@ -307,13 +328,34 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
         <button type="button" className={clsx(s.chip, !pet.accessory && s.chipOn)} aria-pressed={!pet.accessory} disabled={busy} onClick={() => wear('')}>
           {t('kid.farm.item.none')}
         </button>
-        {pet.items.map(it => (
-          <button key={it} type="button" className={clsx(s.chip, s.wardrobeChip, pet.accessory === it && s.chipOn)} aria-pressed={pet.accessory === it} disabled={busy} onClick={() => wear(it)}>
-            <FarmAnimal species={pet.species} color={pet.color} mood="content" accessory={it} {...petPicture(pet)} className={s.wardrobeArt} />
-            {itemLabel(t, it)}
-          </button>
-        ))}
+        {pet.items.map(it => {
+          const left = daysUntil(freeItemFor(pet, 'accessory', it)?.expires_at, new Date());
+          return (
+            <button key={it} type="button" className={clsx(s.chip, s.wardrobeChip, pet.accessory === it && s.chipOn)} aria-pressed={pet.accessory === it} disabled={busy} onClick={() => wear(it)}>
+              <FarmAnimal species={pet.species} color={pet.color} mood="content" accessory={it} {...petPicture(pet)} className={s.wardrobeArt} />
+              {itemLabel(t, it)}
+              {left !== null && <span className={s.expiry}>{goesAway(t, left)}</span>}
+            </button>
+          );
+        })}
       </div>
+
+      {rules && !!pet.joy_items?.length && (
+        <>
+          <h4 className={s.subheading}>{t('kid.farm.joyPick.freeTitle')}</h4>
+          <ul className={s.freeList}>
+            {pet.joy_items.map((it, i) => {
+              const left = daysUntil(it.expires_at, new Date());
+              return (
+                <li key={i}>
+                  <span>{freeItemLabel(t, it)}</span>
+                  <span className={s.expiry}>{left === null ? t('kid.farm.joyPick.keeps') : goesAway(t, left)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
 
       {shopItems.length > 0 && (
         <>
@@ -355,6 +397,32 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
         <PetLookSheet pet={pet} reward={picking} busy={data.redeemingId === picking.id}
           onConfirm={pick => redeem(picking, pick)} onClose={() => setPicking(null)} />
       )}
+      {joyPicking && rules && pet.joy_pick_pending && (
+        <JoyPickSheet pet={pet} farm={data.farm} rules={rules} onError={data.showToast}
+          onClose={() => setJoyPicking(false)}
+          onPicked={async kind => {
+            setJoyPicking(false);
+            await data.loadExtras();
+            react(kind === 'accessory' ? 'accessory' : kind);
+            data.showToast(t('kid.farm.joyPick.done', { name: pet.name }));
+          }} />
+      )}
     </section>
   );
+}
+
+/** "goes away in 3 days" / "goes away today". */
+function goesAway(t: TFunction, days: number) {
+  return days <= 0 ? t('kid.farm.joyPick.goesToday') : t('kid.farm.joyPick.goesAway', { count: days });
+}
+
+/** A free gift's name: the accessory, coat, character or animal it is. */
+function freeItemLabel(t: TFunction, it: PetFreeItem) {
+  switch (it.kind) {
+    case 'accessory': return it.item ? itemLabel(t, it.item) : t('kid.farm.joyPick.choice.hats');
+    case 'coat': return t('kid.farm.joyPick.freeCoat', { color: it.item ? colorLabel(t, it.item) : '' });
+    case 'character': return it.item ? t(`kid.farm.character.${it.item}`) : t('kid.farm.joyPick.choice.character');
+    case 'animal': return it.item ? t(`kid.farm.species.${it.item}`) : t('kid.farm.joyPick.choice.animal');
+    default: return t('kid.farm.joyPick.choice.picture');
+  }
 }

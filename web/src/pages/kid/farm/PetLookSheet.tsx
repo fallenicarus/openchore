@@ -12,19 +12,24 @@ import s from './petSheet.module.css';
 
 interface PetLookSheetProps {
   pet: Pet;
-  reward: Reward;
+  /** The reward being redeemed; absent for a free gift (then `swap` and `confirmLabel` say what it is). */
+  reward?: Reward;
+  /** A different animal (true) or a new coat; defaults to the reward's action. */
+  swap?: boolean;
+  confirmLabel?: string;
   busy?: boolean;
   onConfirm: (pick: { species: PetSpecies; color: string }) => void;
   onClose: () => void;
 }
 
-export function PetLookSheet({ pet, reward, busy, onConfirm, onClose }: PetLookSheetProps) {
+export function PetLookSheet({ pet, reward, swap: swapProp, confirmLabel, busy, onConfirm, onClose }: PetLookSheetProps) {
   const { t } = useTranslation();
-  const swap = reward.pet_action === 'new_animal';
+  const swap = swapProp ?? reward?.pet_action === 'new_animal';
   const current = { species: pet.species, color: petColor(pet.species, pet.color) };
   const [species, setSpecies] = useState<PetSpecies>(pet.species);
   const [color, setColor] = useState(current.color);
-  const unchanged = species === current.species && color === current.color;
+  // A different animal must be a different species (a free gift is checked for that too).
+  const unchanged = swap && !reward ? species === current.species : species === current.species && color === current.color;
 
   const pickSpecies = (sp: PetSpecies) => {
     setSpecies(sp);
@@ -54,7 +59,7 @@ export function PetLookSheet({ pet, reward, busy, onConfirm, onClose }: PetLookS
 
       <div className={k.sheetActions}>
         <button type="button" className={k.primaryAction} disabled={unchanged || busy} onClick={() => onConfirm({ species, color })}>
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          {confirmLabel ?? t('kid.farm.pick.confirm', { count: reward?.effective_cost ?? 0 })}
         </button>
       </div>
     </Sheet>

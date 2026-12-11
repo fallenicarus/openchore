@@ -554,6 +554,35 @@ export interface Pet {
   can_play: boolean;
   owner_name?: string;
   owner_color?: string;
+  /** New rules: joy reached 100 and a free gift is waiting to be picked. */
+  joy_pick_pending?: boolean;
+  /** New rules: the free gifts it has now, with when each goes away. */
+  joy_items?: PetFreeItem[];
+}
+
+/** A free gift picked when joy reached 100 (New rules). */
+export interface PetFreeItem {
+  kind: 'accessory' | 'coat' | 'character' | 'animal' | 'picture';
+  /** Accessory, coat colour, character or species; absent for a picture. */
+  item?: string;
+  /** When it goes away; absent = forever. */
+  expires_at?: string;
+}
+
+/** The free gifts a parent can allow under the New rules (model.PetJoyChoices order). */
+export const PET_JOY_CHOICES = ['hats', 'glasses', 'bandana', 'flower_crown', 'coat', 'character', 'animal', 'picture'] as const;
+export type PetJoyChoice = (typeof PET_JOY_CHOICES)[number];
+
+/** What a kid picks with POST /api/me/pet/joy-pick. */
+export interface PetJoyPick {
+  choice: PetJoyChoice;
+  /** Accessory id (hats, glasses, ...) or character id. */
+  item?: string;
+  /** Coat, or the new animal's coat. */
+  color?: string;
+  species?: PetSpecies;
+  /** Own picture, as a data: URL. */
+  image?: string;
 }
 
 /** The tombstone of a farm animal that died (pet deaths, docs/pets.md). */
@@ -580,6 +609,8 @@ export interface Farm {
   ruleset?: 'classic' | 'new';
   /** Tunables for the New ruleset (filled with defaults even under classic). */
   new_rules?: PetNewRules;
+  /** The accessories each accessory choice of new_rules.free_joy_items offers. */
+  joy_accessories?: Partial<Record<PetJoyChoice, string[]>>;
 }
 
 export interface PetNewRules {
@@ -597,7 +628,7 @@ export interface PetNewRules {
   treat_play_cost: number;
   /** Days a free joy item lasts; 0 = forever. */
   joy_item_days: number;
-  free_joy_items: string[];
+  free_joy_items: PetJoyChoice[];
 }
 
 export interface PoolContributor {

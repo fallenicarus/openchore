@@ -80,6 +80,19 @@ func (h *PetHandler) describe(ctx context.Context, p *model.Pet, owner *model.Us
 	pet.Describe(p, yesterday, pet.CaughtUp(chores))
 	if !isNew {
 		p.DaysLeft = pet.DaysLeft(p, deathDays)
+	} else {
+		items, err := h.store.ListPetJoyItems(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		p.JoyItems = nil
+		for _, it := range items {
+			fi := model.PetFreeItem{Kind: it.Kind, Item: it.Item, ExpiresAt: it.ExpiresAt}
+			if it.Kind == model.PetJoyKindPicture {
+				fi.Item = ""
+			}
+			p.JoyItems = append(p.JoyItems, fi)
+		}
 	}
 	if owner != nil {
 		p.OwnerName = owner.Name
@@ -108,6 +121,9 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 		// defaults even while Classic is in force).
 		"ruleset":   rules.Ruleset,
 		"new_rules": rules.NewRules,
+		// joy_accessories: the accessories each accessory choice of
+		// new_rules.free_joy_items offers.
+		"joy_accessories": model.PetJoyAccessories,
 	}
 	if !enabled {
 		writeJSON(w, http.StatusOK, out)

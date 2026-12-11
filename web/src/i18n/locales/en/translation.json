@@ -748,7 +748,55 @@
         "gravesTitle": "Graves",
         "diedOn": "died {{date}}",
         "removeGrave": "Remove grave",
-        "graveRemoved": "{{name}}'s grave was removed."
+        "graveRemoved": "{{name}}'s grave was removed.",
+        "rules": {
+          "title": "Rules",
+          "classic": "Classic.",
+          "classicHelp": "Missed chores cost health, food and joy bought with points.",
+          "new": "New.",
+          "newHelp": "Chores feed and heal, behaviour drives joy, points only for rewards.",
+          "keeps": "Switching keeps every animal's current health, food and joy. Under New nothing hides or dies, feeding, gifts and playdates are off, and treats and play cost joy instead of points.",
+          "nowNew": "Farm pets now use the New rules.",
+          "nowClassic": "Farm pets now use the Classic rules.",
+          "saved": "New rules saved.",
+          "needOneItem": "Allow at least one free item.",
+          "badField": "Check \"{{field}}\": it needs a whole number in range.",
+          "group": {
+            "health": "Health",
+            "healthHelp": "Each Must-do and Every-day chore gives its share as it's ticked; a full day adds up to the amount below. Excused chores give nothing. Going hungry is the only way to lose health.",
+            "food": "Food",
+            "foodHelp": "Chores fill the bowl the same way; it drops every night.",
+            "joy": "Joy",
+            "joyHelp": "Each night joy follows the day's behaviour total. At 100 the kid picks a free item, then joy goes back down.",
+            "items": "Free items",
+            "itemsHelp": "What a kid can pick when joy reaches 100. Allow at least one."
+          },
+          "field": {
+            "full_day_health": "Health from a full day of chores",
+            "comeback_multiplier": "Comeback: health gains multiplied by",
+            "comeback_below": "…while health is below",
+            "starve_health": "Health lost a night with no food",
+            "full_day_food": "Food from a full day of chores",
+            "nightly_food_drop": "Food lost every night",
+            "joy_positive_day": "Joy gained: good behaviour day",
+            "joy_negative_day": "Joy lost: bad behaviour day",
+            "joy_neutral_day": "Joy lost: behaviour evens out",
+            "joy_reset_after_pick": "Joy after a free item is picked",
+            "treat_play_unlock_joy": "Treats and play unlock at joy",
+            "treat_play_cost": "Joy a treat or play costs",
+            "joy_item_days": "Free items last N days (0 = forever)"
+          },
+          "item": {
+            "hats": "Hats",
+            "glasses": "Glasses",
+            "bandana": "Bandana",
+            "flower_crown": "Flower crown",
+            "coat": "Coat colour",
+            "character": "Character",
+            "animal": "A different animal",
+            "picture": "Their own picture"
+          }
+        }
       },
       "friends": {
         "title": "Leaderboard & friend families",
@@ -1605,7 +1653,10 @@
         "bored": "Play with {{name}} to cheer them up.",
         "ok": "Keep doing your chores to keep {{name}} healthy.",
         "sickHealed": "All of today's chores are done, so {{name}} is getting better. Keep it up tomorrow!",
-        "healed": "All of today's chores are done. {{name}} feels stronger already!"
+        "healed": "All of today's chores are done. {{name}} feels stronger already!",
+        "hungryNew": "Doing your chores fills {{name}}'s bowl.",
+        "boredNew": "Good behaviour brings {{name}} joy.",
+        "okNew": "Chores feed and heal {{name}}; good behaviour brings joy."
       },
       "species": {
         "horse": "Horse",
@@ -1670,6 +1721,7 @@
       },
       "close": "Close",
       "react": {
+        "health": "{{sign}}{{count}} health",
         "food": "{{sign}}{{count}} food",
         "joy": "{{sign}}{{count}} joy",
         "line": {
@@ -1684,7 +1736,9 @@
           "picture": "{{name}} has a whole new look!",
           "character": "Ta-da! {{name}} has transformed!",
           "gift": "Sent! Your friend's animal will love it.",
-          "playdate": "{{name}} is off to play at your friend's farm!"
+          "playdate": "{{name}} is off to play at your friend's farm!",
+          "chore": "{{name}} munched happily!",
+          "gift_pick": "{{name}} loves the free gift!"
         }
       },
       "design": {
@@ -1780,7 +1834,40 @@
       "gravesTitle": "Remembered here",
       "grave": "In memory of {{name}}, {{owner}}'s {{species}}, who died on {{date}}.",
       "daysLeft_one": "{{name}} is seriously ill. If today's chores aren't all done, {{name}} will die tonight.",
-      "daysLeft_other": "{{name}} is seriously ill. If chores are missed on {{count}} more nights while {{name}} is sick, {{name}} will die. A day with all your chores done takes the danger away."
+      "daysLeft_other": "{{name}} is seriously ill. If chores are missed on {{count}} more nights while {{name}} is sick, {{name}} will die. A day with all your chores done takes the danger away.",
+      "joyCare": {
+        "cost_one": "costs {{count}} joy",
+        "cost_other": "costs {{count}} joy",
+        "locked": "Unlocks at {{count}} joy. Good behaviour brings joy.",
+        "pending": "Pick your free gift first!"
+      },
+      "joyPick": {
+        "prompt": "Joy is full! Pick a free gift",
+        "title": "Pick a free gift",
+        "lead": "{{name}} is so happy! Choose one present.",
+        "confirm": "Pick this one",
+        "lasts_one": "Free gifts last {{count}} day.",
+        "lasts_other": "Free gifts last {{count}} days.",
+        "forever": "Free gifts are yours to keep.",
+        "haveAll": "You have them all",
+        "choice": {
+          "hats": "A hat",
+          "glasses": "Glasses",
+          "bandana": "A bandana",
+          "flower_crown": "A flower crown",
+          "coat": "A new coat",
+          "character": "A character",
+          "animal": "A different animal",
+          "picture": "Your own picture"
+        },
+        "freeTitle": "Free gifts",
+        "keeps": "yours to keep",
+        "goesAway_one": "goes away in {{count}} day",
+        "goesAway_other": "goes away in {{count}} days",
+        "goesToday": "goes away today",
+        "freeCoat": "{{color}} coat",
+        "done": "{{name}} got the free gift!"
+      }
     },
     "board": {
       "title": "This week",

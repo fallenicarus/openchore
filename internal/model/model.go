@@ -1142,6 +1142,12 @@ type WallRunResult struct {
 	Error   string `json:"error,omitempty"`
 }
 
+// WallRegenerateResult answers a parent's Regenerate on the wall note.
+type WallRegenerateResult struct {
+	Wall         WallAI `json:"wall"`
+	RewritesLeft int    `json:"rewrites_left"`
+}
+
 // WallAI is what the wall page shows beyond chores and the calendar. Each
 // part is nil when it was not written, and the page then leaves it out.
 type WallAI struct {
@@ -1149,6 +1155,10 @@ type WallAI struct {
 	Summary string    `json:"summary,omitempty"`
 	Word    *WallWord `json:"word,omitempty"`
 	Fun     *WallFun  `json:"fun,omitempty"`
+	// FunToday is every joke and riddle shown today, oldest first; the last
+	// is Fun. It starts again at the family's midnight. Answers follow the
+	// same lock as Fun's.
+	FunToday []WallFun `json:"fun_today,omitempty"`
 	// RevealOpen: answers may be shown now. OpensAt is the time of day
 	// ("15:04") when the rule is "after a time".
 	RevealOpen bool   `json:"reveal_open"`

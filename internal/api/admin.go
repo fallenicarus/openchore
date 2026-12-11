@@ -1,7 +1,9 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/liftedkilt/openchore/internal/config"
@@ -32,6 +34,8 @@ var writableSettings = map[string]bool{
 	settingWallFun:              true,
 	settingWallReveal:           true,
 	settingWallRevealTime:       true,
+	settingWallNewPerDay:        true,
+	settingWallRewrites:         true,
 	settingSleepOn:              true,
 	settingSleepStart:           true,
 	settingSleepWake:            true,
@@ -147,6 +151,11 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 	case settingSleepStart, settingSleepWake, settingSleepWeekendStart, settingSleepWeekendWake, settingSleepDimStart:
 		if !validHHMM(req.Value) {
 			writeError(w, http.StatusBadRequest, key+" must be a time like 22:00")
+			return
+		}
+	case settingWallNewPerDay, settingWallRewrites:
+		if n, err := strconv.Atoi(req.Value); err != nil || n < 0 || n > maxWallDailyLimit {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("%s must be a whole number from 0 to %d", key, maxWallDailyLimit))
 			return
 		}
 	case settingWallSource:

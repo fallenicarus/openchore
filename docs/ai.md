@@ -154,10 +154,20 @@ above.
 
 ## Wall page text
 
-Manage → Settings → **Wall AI**. Written once a day at the set time (default
-6:30 AM, server time zone), and again when a parent taps **Write it now**.
-If the server was off at that time it writes once when it is back that day.
-A failed run is not retried; nothing is shown in its place.
+Manage → Settings → **Wall AI**. **Write automatically** sets the times
+(`wallai_time`, e.g. `06:30,12:00,17:00`, up to 6; default 06:30, server time
+zone). The first time of the day writes everything; later times rewrite the
+daily note and coach notes with the day's progress (the word and joke stay).
+Automatic writes don't use the wall's daily rewrite limit. If the server was
+off at one or more times it runs once, for the latest that has passed. A
+failed run is not retried; nothing is shown in its place. A parent can always
+tap **Write it now**.
+
+With automatic writing **off** (`wallai_time` = `off`) no AI call is made on
+a schedule: the word and the joke or riddle still change each day from the
+bundled list, and the wall shows **Write today's note** where the note goes.
+That first write also writes the coach notes, and it counts toward **Summary
+rewrites per day** like Regenerate.
 
 | Part | Where | If AI is off or fails |
 |------|-------|-----------------------|
@@ -188,16 +198,18 @@ riddles are passed to the model to avoid, and anything it repeats is replaced
 from the bundled list. The family's history of shown items is kept in
 `wall_history`.
 
-**Regenerate** (parents only): when a parent is signed in on the wall, a
-Regenerate button under the daily note rewrites today's note only (coach
-notes, the word and the joke stay) via
-`POST /api/admin/wall-ai/summary/regenerate`. It is limited by **Summary
-rewrites per day** (`wallai_summary_rewrites_per_day`, default 3, 0–50; 0
-hides the button) and the button shows how many are left
-(`summary_rewrites_left` in `GET /api/admin/wall-ai`). A slot is taken before
-the AI call and given back if the call fails; when none are left the server
-answers 429. With AI off, or the note switched off, it answers 400 and the
-button is hidden. Both daily counts start again at the family's midnight.
+**Regenerate**: the wall runs signed out (parents sit behind their PIN), so
+anyone at the wall may tap Regenerate under the daily note. It rewrites
+today's note only (coach notes, the word and the joke stay) via
+`POST /api/wall-ai/summary/regenerate`. It is limited by **Summary rewrites
+per day** (`wallai_summary_rewrites_per_day`, default 3, 0–50; 0 hides the
+button), and the button shows how many are left (`summary_rewrites_left`,
+with `summary_rewrites_per_day` and `ai_configured`, in `GET /api/wall-ai`).
+`POST /api/admin/wall-ai/summary/regenerate` does the same for a parent and
+shares the same count; a parent's unlimited rewrite is **Write now** in
+Manage. A slot is taken before the AI call and given back if the call fails;
+when none are left the server answers 429. With AI off, or the note switched
+off, it answers 400 and the button is hidden. Both daily counts start again at the family's midnight.
 
 Each daily write is two requests (note and coach notes together; word and
 joke together). The server logs the token count of each.

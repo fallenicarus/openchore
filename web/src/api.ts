@@ -445,7 +445,7 @@ export const api = {
     write: () => fetchWithAuth<WallAIRun>('/admin/wall-ai/write', { method: 'POST' }),
     openToday: (open: boolean) => fetchWithAuth<WallAI>('/admin/wall-ai/open-today', { method: 'PUT', body: JSON.stringify({ open }) }),
     // Rewrites today's wall note only; parents, limited per day.
-    regenerateSummary: () => fetchWithAuth<WallRegenerateResult>('/admin/wall-ai/summary/regenerate', { method: 'POST' }),
+    regenerateSummary: () => fetchPublic<WallRegenerateResult>('/wall-ai/summary/regenerate', { method: 'POST' }),
   },
   // Daily behaviour targets and what the wall shows (parents).
   behaviourGoals: {

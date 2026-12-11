@@ -995,6 +995,12 @@ export interface WallAI {
   /** Daily limit on New one from the wall and kid screens (0: only a signed-in parent) and what is left today. Parents have no limit. */
   new_per_day?: number;
   new_left?: number;
+  /** Daily limit on the wall's Regenerate (0 hides it), what is left today, and whether AI is set up with the note on. */
+  summary_rewrites_per_day?: number;
+  summary_rewrites_left?: number;
+  ai_configured?: boolean;
+  /** False when the household turned automatic writing off; the wall then offers Write. */
+  auto_write?: boolean;
   /** Answers may be shown now; the server leaves them out until then. */
   reveal_open: boolean;
   reveal_mode: 'anytime' | 'time' | 'parent';

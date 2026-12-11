@@ -574,7 +574,7 @@ func allTools() []*Tool {
 		desc: "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, " +
 			"today_layout_mode (parent: a parent sets each person's Today layout; toggle: people can switch list/grid on their Today screen), " +
 			"behaviours_on_today (true/false: the behaviours panel on a signed-in parent's Today screen), wall_style (classic or wallpaper: the wall display), wall_source (bundled or bing: its pictures), " +
-			"wallai_new_per_day (0-50, default 5: kids' New one jokes/riddles a day on the wall), wallai_summary_rewrites_per_day (0-50, default 3: a parent's Regenerate on the wall note a day; 0 hides the button).",
+			"wallai_new_per_day (0-50, default 5: kids' New one jokes/riddles a day on the wall), wallai_summary_rewrites_per_day (0-50, default 3: Regenerate/Write taps on the wall note a day, from anyone at the wall; 0 hides the button), wallai_time (auto-write times like 06:30,12:00,17:00, up to 6, or off: no automatic AI writing, the wall offers Write; default 06:30).",
 		method: http.MethodPut, path: "/admin/settings/{key}", required: []string{"value"},
 		props: map[string]any{"key": str("Setting key."), "value": str("New value.")}})
 	add(endpoint{name: "get_display_settings", title: "Person screen settings", readOnly: true,

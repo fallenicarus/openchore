@@ -13,6 +13,7 @@ import type { PersonDay } from './AmbientDashboard';
 import { shapesFor, wallpaperAt } from './WallpaperWall.data';
 import { useAuth } from '../AuthContext';
 import { FunCard, RegenerateSummary, WordCard, useWallAI } from '../components/WallFun/WallFun';
+import { offerWrite } from '../components/WallFun/WallFun.data';
 import styles from './WallpaperWall.module.css';
 
 /**
@@ -109,11 +110,11 @@ export function WallpaperWall({ wallpapers, calendar, people, badges = [], now, 
           <time className={styles.clock} dateTime={now.toISOString()} data-testid="wall-clock">
             {time.map((part, i) => (part.type === 'dayPeriod' ? <small key={i}>{part.value}</small> : <React.Fragment key={i}>{part.value}</React.Fragment>))}
           </time>
-          {ai?.summary && (
+          {ai && (ai.summary || offerWrite(ai)) && (
             <section className={styles.summary} aria-labelledby="wall-summary">
               <h2 id="wall-summary" className={styles.label}>{t('wall.summaryTitle')}</h2>
-              <p className={styles.summaryText} data-testid="wall-summary">{ai.summary}</p>
-              <RegenerateSummary day={ai.day} onChange={setAi} />
+              {ai.summary && <p className={styles.summaryText} data-testid="wall-summary">{ai.summary}</p>}
+              <RegenerateSummary wall={ai} onChange={setAi} />
             </section>
           )}
           {events && <TodayEvents view={events} now={now} />}

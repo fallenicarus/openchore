@@ -7,6 +7,7 @@ import (
 	"log"
 	"math/rand/v2"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,7 +31,7 @@ const (
 	settingWallCoach       = "wallai_coach"                    // same
 	settingWallWord        = "wallai_word"                     // same
 	settingWallTitles      = "wallai_titles"                   // "true" sends event titles; default off
-	settingWallTime        = "wallai_time"                     // "HH:MM", default 06:30
+	settingWallTime        = "wallai_time"                     // "HH:MM[,HH:MM…]" auto-write times, or "off"; default 06:30
 	settingWallFun         = "wallai_fun"                      // joke | riddle | alternate | off
 	settingWallReveal      = "wallai_reveal"                   // anytime | time | parent
 	settingWallRevealTime  = "wallai_reveal_time"              // "HH:MM", default 16:00
@@ -119,6 +120,52 @@ func kindFor(mode string, now time.Time) string {
 	return ""
 }
 
+// maxWallTimes is how many auto-write times a day the household may set.
+const maxWallTimes = 6
+
+// wallTimesOff in wallai_time turns automatic writing off: the note and
+// coach notes wait for a tap on the wall; the word and the joke or riddle
+// still come from the bundled list each day, at no AI cost.
+const wallTimesOff = "off"
+
+// parseWallTimes reads wallai_time: "off" (no times), or one to
+// maxWallTimes times like "06:30,12:00". It gives minutes since midnight,
+// sorted, without repeats.
+func parseWallTimes(v string) ([]int, bool) {
+	v = strings.TrimSpace(v)
+	if v == wallTimesOff {
+		return []int{}, true
+	}
+	seen := map[int]bool{}
+	var out []int
+	for _, p := range strings.Split(v, ",") {
+		p = strings.TrimSpace(p)
+		if !validHHMM(p) {
+			return nil, false
+		}
+		hr, mn := hhmm(p, defaultWallTime)
+		if m := hr*60 + mn; !seen[m] {
+			seen[m] = true
+			out = append(out, m)
+		}
+	}
+	if len(out) == 0 || len(out) > maxWallTimes {
+		return nil, false
+	}
+	sort.Ints(out)
+	return out, true
+}
+
+// wallTimes is the household's auto-write times (empty when off); a bad
+// value falls back to the default time.
+func (h *WallAIHandler) wallTimes(ctx context.Context) []int {
+	if t, ok := parseWallTimes(h.setting(ctx, settingWallTime, defaultWallTime)); ok {
+		return t
+	}
+	t, _ := parseWallTimes(defaultWallTime)
+	return t
+}
+
 func hhmm(s, def string) (int, int) {
 	t, err := time.Parse("15:04", s)
 	if err != nil {
@@ -160,6 +207,10 @@ func (h *WallAIHandler) snapshot(ctx context.Context, now time.Time) model.WallA
 	out := model.WallAI{Day: day, RevealOpen: open, RevealMode: mode, OpensAt: opensAt}
 	out.NewPerDay = h.dailyLimit(ctx, settingWallNewPerDay, defaultKidNewPerDay)
 	out.NewLeft = max(0, out.NewPerDay-h.dayCount(ctx, settingWallNewCount, day))
+	out.RewritesPerDay = h.dailyLimit(ctx, settingWallRewrites, defaultRewritesPerDay)
+	out.RewritesLeft = h.rewritesLeft(ctx, day)
+	out.AIConfigured = h.ai.AI() != nil && h.on(ctx, settingWallSummary)
+	out.AutoWrite = len(h.wallTimes(ctx)) > 0
 	if h.on(ctx, settingWallSummary) {
 		if row, ok, _ := h.store.GetWallDaily(ctx, wallKindSummary, "", day); ok {
 			out.Summary = row.Payload
@@ -319,6 +370,42 @@ func (h *WallAIHandler) Run(ctx context.Context, now time.Time, force bool) mode
 		}
 	}
 
+	h.writeFunPart(ctx, ai, now, &res)
+	return res
+}
+
+// runBundled is the daily write with automatic writing off: the word and
+// the joke or riddle from the bundled list (no AI call), no notes.
+func (h *WallAIHandler) runBundled(ctx context.Context, now time.Time) model.WallRunResult {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	res := model.WallRunResult{Summary: "off", Word: "off", Fun: "off"}
+	h.writeFunPart(ctx, nil, now, &res)
+	return res
+}
+
+// rewriteNotes is a later auto-write time of the day: a fresh note and
+// coach notes; the word and joke stay. It doesn't use the Regenerate limit.
+func (h *WallAIHandler) rewriteNotes(ctx context.Context, now time.Time) model.WallRunResult {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	res := model.WallRunResult{Summary: "off", Word: "kept", Fun: "kept"}
+	wantSummary, wantCoach := h.on(ctx, settingWallSummary), h.on(ctx, settingWallCoach)
+	if !wantSummary && !wantCoach {
+		return res
+	}
+	ai := h.ai.AI()
+	if ai == nil {
+		res.Summary = "no_ai"
+		return res
+	}
+	res.Summary, res.Error = h.writeNotes(ctx, ai, now, wantSummary, wantCoach)
+	return res
+}
+
+// writeFunPart writes the day's word and joke or riddle if they're missing.
+func (h *WallAIHandler) writeFunPart(ctx context.Context, ai *llm.Client, now time.Time, res *model.WallRunResult) {
+	day := now.Format(model.DateFormat)
 	wantWord := h.on(ctx, settingWallWord)
 	kind := kindFor(h.funMode(ctx), now)
 	_, haveWord, _ := h.store.GetWallDaily(ctx, wallKindWord, "", day)
@@ -340,7 +427,6 @@ func (h *WallAIHandler) Run(ctx context.Context, now time.Time, force bool) mode
 			res.Fun = "kept"
 		}
 	}
-	return res
 }
 
 func kindIf(ok bool, kind string) string {
@@ -748,7 +834,7 @@ func (h *WallAIHandler) refundNew(ctx context.Context, day string) {
 	h.refund(ctx, settingWallNewCount, day)
 }
 
-// ---- Regenerate (parents) ----
+// ---- Regenerate (the wall) ----
 
 func (h *WallAIHandler) rewritesLeft(ctx context.Context, day string) int {
 	limit := h.dailyLimit(ctx, settingWallRewrites, defaultRewritesPerDay)
@@ -756,7 +842,9 @@ func (h *WallAIHandler) rewritesLeft(ctx context.Context, day string) int {
 }
 
 // RegenerateSummary rewrites today's wall note only (not the coach notes,
-// word or joke). Parents only, and limited per day by a household setting.
+// word or joke). The wall runs signed out, so anyone at it may ask, within a
+// per-day household limit; a parent's unlimited rewrite is Write now in
+// Manage. The admin route uses the same limit.
 func (h *WallAIHandler) RegenerateSummary(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), wallRunTimeout)
 	defer cancel()
@@ -782,7 +870,10 @@ func (h *WallAIHandler) RegenerateSummary(w http.ResponseWriter, r *http.Request
 		return
 	}
 	defer h.mu.Unlock()
-	switch res, _ := h.writeNotes(ctx, ai, now, true, false); res {
+	// With nothing written yet today (automatic writing off), this is the
+	// day's first write, so the coach notes come with it.
+	_, haveNote, _ := h.store.GetWallDaily(ctx, wallKindSummary, "", day)
+	switch res, _ := h.writeNotes(ctx, ai, now, true, !haveNote && h.on(ctx, settingWallCoach)); res {
 	case "written":
 	case "no_people":
 		h.refund(ctx, settingWallRewriteUsed, day)
@@ -815,21 +906,56 @@ func (h *WallAIHandler) Start(ctx context.Context) {
 	}
 }
 
-// RunIfDue runs the daily write when it is time and not yet tried today.
+// RunIfDue runs the write for the latest auto-write time that has passed
+// today, once per time. The first of the day writes everything; later ones
+// rewrite the note and coach notes only. If the server was off at several
+// times, only the latest runs. With automatic writing off, the word and the
+// joke or riddle still come from the bundled list once a day.
 func (h *WallAIHandler) RunIfDue(ctx context.Context, now time.Time) bool {
 	day := now.Format(model.DateFormat)
-	hr, mn := hhmm(h.setting(ctx, settingWallTime, defaultWallTime), defaultWallTime)
-	if now.Hour()*60+now.Minute() < hr*60+mn {
-		return false
-	}
-	if tried, _ := h.store.GetSetting(ctx, settingWallAttemptDay); tried == day {
-		return false
-	}
-	_ = h.store.SetSetting(ctx, settingWallAttemptDay, day)
+	times := h.wallTimes(ctx)
+	tried, _ := h.store.GetSetting(ctx, settingWallAttemptDay) // "day", "day HH:MM" or "day off"
+	triedDay, triedSlot, _ := strings.Cut(tried, " ")
 	runCtx, cancel := context.WithTimeout(ctx, wallRunTimeout)
 	defer cancel()
-	res := h.Run(runCtx, now, false)
-	log.Printf("wall: daily write: summary=%s word=%s fun=%s", res.Summary, res.Word, res.Fun)
-	_ = h.store.PruneWallDaily(ctx, now.AddDate(0, 0, -wallDailyRetentionDays).Format(model.DateFormat))
+	if len(times) == 0 {
+		if triedDay == day {
+			return false
+		}
+		_ = h.store.SetSetting(ctx, settingWallAttemptDay, day+" "+wallTimesOff)
+		res := h.runBundled(runCtx, now)
+		log.Printf("wall: daily write (auto-write off): word=%s fun=%s", res.Word, res.Fun)
+		_ = h.store.PruneWallDaily(ctx, now.AddDate(0, 0, -wallDailyRetentionDays).Format(model.DateFormat))
+		return true
+	}
+	nowMin, slot := now.Hour()*60+now.Minute(), -1
+	for _, m := range times {
+		if m <= nowMin {
+			slot = m
+		}
+	}
+	if slot < 0 {
+		return false
+	}
+	first := triedDay != day || triedSlot == wallTimesOff
+	if !first {
+		done := times[0] // an old "day" record: the day's first time ran
+		if triedSlot != "" {
+			hr, mn := hhmm(triedSlot, defaultWallTime)
+			done = hr*60 + mn
+		}
+		if done >= slot {
+			return false
+		}
+	}
+	_ = h.store.SetSetting(ctx, settingWallAttemptDay, fmt.Sprintf("%s %02d:%02d", day, slot/60, slot%60))
+	if first {
+		res := h.Run(runCtx, now, false)
+		log.Printf("wall: daily write: summary=%s word=%s fun=%s", res.Summary, res.Word, res.Fun)
+		_ = h.store.PruneWallDaily(ctx, now.AddDate(0, 0, -wallDailyRetentionDays).Format(model.DateFormat))
+	} else {
+		res := h.rewriteNotes(runCtx, now)
+		log.Printf("wall: auto rewrite at %02d:%02d: summary=%s", slot/60, slot%60, res.Summary)
+	}
 	return true
 }

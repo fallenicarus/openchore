@@ -20,6 +20,8 @@ const DEFAULTS: Values = {
 };
 /** The most either daily limit can be set to (the server agrees). */
 const MAX_PER_DAY = 50;
+/** The most auto-write times a day (the server agrees). */
+const MAX_TIMES = 6;
 
 export const WallAISection: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -27,6 +29,7 @@ export const WallAISection: React.FC = () => {
   const [status, setStatus] = useState<WallAIStatus | null>(null);
   const [message, setMessage] = useState<Msg>(null);
   const [writing, setWriting] = useState(false);
+  const [lastTimes, setLastTimes] = useState('');
 
   const k = (key: string, vars?: Record<string, unknown>) => t(`admin.settingsTab.wallAI.${key}`, vars ?? {}) as string;
 
@@ -79,6 +82,49 @@ export const WallAISection: React.FC = () => {
       <label className={ui.label} htmlFor={`wallai-${key}`}>{label}</label>
       <input id={`wallai-${key}`} type="time" className={ui.input} style={{ maxWidth: '10rem' }} defaultValue={values[key]}
         onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) save(key, e.target.value); }} />
+    </div>
+  );
+
+  // Auto-write times: "off", or up to MAX_TIMES times like "06:30,12:00".
+  const autoOn = values.wallai_time !== 'off';
+  const times = autoOn ? values.wallai_time.split(',').map((x) => x.trim()).filter(Boolean) : [];
+  const saveTimes = (list: string[]) => {
+    const clean = Array.from(new Set(list.filter((x) => /^\d{2}:\d{2}$/.test(x)))).sort();
+    if (clean.length) save('wallai_time', clean.join(','));
+  };
+  const addTime = () => {
+    const last = times[times.length - 1] ?? '06:30';
+    const h = Math.min(23, Number(last.slice(0, 2)) + 3);
+    saveTimes([...times, `${String(h).padStart(2, '0')}:00`]);
+  };
+  const timesField = (
+    <div className={ui.field}>
+      <label className={ui.check}>
+        <input type="checkbox" checked={autoOn}
+          onChange={(e) => {
+            if (e.target.checked) save('wallai_time', lastTimes || DEFAULTS.wallai_time);
+            else { setLastTimes(values.wallai_time); save('wallai_time', 'off'); }
+          }} />
+        <span className={ui.checkLabel}>{k('autoWrite')}</span>
+      </label>
+      <span className={ui.help}>{k('autoWriteHelp')}</span>
+      {autoOn && (
+        <fieldset style={{ border: 0, padding: 0, margin: '0.5rem 0 0', minWidth: 0 }}>
+          <legend className={ui.label}>{k('times')}</legend>
+          {times.map((tm, i) => (
+            <div key={`${i}-${tm}`} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.35rem' }}>
+              <input type="time" className={ui.input} style={{ maxWidth: '10rem' }} defaultValue={tm} aria-label={`${k('times')} ${i + 1}`}
+                onBlur={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value) && e.target.value !== tm) saveTimes(times.map((x, j) => (j === i ? e.target.value : x))); }} />
+              {times.length > 1 && (
+                <button type="button" className={ui.btn} aria-label={k('removeTime', { time: tm })}
+                  onClick={() => saveTimes(times.filter((_, j) => j !== i))}>✕</button>
+              )}
+            </div>
+          ))}
+          {times.length < MAX_TIMES && <button type="button" className={ui.btn} onClick={addTime}>{k('addTime')}</button>}
+          <span className={ui.help}>{k('timesHelp', { max: MAX_TIMES })}</span>
+        </fieldset>
+      )}
     </div>
   );
 
@@ -136,7 +182,7 @@ export const WallAISection: React.FC = () => {
 
       {flag('wallai_summary', k('summary'), k('summaryHelp'))}
       {flag('wallai_coach', k('coach'), k('coachHelp'))}
-      {timeField('wallai_time', k('time'))}
+      {timesField}
       {flag('wallai_titles', k('titles'), k('titlesHelp'))}
       <p className={ui.help}>{k('privacy')}</p>
       <div className={ui.actions}>

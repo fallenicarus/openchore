@@ -626,7 +626,8 @@ func TestMCPCoversAPI(t *testing.T) {
 		// The wall page's daily text is made for the display, and each
 		// request can cost the family an AI call.
 		"GET /wall-ai": "the wall display's daily text", "POST /wall-ai/new": "the wall display's New one button",
-		"GET /me/coach": "the coach note on a person's own screen", "GET /admin/wall-ai": "settings page status",
+		"POST /wall-ai/summary/regenerate": "the wall display's Regenerate button (paid AI call, daily limit)",
+		"GET /me/coach":                    "the coach note on a person's own screen", "GET /admin/wall-ai": "settings page status",
 		"POST /admin/wall-ai/write": "settings page button (paid AI call)", "POST /admin/wall-ai/new": "settings page button (paid AI call)",
 		"PUT /admin/wall-ai/open-today":          "settings page checkbox",
 		"POST /admin/wall-ai/summary/regenerate": "the wall's Regenerate button for a parent (paid AI call)",

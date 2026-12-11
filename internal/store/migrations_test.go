@@ -466,3 +466,41 @@ func TestMigration033BehavioursKeepsLedger(t *testing.T) {
 		t.Fatalf("down lost ledger rows: %d", n)
 	}
 }
+
+// 041 adds the New-ruleset records and the joy pick flag; down takes them
+// (and the ruleset settings) away again without touching the animal.
+func TestMigration041PetNewRules(t *testing.T) {
+	m, db := migrator(t)
+	if err := m.Migrate(41); err != nil {
+		t.Fatalf("migrate to 41: %v", err)
+	}
+	mustExec(t, db, `INSERT INTO users (id, name, role) VALUES (1, 'Mia', 'child')`)
+	mustExec(t, db, `INSERT INTO pets (id, user_id, name, last_day_checked, joy_pick_pending) VALUES (1, 1, 'Daisy', '2026-12-01', 1)`)
+	mustExec(t, db, `INSERT INTO pet_completion_grants (completion_id, pet_id, user_id, health_delta, food_delta) VALUES (9, 1, 1, 15, 20)`)
+	mustExec(t, db, `INSERT INTO pet_joy_items (pet_id, kind, item) VALUES (1, 'coat', 'jersey')`)
+	mustExec(t, db, `INSERT INTO app_settings (key, value) VALUES ('pets_ruleset', 'new')`)
+	if _, err := db.Exec(`INSERT INTO pet_completion_grants (completion_id, pet_id, user_id) VALUES (9, 1, 1)`); err == nil {
+		t.Fatal("second grant for one completion accepted")
+	}
+	if _, err := db.Exec(`INSERT INTO pet_joy_items (pet_id, kind) VALUES (1, 'rocket')`); err == nil {
+		t.Fatal("unknown joy item kind accepted")
+	}
+	if err := m.Migrate(40); err != nil {
+		t.Fatalf("down to 40: %v", err)
+	}
+	for _, q := range []string{`SELECT 1 FROM pet_completion_grants`, `SELECT 1 FROM pet_joy_items`, `SELECT joy_pick_pending FROM pets`} {
+		if _, err := db.Exec(q); err == nil {
+			t.Fatalf("%s still works after down", q)
+		}
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pets`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("pet lost on down: %d %v", n, err)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM app_settings WHERE key = 'pets_ruleset'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("ruleset setting kept on down: %d %v", n, err)
+	}
+	if err := m.Migrate(41); err != nil {
+		t.Fatalf("up again: %v", err)
+	}
+}

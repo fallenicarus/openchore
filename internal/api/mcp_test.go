@@ -613,7 +613,8 @@ func TestMCPCoversAPI(t *testing.T) {
 		"GET /me/behaviours/today":   "kid's own behaviour day; get_bonus_status and list_behaviour_goals cover the parent side",
 		"GET /me/behaviour-requests": "kid action", "POST /me/behaviour-requests": "kid action", "DELETE /me/behaviour-requests/{}": "kid action",
 		"GET /rewards": "kid's reward list; list_rewards shows all",
-		"GET /me/pet":  "kid action", "POST /me/pet": "kid action", "PATCH /me/pet": "kid action",
+		"GET /me/pet":  "kid action", "POST /me/pet": "kid action", "PATCH /me/pet": "kid action", "POST /me/pet/joy-pick": "kid action",
+		"POST /me/pet/treats-seen": "kid action",
 		// Self-service copies of fields update_person sets.
 		"PUT /users/{}/theme": "update_person", "PUT /users/{}/avatar": "update_person", "PUT /users/{}/color": "update_person",
 		"PUT /users/{}/line-color":    "only settable by that person",

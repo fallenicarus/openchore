@@ -14,6 +14,7 @@ import { ReactingAnimal, reactionLine, type ReactionEvent } from './farm/PetReac
 import { Sheet } from './Sheet';
 import { needsPick, petRewardOwned } from './farm/petLook';
 import { PetRewardThumb } from './farm/PetRewardThumb';
+import { careOffered, isJoyCare, joyCareState } from './farm/petRules.data';
 import fs from './farm/petSheet.module.css';
 import s from './kid.module.css';
 
@@ -40,7 +41,8 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
   // Pet-care rewards get their own shelf (only while farm pets are on).
   const allRewards = data.rewards;
   const rewards = allRewards?.filter(r => !r.pet_action) ?? null;
-  const petRewards = data.farm?.enabled ? (allRewards ?? []).filter(r => r.pet_action) : [];
+  const rules = data.petRules;
+  const petRewards = data.farm?.enabled ? (allRewards ?? []).filter(r => r.pet_action && careOffered(r, rules)) : [];
   const pet = data.myPet;
 
   // New animal / restyle: pick the look first.
@@ -66,7 +68,9 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
     const target = commitment?.pool ? commitment.pool.target_cost : (commitment?.target_cost ?? reward.effective_cost);
     const saved = commitment?.pool ? commitment.pool.amount_saved : (commitment?.amount_saved ?? 0);
     const funded = committedTo && saved >= target;
-    const canAfford = !shared && balance >= reward.effective_cost;
+    // New pet rules: a treat or play is paid with joy, not points.
+    const joy = rules && pet && isJoyCare(reward, rules) ? joyCareState(pet, rules, reward.pet_action || undefined) : null;
+    const canAfford = !shared && (joy ? joy === 'ready' : balance >= reward.effective_cost);
     const outOfStock = reward.stock != null && reward.stock <= 0;
     const redeeming = data.redeemingId === reward.id;
     const redeemed = data.redeemedId === reward.id;
@@ -81,6 +85,9 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
       : redeeming ? t('kid.rewards.redeeming')
       : outOfStock ? t('kid.rewards.gone')
     : petBlocked ? t('kid.farm.notNow')
+      : joy === 'pending' ? t('kid.farm.joyCare.pending')
+      : joy === 'sick' ? t('kid.farm.joyCare.sick', { name: pet?.name ?? '' })
+      : joy === 'locked' ? t('kid.farm.joyCare.locked', { count: rules?.treat_play_unlock_joy ?? 0 })
       : committedTo ? (funded ? t('kid.rewards.redeem') : t('kid.rewards.progress', { saved, target }))
       : canAfford ? t('kid.rewards.redeem')
       : shared ? t('kid.rewards.familyGoal')
@@ -100,7 +107,9 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
           </h3>
           {reward.description && <p className={s.rewardDesc}>{reward.description}</p>}
           <p className={s.rewardMeta}>
-            <span className={s.cost}><Icon name="star" fill />{t('kid.rewards.cost', { count: reward.effective_cost })}</span>
+            {joy
+              ? <span className={s.cost}>{t('kid.farm.joyCare.cost', { count: rules?.treat_play_cost ?? 0 })}</span>
+              : <span className={s.cost}><Icon name="star" fill />{t('kid.rewards.cost', { count: reward.effective_cost })}</span>}
             {reward.stock != null && <span>{t('kid.rewards.stock', { count: reward.stock })}</span>}
           </p>
         </div>
@@ -237,7 +246,7 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
       {reacted && pet && (
         <Sheet title={pet.name} onClose={() => setReacted(null)}>
           <div className={fs.pickPreview}>
-            <ReactingAnimal pet={pet} reaction={reacted} artClassName={fs.pickArt} />
+            <ReactingAnimal pet={pet} reaction={reacted} artClassName={fs.pickArt} rules={rules} />
             <p className={fs.moodLine}>{reactionLine(t, pet, reacted.kind)}</p>
           </div>
           <div className={s.sheetActions}>

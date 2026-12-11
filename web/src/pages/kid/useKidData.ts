@@ -11,6 +11,8 @@ import type {
 import { lateTickFloor, localDateStr } from '../../utils';
 import { siblingTook } from '../../choreRules';
 import { sortChores } from './choreView';
+import { choreGain, choreShare, isJoyCare, newRulesOf } from './farm/petRules.data';
+import type { ReactionEvent } from './farm/PetReaction';
 
 export interface ToggleResult {
   /** The chore was finished (show the celebration). */
@@ -97,8 +99,8 @@ export function useKidData(user: User | null, opts: {
     }
   }, [userId, today]);
 
-  const loadExtras = useCallback(async () => {
-    if (!userId) return;
+  const loadExtras = useCallback(async (): Promise<Farm | null | undefined> => {
+    if (!userId) return undefined;
     try {
       const [s, p, f, lb, v] = await Promise.all([
         api.streaks.getForUser(userId),
@@ -114,8 +116,10 @@ export function useKidData(user: User | null, opts: {
       setPoints(p);
       setFarm(f);
       setLeaderboard(lb);
+      return f;
     } catch (e) {
       console.error(e);
+      return undefined;
     }
   }, [userId]);
 
@@ -185,8 +189,17 @@ export function useKidData(user: User | null, opts: {
   }, [loadChores, loadWeek, opts.week]);
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([reloadChores(), loadExtras()]);
+    const [, f] = await Promise.all([reloadChores(), loadExtras()]);
+    return f;
   }, [reloadChores, loadExtras]);
+
+  // New pet rules: a ticked chore feeds and heals the animal; Today shows
+  // what it gave (the meters' change, or the chore's share if unknown).
+  const [petGain, setPetGain] = useState<ReactionEvent | null>(null);
+  const farmRef = useRef(farm);
+  farmRef.current = farm;
+  const choresRef = useRef(chores);
+  choresRef.current = chores;
 
   const togglingRef = useRef(togglingIds);
   togglingRef.current = togglingIds;
@@ -236,7 +249,18 @@ export function useKidData(user: User | null, opts: {
         }
         throw e;
       }
-      await refreshAll();
+      const before = farmRef.current;
+      const rules = newRulesOf(before);
+      const mineBefore = before?.pets.find(p => p.user_id === userId) ?? null;
+      const after = await refreshAll();
+      if (rules && mineBefore && !late) {
+        const mineAfter = after?.pets.find(p => p.user_id === userId) ?? null;
+        const todays = (choresRef.current ?? []).filter(c => c.date === chore.date);
+        const share = choreShare(todays, chore.schedule_id, rules, mineBefore.health);
+        // Only chores that count give anything (Optional and Bonus don't).
+        const gain = share ? choreGain(mineBefore, mineAfter, share) : null;
+        if (gain) setPetGain({ kind: 'chore', key: Date.now(), deltas: gain });
+      }
       return { finished: true, late };
     } catch (err) {
       if (late && err instanceof APIError && err.status === 422) {
@@ -258,7 +282,7 @@ export function useKidData(user: User | null, opts: {
         return next;
       });
     }
-  }, [today, refreshAll, showToast, t]);
+  }, [today, refreshAll, showToast, t, userId]);
 
   // --- Rewards and goals ---
 
@@ -285,7 +309,9 @@ export function useKidData(user: User | null, opts: {
     const funded = commitment?.pool
       ? commitment.pool.amount_saved >= commitment.pool.target_cost
       : commitment ? commitment.amount_saved >= commitment.target_cost : false;
-    if (!commitment && points.balance < reward.effective_cost) return false;
+    // New pet rules: a treat or play is paid with joy, not points.
+    const joyCare = isJoyCare(reward, newRulesOf(farm));
+    if (!joyCare && !commitment && points.balance < reward.effective_cost) return false;
     if (commitment && !funded) return false;
     setRedeemingId(reward.id);
     try {
@@ -303,7 +329,7 @@ export function useKidData(user: User | null, opts: {
     } finally {
       setRedeemingId(null);
     }
-  }, [points, commitmentFor, showToast, loadExtras, loadRewards, t]);
+  }, [points, farm, commitmentFor, showToast, loadExtras, loadRewards, t]);
 
   const saveToward = useCallback(async (reward: Reward) => {
     if (!points) return;
@@ -397,6 +423,9 @@ export function useKidData(user: User | null, opts: {
   return {
     today, chores, weekChores, streak, points, rewards, redemptions, people,
     farm, myPet: farm?.pets.find(p => p.user_id === userId) ?? null,
+    /** The New pet rules when in force (null = Classic). */
+    petRules: newRulesOf(farm),
+    petGain,
     leaderboard, visitors, gifts, goalCelebrations, farmPets,
     togglingIds, toast, showToast,
     reloadChores, refreshAll, loadRewards, loadExtras, toggle,

@@ -281,7 +281,18 @@ func allTools() []*Tool {
 		method: http.MethodPut, path: "/admin/pets",
 		props: map[string]any{
 			"enabled":    boolean("On or off (omit to leave as is)."),
-			"death_days": integer("Nights in a row sick after missed chores before an animal dies: 0 = never (the default), or 2-60. Omit to leave as is."),
+			"death_days": integer("Nights in a row sick after missed chores before an animal dies: 0 = never (the default), or 2-60. Omit to leave as is. Classic rules only."),
+			"ruleset": enum("Which farm rules apply (omit to leave as is). classic: the nightly rules above. new: each Must-do/Every-day chore ticked today gives its share of a full day's health and food at once (un-ticking takes it back), "+
+				"missed chores cost nothing, the only health loss is an empty food bowl at night, nothing dies, joy follows each day's behaviour points, "+
+				"joy 100 earns a free item the kid picks from free_joy_items, treats and play cost joy instead of points, and feeding, gifts and playdates are off. Switching keeps every animal's health, food and joy.",
+				"classic", "new"),
+			"new_rules": map[string]any{"type": "object", "description": "The New rules' settings; fields left out keep their current values. " +
+				"full_day_health (0-100, default 15) and full_day_food (default 20): what a full day of chores gives, split over its chores; " +
+				"comeback_multiplier (1-5, default 2) applies to health gains while health is below comeback_below (default 40); " +
+				"starve_health (default 5): health lost on a night the food is at 0; nightly_food_drop (default 10); " +
+				"joy_positive_day / joy_negative_day (default 20) and joy_neutral_day (default 5, behaviour logged but net 0); " +
+				"joy_reset_after_pick (0-99, default 40); treat_play_unlock_joy (default 80) and treat_play_cost (default 10 joy); " +
+				"joy_item_days (0-365, 0 = free items are kept forever); free_joy_items: any of hats, glasses, bandana, flower_crown, coat, character, animal, picture."},
 		}})
 	add(endpoint{name: "remove_farm_grave", title: "Remove a tombstone from the farm",
 		desc:   "Take the tombstone of an animal that died off the farm (ids from list_farm_pets' graves). Confirm first.",

@@ -643,3 +643,59 @@ func TestPetSettingsValidateBeforeWriting(t *testing.T) {
 		t.Fatalf("refused request changed things: sick_days %d, pets_enabled %q", sick, on)
 	}
 }
+
+// The ruleset switch and New tunables go through PUT /admin/pets: Classic
+// by default, partial updates keep the rest, bad values write nothing, and
+// switching keeps the animal's meters.
+func TestPetRulesetSetting(t *testing.T) {
+	env := setupTest(t)
+	env.createAdmin(t)
+	kid := env.createChild(t, "Kid")
+	env.enablePets(t)
+	env.expectStatus(t, "POST", "/api/me/pet", map[string]any{"name": "Daisy", "species": "cow"}, childHeaders(kid), http.StatusCreated)
+	before := env.myPet(t, kid)
+
+	farm := func() map[string]any {
+		resp := env.expectStatus(t, "GET", "/api/pets", nil, childHeaders(kid), http.StatusOK)
+		var out map[string]any
+		decodeBody(t, resp, &out)
+		return out
+	}
+	f := farm()
+	nr, _ := f["new_rules"].(map[string]any)
+	if f["ruleset"] != "classic" || nr["full_day_health"].(float64) != 15 || nr["joy_reset_after_pick"].(float64) != 40 {
+		t.Fatalf("defaults: %v %v", f["ruleset"], nr)
+	}
+
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"ruleset": "bogus"}, adminHeaders(), http.StatusBadRequest)
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"ruleset": "new", "new_rules": map[string]any{"comeback_multiplier": 9}}, adminHeaders(), http.StatusBadRequest)
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"new_rules": map[string]any{"free_joy_items": []string{"rocket"}}}, adminHeaders(), http.StatusBadRequest)
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"enabled": false, "ruleset": "new", "new_rules": map[string]any{"joy_item_days": -1}}, adminHeaders(), http.StatusBadRequest)
+	if f = farm(); f["ruleset"] != "classic" || f["enabled"] != true {
+		t.Fatalf("a refused request wrote something: %v", f)
+	}
+
+	resp := env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"ruleset": "new", "new_rules": map[string]any{"joy_item_days": 7}}, adminHeaders(), http.StatusOK)
+	var out map[string]any
+	decodeBody(t, resp, &out)
+	nr, _ = out["new_rules"].(map[string]any)
+	if out["ruleset"] != "new" || nr["joy_item_days"].(float64) != 7 || nr["full_day_food"].(float64) != 20 {
+		t.Fatalf("save: %v", out)
+	}
+	// Turning pets off and on leaves the ruleset alone.
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"enabled": false}, adminHeaders(), http.StatusOK)
+	env.enablePets(t)
+	if f = farm(); f["ruleset"] != "new" {
+		t.Fatalf("ruleset lost: %v", f["ruleset"])
+	}
+	after := env.myPet(t, kid)
+	for _, k := range []string{"health", "fullness", "joy"} {
+		if before[k] != after[k] {
+			t.Fatalf("%s changed on switch: %v -> %v", k, before[k], after[k])
+		}
+	}
+	env.expectStatus(t, "PUT", "/api/admin/pets", map[string]any{"ruleset": "classic"}, adminHeaders(), http.StatusOK)
+	if f = farm(); f["ruleset"] != "classic" || f["new_rules"].(map[string]any)["joy_item_days"].(float64) != 7 {
+		t.Fatalf("switch back: %v", f)
+	}
+}

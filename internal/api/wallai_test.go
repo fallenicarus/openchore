@@ -423,7 +423,9 @@ func TestWallAI_TodaysJokesAreKeptInOrderUntilMidnight(t *testing.T) {
 	}
 
 	tomorrow := today.AddDate(0, 0, 1)
-	h.SetClock(func() time.Time { return time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 1, 0, 0, time.Local) })
+	h.SetClock(func() time.Time {
+		return time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 1, 0, 0, time.Local)
+	})
 	if out := getWall(t, env); out.Fun != nil || len(out.FunToday) != 0 {
 		t.Fatalf("yesterday's jokes still shown after midnight: %+v", out)
 	}

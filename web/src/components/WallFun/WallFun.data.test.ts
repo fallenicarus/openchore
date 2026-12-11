@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hasAnswer, lockOf, timeLabel } from './WallFun.data';
+import { funIndex, funList, hasAnswer, lockOf, regenState, stepFun, timeLabel } from './WallFun.data';
 import type { WallAI } from '../../types';
 
 const wall = (over: Partial<WallAI>): WallAI => ({ day: '2026-12-06', reveal_open: true, reveal_mode: 'anytime', ...over });
@@ -34,5 +34,47 @@ describe('hasAnswer', () => {
   });
   it('is false when there is no joke', () => {
     expect(hasAnswer(undefined)).toBe(false);
+  });
+});
+
+describe('funList', () => {
+  const a = { kind: 'joke' as const, text: 'a', has_answer: true };
+  const b = { kind: 'riddle' as const, text: 'b', has_answer: true };
+  it("uses today's list in order", () => {
+    expect(funList(wall({ fun: b, fun_today: [a, b] }))).toEqual([a, b]);
+  });
+  it('falls back to the current one', () => {
+    expect(funList(wall({ fun: b }))).toEqual([b]);
+  });
+  it('is empty with no joke', () => {
+    expect(funList(wall({}))).toEqual([]);
+  });
+});
+
+describe('funIndex and stepFun', () => {
+  it('defaults to the newest', () => {
+    expect(funIndex(null, 3)).toBe(2);
+    expect(funIndex(7, 3)).toBe(2);
+    expect(funIndex(0, 3)).toBe(0);
+    expect(funIndex(null, 0)).toBe(-1);
+  });
+  it('stops at both ends', () => {
+    expect(stepFun(0, -1, 3)).toBe(0);
+    expect(stepFun(1, -1, 3)).toBe(0);
+    expect(stepFun(1, 1, 3)).toBe(2);
+    expect(stepFun(2, 1, 3)).toBe(2);
+  });
+});
+
+describe('regenState', () => {
+  const st = (per: number, left: number, ai = true) => ({ ai_configured: ai, summary_rewrites_per_day: per, summary_rewrites_left: left });
+  it('is hidden without a status, without AI, or when set to 0', () => {
+    expect(regenState(null)).toEqual({ show: false });
+    expect(regenState(st(3, 3, false))).toEqual({ show: false });
+    expect(regenState(st(0, 0))).toEqual({ show: false });
+  });
+  it('shows what is left, even when none are', () => {
+    expect(regenState(st(3, 2))).toEqual({ show: true, left: 2 });
+    expect(regenState(st(3, 0))).toEqual({ show: true, left: 0 });
   });
 });

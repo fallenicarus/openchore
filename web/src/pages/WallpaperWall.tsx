@@ -11,7 +11,7 @@ import { CategoryMark, HouseScope } from '../design';
 import { isPersonColor } from '../design/types';
 import type { PersonDay } from './AmbientDashboard';
 import { shapesFor, wallpaperAt } from './WallpaperWall.data';
-import { FunCard, WordCard, useWallAI } from '../components/WallFun/WallFun';
+import { FunCard, RegenerateSummary, WordCard, useWallAI } from '../components/WallFun/WallFun';
 import styles from './WallpaperWall.module.css';
 
 /**
@@ -110,6 +110,7 @@ export function WallpaperWall({ wallpapers, calendar, people, badges = [], now, 
             <section className={styles.summary} aria-labelledby="wall-summary">
               <h2 id="wall-summary" className={styles.label}>{t('wall.summaryTitle')}</h2>
               <p className={styles.summaryText} data-testid="wall-summary">{ai.summary}</p>
+              <RegenerateSummary onChange={setAi} />
             </section>
           )}
           {events && <TodayEvents view={events} now={now} />}

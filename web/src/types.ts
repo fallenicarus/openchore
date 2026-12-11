@@ -935,6 +935,8 @@ export interface WallAI {
   summary?: string;
   word?: WallWord;
   fun?: WallFun;
+  /** Every joke and riddle shown today, oldest first; the last is `fun`. Starts again at midnight. */
+  fun_today?: WallFun[];
   /** Answers may be shown now; the server leaves them out until then. */
   reveal_open: boolean;
   reveal_mode: 'anytime' | 'time' | 'parent';
@@ -949,4 +951,8 @@ export interface WallAIStatus {
   reveal_open_today: boolean;
   summary_written_at?: string;
   summary_tokens?: number;
+  /** A parent's Regenerate on the wall note: the daily limit (0 = off) and what is left today. */
+  summary_rewrites_per_day: number;
+  summary_rewrites_left: number;
 }
+export interface WallRegenerateResult { wall: WallAI; rewrites_left: number }

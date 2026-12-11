@@ -1,5 +1,5 @@
 import type {
-  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
+  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallRegenerateResult, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
 
 const API_BASE = '/api';
 
@@ -431,6 +431,8 @@ export const api = {
     status: () => fetchWithAuth<WallAIStatus>('/admin/wall-ai'),
     write: () => fetchWithAuth<WallAIRun>('/admin/wall-ai/write', { method: 'POST' }),
     openToday: (open: boolean) => fetchWithAuth<WallAI>('/admin/wall-ai/open-today', { method: 'PUT', body: JSON.stringify({ open }) }),
+    // Rewrites today's wall note only; parents, limited per day.
+    regenerateSummary: () => fetchWithAuth<WallRegenerateResult>('/admin/wall-ai/summary/regenerate', { method: 'POST' }),
   },
   // Daily behaviour targets and what the wall shows (parents).
   behaviourGoals: {

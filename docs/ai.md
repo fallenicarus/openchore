@@ -176,11 +176,28 @@ Joke or riddle: choose joke, riddle, alternate or off. Answers (a riddle's
 answer, a joke's punchline) wait for a tap. Under **Who can show answers**
 pick anytime, after a set time, or parents decide (a checkbox that opens them
 for the rest of the day). While locked, the server does not send the answer.
-**New one** swaps in another; on the wall and kid screens it is limited to 5 a
-day, and a parent signed in has no limit. The last 60 or so words, jokes and
+**New one** swaps in another; on the wall and kid screens it is limited by
+**New jokes/riddles per day** (`wallai_new_per_day`, default 5, 0–50; 0 means
+only a signed-in parent can), and a parent signed in has no limit. Every joke
+and riddle shown today is kept in order (`wall_daily`, kind `fun_today`) and
+sent with `GET /api/wall-ai` as `fun_today`, so **◀ ▶** on the card step back
+through them on any screen and after a reload; the newest shows by default,
+earlier riddles' answers follow the same lock, and the list starts again at
+the family's midnight. The last 60 or so words, jokes and
 riddles are passed to the model to avoid, and anything it repeats is replaced
 from the bundled list. The family's history of shown items is kept in
 `wall_history`.
+
+**Regenerate** (parents only): when a parent is signed in on the wall, a
+Regenerate button under the daily note rewrites today's note only (coach
+notes, the word and the joke stay) via
+`POST /api/admin/wall-ai/summary/regenerate`. It is limited by **Summary
+rewrites per day** (`wallai_summary_rewrites_per_day`, default 3, 0–50; 0
+hides the button) and the button shows how many are left
+(`summary_rewrites_left` in `GET /api/admin/wall-ai`). A slot is taken before
+the AI call and given back if the call fails; when none are left the server
+answers 429. With AI off, or the note switched off, it answers 400 and the
+button is hidden. Both daily counts start again at the family's midnight.
 
 Each daily write is two requests (note and coach notes together; word and
 joke together). The server logs the token count of each.

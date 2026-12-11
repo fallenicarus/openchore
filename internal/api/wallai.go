@@ -259,6 +259,7 @@ func (h *WallAIHandler) Status(w http.ResponseWriter, r *http.Request) {
 		st["summary_written_at"] = row.CreatedAt
 		st["summary_tokens"] = row.Tokens
 	}
+	st["summary_rewrites_per_day"] = h.dailyLimit(ctx, settingWallRewrites, defaultRewritesPerDay)
 	st["summary_rewrites_left"] = h.rewritesLeft(ctx, day)
 	writeJSON(w, http.StatusOK, st)
 }

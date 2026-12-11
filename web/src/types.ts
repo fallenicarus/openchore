@@ -576,6 +576,28 @@ export interface Farm {
   graves?: PetGrave[];
   /** Pet deaths: animals ending this many days in a row sick die (0 = never). */
   death_days?: number;
+  /** Farm pets ruleset; absent from older servers (= classic). */
+  ruleset?: 'classic' | 'new';
+  /** Tunables for the New ruleset (filled with defaults even under classic). */
+  new_rules?: PetNewRules;
+}
+
+export interface PetNewRules {
+  full_day_health: number;
+  comeback_multiplier: number;
+  comeback_below: number;
+  starve_health: number;
+  full_day_food: number;
+  nightly_food_drop: number;
+  joy_positive_day: number;
+  joy_negative_day: number;
+  joy_neutral_day: number;
+  joy_reset_after_pick: number;
+  treat_play_unlock_joy: number;
+  treat_play_cost: number;
+  /** Days a free joy item lasts; 0 = forever. */
+  joy_item_days: number;
+  free_joy_items: string[];
 }
 
 export interface PoolContributor {

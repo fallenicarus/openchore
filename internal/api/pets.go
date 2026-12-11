@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -85,6 +86,7 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	enabled := petsEnabled(ctx, h.store)
 	deathDays := webhook.PetDeathDays(ctx, h.store)
+	rules := pet.Rules(ctx, h.store)
 	out := map[string]any{
 		"enabled": enabled,
 		"species": model.PetSpecies,
@@ -95,6 +97,10 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 		// death_days: animals that end this many nights in a row sick
 		// after missed chores die (0 = never).
 		"death_days": deathDays,
+		// ruleset: "classic" or "new"; new_rules: the New tunables (with
+		// defaults even while Classic is in force).
+		"ruleset":   rules.Ruleset,
+		"new_rules": rules.NewRules,
 	}
 	if !enabled {
 		writeJSON(w, http.StatusOK, out)
@@ -364,6 +370,11 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Enabled   *bool `json:"enabled"` // omitted: left as it is
 		DeathDays *int  `json:"death_days"`
+		// Ruleset: "classic" (default) or "new"; omitted: left as it is.
+		Ruleset *string `json:"ruleset"`
+		// NewRules: the New ruleset's tunables; fields left out keep their
+		// current values.
+		NewRules json.RawMessage `json:"new_rules"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -376,6 +387,33 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	rules, err := h.store.GetPetRules(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read pet rules")
+		return
+	}
+	rulesChanged := false
+	if req.Ruleset != nil {
+		if !model.ValidPetRuleset(*req.Ruleset) {
+			writeError(w, http.StatusBadRequest, "ruleset must be classic or new")
+			return
+		}
+		rules.Ruleset = *req.Ruleset
+		rulesChanged = true
+	}
+	var newRules *model.PetNewRules
+	if len(req.NewRules) > 0 && string(req.NewRules) != "null" {
+		nr := rules.NewRules
+		if err := json.Unmarshal(req.NewRules, &nr); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid new_rules")
+			return
+		}
+		if msg := nr.Validate(); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+		rules.NewRules, newRules, rulesChanged = nr, &nr, true
+	}
 	enabled := petsEnabled(ctx, h.store)
 	if req.Enabled != nil {
 		enabled = *req.Enabled
@@ -386,6 +424,13 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save setting")
 		return
+	}
+	// Switching rulesets keeps every animal's health, food and joy.
+	if rulesChanged {
+		if err := h.store.SetPetRules(ctx, rules.Ruleset, newRules); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to save pet rules")
+			return
+		}
 	}
 	seeded := 0
 	if enabled {
@@ -410,7 +455,8 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"enabled": enabled, "rewards_added": seeded, "death_days": deathDays})
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": enabled, "rewards_added": seeded, "death_days": deathDays,
+		"ruleset": rules.Ruleset, "new_rules": rules.NewRules})
 }
 
 // RemoveGrave takes a grave off the farm (grown-ups).

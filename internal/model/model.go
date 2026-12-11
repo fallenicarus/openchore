@@ -2,6 +2,7 @@ package model
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -627,6 +628,187 @@ type Pet struct {
 	// Owner details for the shared farm view.
 	OwnerName  string `json:"owner_name,omitempty"`
 	OwnerColor string `json:"owner_color,omitempty"`
+
+	// JoyPickPending: New rules only. Joy reached 100 and the owner hasn't
+	// picked their free item yet.
+	JoyPickPending bool `json:"joy_pick_pending,omitempty"`
+}
+
+// --- Farm pet rulesets ---
+
+// Farm pet rulesets (the pets_ruleset setting). Switching keeps every
+// animal's health, food and joy.
+const (
+	PetRulesetClassic = "classic" // the default: the nightly rules in docs/pets.md
+	PetRulesetNew     = "new"     // per-completion health/food, joy and free items
+)
+
+// ValidPetRuleset reports whether r is a ruleset.
+func ValidPetRuleset(r string) bool {
+	return r == PetRulesetClassic || r == PetRulesetNew
+}
+
+// Free joy items a parent can offer when joy reaches 100 (PetNewRules.FreeJoyItems).
+const (
+	PetJoyHats        = "hats"
+	PetJoyGlasses     = "glasses"
+	PetJoyBandana     = "bandana"
+	PetJoyFlowerCrown = "flower_crown"
+	PetJoyCoat        = "coat"      // coat restyle
+	PetJoyCharacter   = "character" // a ready-made character
+	PetJoyAnimal      = "animal"    // a different animal
+	PetJoyPicture     = "picture"   // your own picture
+)
+
+// PetJoyChoices are every free joy item choice, in display order.
+var PetJoyChoices = []string{PetJoyHats, PetJoyGlasses, PetJoyBandana, PetJoyFlowerCrown, PetJoyCoat, PetJoyCharacter, PetJoyAnimal, PetJoyPicture}
+
+// PetNewRules are the parent's tunables for the New ruleset. Drops are
+// stored as positive amounts.
+type PetNewRules struct {
+	FullDayHealth      int      `json:"full_day_health"`      // health a full day of chores gives, spread over its completions
+	ComebackMultiplier int      `json:"comeback_multiplier"`  // health gains are multiplied by this...
+	ComebackBelow      int      `json:"comeback_below"`       // ...while health is below this
+	StarveHealth       int      `json:"starve_health"`        // health lost a night with food at 0
+	FullDayFood        int      `json:"full_day_food"`        // food a full day of chores gives
+	NightlyFoodDrop    int      `json:"nightly_food_drop"`    // food lost every night
+	JoyPositiveDay     int      `json:"joy_positive_day"`     // joy gained: behaviour net positive
+	JoyNegativeDay     int      `json:"joy_negative_day"`     // joy lost: behaviour net negative
+	JoyNeutralDay      int      `json:"joy_neutral_day"`      // joy lost: behaviour logged but net 0
+	JoyResetAfterPick  int      `json:"joy_reset_after_pick"` // joy after a free item is picked
+	TreatPlayUnlockJoy int      `json:"treat_play_unlock_joy"`
+	TreatPlayCost      int      `json:"treat_play_cost"`
+	JoyItemDays        int      `json:"joy_item_days"`  // days a free item lasts; 0 = forever
+	FreeJoyItems       []string `json:"free_joy_items"` // PetJoyChoices a parent allows
+}
+
+// DefaultPetNewRules are the New ruleset's starting tunables.
+func DefaultPetNewRules() PetNewRules {
+	return PetNewRules{
+		FullDayHealth:      15,
+		ComebackMultiplier: 2,
+		ComebackBelow:      40,
+		StarveHealth:       5,
+		FullDayFood:        20,
+		NightlyFoodDrop:    10,
+		JoyPositiveDay:     20,
+		JoyNegativeDay:     20,
+		JoyNeutralDay:      5,
+		JoyResetAfterPick:  40,
+		TreatPlayUnlockJoy: 80,
+		TreatPlayCost:      10,
+		JoyItemDays:        0,
+		FreeJoyItems:       []string{PetJoyHats, PetJoyBandana, PetJoyGlasses, PetJoyFlowerCrown, PetJoyCoat},
+	}
+}
+
+// MaxPetJoyItemDays caps PetNewRules.JoyItemDays.
+const MaxPetJoyItemDays = 365
+
+// Validate reports the first out-of-range tunable as a message for the
+// parent, or "" if they're all fine.
+func (r PetNewRules) Validate() string {
+	ranges := []struct {
+		name      string
+		v, lo, hi int
+	}{
+		{"full_day_health", r.FullDayHealth, 0, 100},
+		{"comeback_multiplier", r.ComebackMultiplier, 1, 5},
+		{"comeback_below", r.ComebackBelow, 0, 100},
+		{"starve_health", r.StarveHealth, 0, 100},
+		{"full_day_food", r.FullDayFood, 0, 100},
+		{"nightly_food_drop", r.NightlyFoodDrop, 0, 100},
+		{"joy_positive_day", r.JoyPositiveDay, 0, 100},
+		{"joy_negative_day", r.JoyNegativeDay, 0, 100},
+		{"joy_neutral_day", r.JoyNeutralDay, 0, 100},
+		{"joy_reset_after_pick", r.JoyResetAfterPick, 0, 99},
+		{"treat_play_unlock_joy", r.TreatPlayUnlockJoy, 0, 100},
+		{"treat_play_cost", r.TreatPlayCost, 0, 100},
+		{"joy_item_days", r.JoyItemDays, 0, MaxPetJoyItemDays},
+	}
+	for _, c := range ranges {
+		if c.v < c.lo || c.v > c.hi {
+			return c.name + " must be " + strconv.Itoa(c.lo) + "-" + strconv.Itoa(c.hi)
+		}
+	}
+	if len(r.FreeJoyItems) == 0 {
+		return "free_joy_items needs at least one choice"
+	}
+	seen := map[string]bool{}
+	for _, it := range r.FreeJoyItems {
+		if !slices.Contains(PetJoyChoices, it) {
+			return "free_joy_items: unknown choice " + it
+		}
+		if seen[it] {
+			return "free_joy_items: " + it + " listed twice"
+		}
+		seen[it] = true
+	}
+	return ""
+}
+
+// PetRules is the farm's ruleset and, for New, its tunables (always filled
+// with defaults so switching to New has sensible values).
+type PetRules struct {
+	Ruleset  string      `json:"ruleset"`
+	NewRules PetNewRules `json:"new_rules"`
+}
+
+// IsNew reports whether the New ruleset is in force.
+func (r PetRules) IsNew() bool { return r.Ruleset == PetRulesetNew }
+
+// PetGrant is the health and food one chore completion gave an animal under
+// the New rules, exactly as applied, so it can be taken back exactly once.
+type PetGrant struct {
+	ID           int64     `json:"id"`
+	CompletionID int64     `json:"completion_id"`
+	PetID        int64     `json:"pet_id"`
+	UserID       int64     `json:"user_id"`
+	HealthDelta  int       `json:"health_delta"`
+	FoodDelta    int       `json:"food_delta"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// Kinds of free joy item (pet_joy_items.kind).
+const (
+	PetJoyKindAccessory = "accessory"
+	PetJoyKindCoat      = "coat"
+	PetJoyKindCharacter = "character"
+	PetJoyKindAnimal    = "animal"
+	PetJoyKindPicture   = "picture"
+)
+
+// ValidPetJoyKind reports whether k is a joy item kind.
+func ValidPetJoyKind(k string) bool {
+	switch k {
+	case PetJoyKindAccessory, PetJoyKindCoat, PetJoyKindCharacter, PetJoyKindAnimal, PetJoyKindPicture:
+		return true
+	}
+	return false
+}
+
+// PetLook is what an animal looked like before a free joy item changed it,
+// so an expired item can put it back.
+type PetLook struct {
+	Species      string `json:"species,omitempty"`
+	Color        string `json:"color,omitempty"`
+	Accessory    string `json:"accessory,omitempty"`
+	Sprite       string `json:"sprite,omitempty"`
+	SpriteFrames int    `json:"sprite_frames,omitempty"`
+	Character    string `json:"character,omitempty"`
+}
+
+// PetJoyItem is a free item picked when joy reached 100 (New rules). Items
+// bought with points are never recorded here and never expire.
+type PetJoyItem struct {
+	ID         int64      `json:"id"`
+	PetID      int64      `json:"pet_id"`
+	Kind       string     `json:"kind"` // PetJoyKind*
+	Item       string     `json:"item"` // accessory, colour, character or species id; picture id
+	Replaced   PetLook    `json:"replaced"`
+	PickedAt   time.Time  `json:"picked_at"`
+	ExpiresAt  *time.Time `json:"expires_at,omitempty"` // nil = forever
+	RevertedAt *time.Time `json:"reverted_at,omitempty"`
 }
 
 // --- Streaks ---

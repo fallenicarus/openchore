@@ -71,9 +71,16 @@ func (h *PetHandler) describe(ctx context.Context, p *model.Pet, owner *model.Us
 			return err
 		}
 	}
-	pet.ShowToday(p, chores, yesterday, owner != nil && owner.Paused)
+	// Under the New rules health is given as each chore is ticked and
+	// nothing dies, so there's no preview of tonight and no countdown.
+	isNew := pet.Rules(ctx, h.store).IsNew()
+	if !isNew {
+		pet.ShowToday(p, chores, yesterday, owner != nil && owner.Paused)
+	}
 	pet.Describe(p, yesterday, pet.CaughtUp(chores))
-	p.DaysLeft = pet.DaysLeft(p, deathDays)
+	if !isNew {
+		p.DaysLeft = pet.DaysLeft(p, deathDays)
+	}
 	if owner != nil {
 		p.OwnerName = owner.Name
 		p.OwnerColor = owner.Color
@@ -485,13 +492,27 @@ func (h *PetHandler) Remove(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid user id")
 		return
 	}
-	// Its pictures go with it: nothing should stay fetchable.
+	// Its pictures go with it: nothing should stay fetchable, including
+	// pictures kept for free joy items to put back.
 	old, _ := h.store.GetPetForUser(r.Context(), id)
+	var kept []string
+	if old != nil {
+		if items, err := h.store.ListPetJoyItems(r.Context(), old.ID); err == nil {
+			for _, it := range items {
+				if it.Replaced.Sprite != "" {
+					kept = append(kept, it.Replaced.Sprite)
+				}
+			}
+		}
+	}
 	if err := h.store.DeletePetForUser(r.Context(), id); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to remove pet")
 		return
 	}
 	removePetFiles(old)
+	for _, k := range kept {
+		RemovePetImage(k)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -629,6 +650,9 @@ func (h *PetHandler) checkPetReward(ctx context.Context, u *model.User, rw *mode
 	}
 	if p == nil {
 		return "adopt a farm animal first", nil
+	}
+	if msg, isNew := h.newRulesRefusal(ctx, p, rw.PetAction); isNew && msg != "" {
+		return msg, nil
 	}
 	switch rw.PetAction {
 	case model.PetActionPlay:

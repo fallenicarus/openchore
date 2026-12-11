@@ -796,6 +796,18 @@ type PetLook struct {
 	Sprite       string `json:"sprite,omitempty"`
 	SpriteFrames int    `json:"sprite_frames,omitempty"`
 	Character    string `json:"character,omitempty"`
+	// SpriteApproved: the replaced picture had a parent's approval for
+	// friend families, so it gets it back when restored.
+	SpriteApproved bool `json:"sprite_approved,omitempty"`
+}
+
+// PetJoyAccessories are the accessories each accessory choice of
+// PetNewRules.FreeJoyItems offers; the kid picks one of them.
+var PetJoyAccessories = map[string][]string{
+	PetJoyHats:        {"straw_hat", "cowboy_hat", "crown", "party_hat", "top_hat", "beanie", "wizard_hat", "pirate_hat"},
+	PetJoyGlasses:     {"sunglasses", "round_glasses", "heart_glasses"},
+	PetJoyBandana:     {"bandana"},
+	PetJoyFlowerCrown: {"flower_crown"},
 }
 
 // PetJoyItem is a free item picked when joy reached 100 (New rules). Items

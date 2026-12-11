@@ -281,3 +281,161 @@ func (s *Store) SetPetJoyPickPending(ctx context.Context, petID int64, pending b
 	_, err := s.db.ExecContext(ctx, `UPDATE pets SET joy_pick_pending = ? WHERE id = ?`, pending, petID)
 	return err
 }
+
+// --- Nightly check and joy (New rules) ---
+
+// SavePetNewDay stores one or more nightly checks under the New rules as
+// changes on top of whatever the animal holds now, so health and food a
+// chore gave meanwhile (ApplyPetGrant) aren't lost. The last_day_checked
+// guard makes a concurrent or repeated run a no-op. Nothing can die under
+// New, so the sick-night count is cleared. reached marks that joy just hit
+// 100 (a free pick is now pending); while a pick is pending joy is left as
+// it is. It reports whether this call wrote.
+func (s *Store) SavePetNewDay(ctx context.Context, petID int64, prevDayChecked, dayChecked string, dHealth, dFood, dJoy int, reached bool) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE pets SET
+			health = MAX(0, MIN(100, health + ?)),
+			fullness = MAX(0, MIN(100, fullness + ?)),
+			joy = CASE WHEN joy_pick_pending = 1 THEN joy ELSE MAX(0, MIN(100, joy + ?)) END,
+			joy_pick_pending = CASE WHEN ? THEN 1 ELSE joy_pick_pending END,
+			last_day_checked = ?, sick_days = 0
+		 WHERE id = ? AND last_day_checked = ?`,
+		dHealth, dFood, dJoy, reached, dayChecked, petID, prevDayChecked)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// ClaimPetJoyPick takes the animal's pending free pick: joy goes to
+// resetJoy and the pick is no longer pending. Guarded, so only one of two
+// quick taps wins; it reports whether this one did.
+func (s *Store) ClaimPetJoyPick(ctx context.Context, petID int64, resetJoy int) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE pets SET joy = ?, joy_pick_pending = 0 WHERE id = ? AND joy_pick_pending = 1`, resetJoy, petID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// UnclaimPetJoyPick gives a claimed pick back (the item couldn't be given).
+func (s *Store) UnclaimPetJoyPick(ctx context.Context, petID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE pets SET joy = 100, joy_pick_pending = 1 WHERE id = ?`, petID)
+	return err
+}
+
+// SpendPetJoy takes cost joy for a treat or play under the New rules, only
+// if the animal has at least minJoy and no free pick waiting. It reports
+// whether it did.
+func (s *Store) SpendPetJoy(ctx context.Context, userID int64, cost, minJoy int) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE pets SET joy = MAX(0, joy - ?) WHERE user_id = ? AND joy >= ? AND joy >= ? AND joy_pick_pending = 0`,
+		cost, userID, minJoy, cost)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// RemovePetJoyAccessory takes an expired free accessory away. If the animal
+// is wearing it, it goes back to back (when it still owns that) or nothing.
+func (s *Store) RemovePetJoyAccessory(ctx context.Context, petID int64, item, back string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM pet_items WHERE pet_id = ? AND item = ?`, petID, item); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE pets SET accessory = CASE
+			WHEN EXISTS (SELECT 1 FROM pet_items WHERE pet_id = ? AND item = ?) THEN ? ELSE '' END
+		 WHERE id = ? AND accessory = ?`, petID, back, back, petID, item); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// RestorePetLookIf puts the animal's species and coat back to species,
+// color, but only while it is still wantSpecies (and, if wantColor isn't
+// "", that coat): a look bought since is left alone. It reports whether it
+// changed anything.
+func (s *Store) RestorePetLookIf(ctx context.Context, petID int64, species, color, wantSpecies, wantColor string) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE pets SET species = ?, color = ? WHERE id = ? AND species = ? AND (? = '' OR color = ?)`,
+		species, color, petID, wantSpecies, wantColor, wantColor)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+// RestorePetSpriteIf puts back the picture an expired free character or
+// picture replaced (look; an empty Sprite is the drawn animal), but only
+// while the animal still shows that free item: the picture id itself
+// (sprite) or, for a character, sprite_character. It returns the picture id
+// it took off, for the caller to delete, and whether it changed anything.
+func (s *Store) RestorePetSpriteIf(ctx context.Context, petID int64, sprite, character string, look model.PetLook) (string, bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", false, err
+	}
+	defer tx.Rollback()
+	var cur, curChar string
+	if err := tx.QueryRowContext(ctx, `SELECT sprite, sprite_character FROM pets WHERE id = ?`, petID).Scan(&cur, &curChar); err != nil {
+		if err == sql.ErrNoRows {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	if cur == "" || (sprite != "" && cur != sprite) || (character != "" && curChar != character) {
+		return "", false, nil
+	}
+	approved := look.SpriteApproved || look.Character != ""
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE pets SET sprite = ?, sprite_frames = ?, sprite_approved = ?, sprite_character = ? WHERE id = ?`,
+		look.Sprite, max(look.SpriteFrames, 1), look.Sprite != "" && approved, look.Character, petID); err != nil {
+		return "", false, err
+	}
+	return cur, true, tx.Commit()
+}
+
+// FCFSGroupCompletionIDs lists the live completions of a first-come group
+// on a date (before the group is unchecked, so their pet grants can be
+// taken back).
+func (s *Store) FCFSGroupCompletionIDs(ctx context.Context, groupID, date string) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT cc.id FROM chore_completions cc JOIN chore_schedules cs ON cs.id = cc.chore_schedule_id
+		 WHERE cs.fcfs_group_id = ? AND cc.completion_date = ? AND cc.uncompleted_at IS NULL`, groupID, date)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// PetImageInUse reports whether a pet picture is still needed: the animal
+// shows it, or a free joy item that hasn't gone back yet would restore it
+// when it expires (a forever item never restores anything).
+func (s *Store) PetImageInUse(ctx context.Context, petID int64, id string) (bool, error) {
+	var used bool
+	err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM pets WHERE id = ? AND sprite = ?)
+		     OR EXISTS (SELECT 1 FROM pet_joy_items WHERE pet_id = ? AND reverted_at IS NULL AND expires_at IS NOT NULL
+		                AND json_extract(replaced, '$.sprite') = ?)`, petID, id, petID, id).Scan(&used)
+	return used, err
+}

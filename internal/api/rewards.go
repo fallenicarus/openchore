@@ -7,6 +7,7 @@ import (
 
 	"github.com/liftedkilt/openchore/internal/friends"
 	"github.com/liftedkilt/openchore/internal/model"
+	"github.com/liftedkilt/openchore/internal/pet"
 	"github.com/liftedkilt/openchore/internal/store"
 	"github.com/liftedkilt/openchore/internal/webhook"
 )
@@ -65,6 +66,17 @@ func (h *RewardHandler) List(w http.ResponseWriter, r *http.Request) {
 		kept := rewards[:0]
 		for _, rw := range rewards {
 			if rw.PetAction != model.PetActionGift && rw.PetAction != model.PetActionPlaydate {
+				kept = append(kept, rw)
+			}
+		}
+		rewards = kept
+	}
+	// New pet rules: food comes from chores and there are no gifts or
+	// playdates, so those rewards are hidden.
+	if pet.Rules(r.Context(), h.store).IsNew() {
+		kept := rewards[:0]
+		for _, rw := range rewards {
+			if rw.PetAction != model.PetActionFeed && rw.PetAction != model.PetActionGift && rw.PetAction != model.PetActionPlaydate {
 				kept = append(kept, rw)
 			}
 		}
@@ -295,6 +307,11 @@ func (h *RewardHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 		}
 		if msg != "" {
 			writeError(w, http.StatusUnprocessableEntity, msg)
+			return
+		}
+		// New rules: a treat or play costs joy, not points.
+		if h.pets.joyCare(r.Context(), petReward) {
+			h.pets.spendJoyCare(w, r, user, petReward)
 			return
 		}
 	}

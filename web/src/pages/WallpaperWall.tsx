@@ -113,7 +113,7 @@ export function WallpaperWall({ wallpapers, calendar, people, badges = [], now, 
             <section className={styles.summary} aria-labelledby="wall-summary">
               <h2 id="wall-summary" className={styles.label}>{t('wall.summaryTitle')}</h2>
               <p className={styles.summaryText} data-testid="wall-summary">{ai.summary}</p>
-              <RegenerateSummary day={ai.day} onChange={setAi} />
+              <RegenerateSummary wall={ai} onChange={setAi} />
             </section>
           )}
           {events && <TodayEvents view={events} now={now} />}

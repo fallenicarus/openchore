@@ -160,6 +160,9 @@ func (h *WallAIHandler) snapshot(ctx context.Context, now time.Time) model.WallA
 	out := model.WallAI{Day: day, RevealOpen: open, RevealMode: mode, OpensAt: opensAt}
 	out.NewPerDay = h.dailyLimit(ctx, settingWallNewPerDay, defaultKidNewPerDay)
 	out.NewLeft = max(0, out.NewPerDay-h.dayCount(ctx, settingWallNewCount, day))
+	out.RewritesPerDay = h.dailyLimit(ctx, settingWallRewrites, defaultRewritesPerDay)
+	out.RewritesLeft = h.rewritesLeft(ctx, day)
+	out.AIConfigured = h.ai.AI() != nil && h.on(ctx, settingWallSummary)
 	if h.on(ctx, settingWallSummary) {
 		if row, ok, _ := h.store.GetWallDaily(ctx, wallKindSummary, "", day); ok {
 			out.Summary = row.Payload
@@ -748,7 +751,7 @@ func (h *WallAIHandler) refundNew(ctx context.Context, day string) {
 	h.refund(ctx, settingWallNewCount, day)
 }
 
-// ---- Regenerate (parents) ----
+// ---- Regenerate (the wall) ----
 
 func (h *WallAIHandler) rewritesLeft(ctx context.Context, day string) int {
 	limit := h.dailyLimit(ctx, settingWallRewrites, defaultRewritesPerDay)
@@ -756,7 +759,9 @@ func (h *WallAIHandler) rewritesLeft(ctx context.Context, day string) int {
 }
 
 // RegenerateSummary rewrites today's wall note only (not the coach notes,
-// word or joke). Parents only, and limited per day by a household setting.
+// word or joke). The wall runs signed out, so anyone at it may ask, within a
+// per-day household limit; a parent's unlimited rewrite is Write now in
+// Manage. The admin route uses the same limit.
 func (h *WallAIHandler) RegenerateSummary(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), wallRunTimeout)
 	defer cancel()

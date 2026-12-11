@@ -5,8 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { api, APIError } from '../../api';
-import type { WallAI, WallAIStatus } from '../../types';
-import { useAuth } from '../../AuthContext';
+import type { WallAI } from '../../types';
 import { funIndex, funList, hasAnswer, lockOf, regenState, showNewOne, stepFun, timeLabel } from './WallFun.data';
 import styles from './WallFun.module.css';
 
@@ -139,26 +138,23 @@ export function FunCard({ wall, onChange, tone, className, isolate, asParent }: 
 }
 
 /**
- * Regenerate under the wall note: only for a signed-in parent, and only while
- * AI is set up and the household allows rewrites (Manage → Settings → Wall AI).
- * Rewrites the note alone; the word and joke stay.
+ * Regenerate under the wall note. The wall runs signed out, so anyone at it may
+ * rewrite the note while AI is set up and the household's daily limit
+ * (Manage → Settings → Wall AI) has some left. Rewrites the note alone; the
+ * word and joke stay.
  */
-export function RegenerateSummary({ day, onChange, className }: { day?: string; onChange: (next: WallAI) => void; className?: string }) {
+export function RegenerateSummary({ wall, onChange, className }: { wall: WallAI; onChange: (next: WallAI) => void; className?: string }) {
   const { t } = useTranslation();
-  const { user } = useAuth();
-  const isParent = user?.role === 'admin';
-  const [status, setStatus] = useState<WallAIStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [usedUp, setUsedUp] = useState(false);
+  useEffect(() => { setUsedUp(false); setError(''); }, [wall.day]); // a new family day brings a fresh count
 
-  useEffect(() => {
-    if (!isParent) { setStatus(null); return; }
-    let alive = true;
-    api.wallAI.status().then((s) => { if (alive) setStatus(s); }).catch(() => {});
-    return () => { alive = false; };
-  }, [isParent, day]); // a new family day brings a fresh count
-
-  const state = isParent ? regenState(status) : { show: false as const };
+  const state = regenState({
+    ai_configured: !!wall.ai_configured,
+    summary_rewrites_per_day: wall.summary_rewrites_per_day ?? 0,
+    summary_rewrites_left: usedUp ? 0 : (wall.summary_rewrites_left ?? 0),
+  });
   if (!state.show) return null;
   const left = state.left;
 
@@ -168,11 +164,11 @@ export function RegenerateSummary({ day, onChange, className }: { day?: string; 
     setError('');
     try {
       const r = await api.wallAI.regenerateSummary();
+      setUsedUp(false);
       onChange(r.wall);
-      setStatus((s) => (s ? { ...s, summary_rewrites_left: r.rewrites_left } : s));
     } catch (err) {
       if (err instanceof APIError && err.status === 429) {
-        setStatus((s) => (s ? { ...s, summary_rewrites_left: 0 } : s));
+        setUsedUp(true);
         setError(t('wall.regenerateNone'));
       } else {
         setError(err instanceof APIError && err.message ? err.message : t('wall.regenerateFailed'));

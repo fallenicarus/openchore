@@ -112,6 +112,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		// "New one" is limited per day when no parent asks.
 		r.Get("/wall-ai", wallAI.Get)
 		r.Post("/wall-ai/new", wallAI.NewOne)
+		r.Post("/wall-ai/summary/regenerate", wallAI.RegenerateSummary)
 
 		// Sign-in: tap a profile (PIN when set) or continue with an OIDC provider
 		r.Post("/auth/login", authH.Login)

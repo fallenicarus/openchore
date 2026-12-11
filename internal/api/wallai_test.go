@@ -486,3 +486,38 @@ func TestWallAI_RefundSurvivesACancelledRequest(t *testing.T) {
 		t.Fatalf("a cancelled request kept its slot: %v left, want 1", left)
 	}
 }
+
+// The wall runs signed out: anyone at it may regenerate the note, within the
+// household's daily limit, and GET /wall-ai says how many are left.
+func TestWallAI_RegenerateFromTheSignedOutWall(t *testing.T) {
+	env, f, kid := wallEnv(t, true)
+	env.setSetting(t, "wallai_word", "false")
+	env.setSetting(t, "wallai_fun", "off")
+	f.set(fmt.Sprintf(`{"summary":"One.","coach":{"%d":"Note"}}`, kid), 200)
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/write", nil, adminHeaders(), http.StatusOK)
+	env.setSetting(t, "wallai_summary_rewrites_per_day", "2")
+
+	w := getWall(t, env)
+	if !w.AIConfigured || w.RewritesPerDay != 2 || w.RewritesLeft != 2 {
+		t.Fatalf("wall before = ai %v, %d per day, %d left", w.AIConfigured, w.RewritesPerDay, w.RewritesLeft)
+	}
+	f.set(`{"summary":"Two.","coach":{}}`, 200)
+	var res model.WallRegenerateResult
+	decodeBody(t, env.expectStatus(t, "POST", "/api/wall-ai/summary/regenerate", nil, nil, http.StatusOK), &res)
+	if res.Wall.Summary != "Two." || res.RewritesLeft != 1 || res.Wall.RewritesLeft != 1 {
+		t.Fatalf("regenerate = %q, %d left (wall says %d)", res.Wall.Summary, res.RewritesLeft, res.Wall.RewritesLeft)
+	}
+	// The wall and the admin route share one count.
+	env.expectStatus(t, "POST", "/api/admin/wall-ai/summary/regenerate", nil, adminHeaders(), http.StatusOK)
+	env.expectStatus(t, "POST", "/api/wall-ai/summary/regenerate", nil, nil, http.StatusTooManyRequests)
+	if w := getWall(t, env); w.RewritesLeft != 0 {
+		t.Fatalf("left after the limit = %d", w.RewritesLeft)
+	}
+
+	// No AI: the wall says so and the button refuses without using a slot.
+	off, _, _ := wallEnv(t, false)
+	if w := getWall(t, off); w.AIConfigured {
+		t.Fatal("wall says AI is set up when it isn't")
+	}
+	off.expectStatus(t, "POST", "/api/wall-ai/summary/regenerate", nil, nil, http.StatusBadRequest)
+}

@@ -1377,6 +1377,14 @@ type WallAI struct {
 	// of it today. Parents have no limit.
 	NewPerDay int `json:"new_per_day"`
 	NewLeft   int `json:"new_left"`
+	// RewritesPerDay is the household's daily limit on the wall's
+	// Regenerate for the note (0: hidden), RewritesLeft what is left of it
+	// today, and AIConfigured whether the note can be rewritten at all (AI set
+	// up and the note switched on). The wall runs signed out, so anyone at it
+	// may use the button within the limit.
+	RewritesPerDay int  `json:"summary_rewrites_per_day"`
+	RewritesLeft   int  `json:"summary_rewrites_left"`
+	AIConfigured   bool `json:"ai_configured"`
 	// RevealOpen: answers may be shown now. OpensAt is the time of day
 	// ("15:04") when the rule is "after a time".
 	RevealOpen bool   `json:"reveal_open"`

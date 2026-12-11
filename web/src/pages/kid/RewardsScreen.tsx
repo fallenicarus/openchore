@@ -69,7 +69,7 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
     const saved = commitment?.pool ? commitment.pool.amount_saved : (commitment?.amount_saved ?? 0);
     const funded = committedTo && saved >= target;
     // New pet rules: a treat or play is paid with joy, not points.
-    const joy = rules && pet && isJoyCare(reward, rules) ? joyCareState(pet, rules, reward.pet_action) : null;
+    const joy = rules && pet && isJoyCare(reward, rules) ? joyCareState(pet, rules, reward.pet_action || undefined) : null;
     const canAfford = !shared && (joy ? joy === 'ready' : balance >= reward.effective_cost);
     const outOfStock = reward.stock != null && reward.stock <= 0;
     const redeeming = data.redeemingId === reward.id;

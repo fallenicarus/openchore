@@ -56,7 +56,6 @@ interface ReactingAnimalProps {
 }
 
 export function ReactingAnimal({ pet, reaction, accessory, className, artClassName, rules = null }: ReactingAnimalProps) {
-  const { t } = useTranslation();
   const [active, setActive] = useState<ReactionEvent | null>(null);
 
   useEffect(() => {

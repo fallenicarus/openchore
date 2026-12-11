@@ -311,7 +311,7 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
         {care.map(r => {
           const blocked = r.pet_action === 'play' && !pet.can_play;
           // New rules: a treat or play costs joy, unlocks at enough joy, and waits for a free gift to be picked.
-          const joy = rules && isJoyCare(r, rules) ? joyCareState(pet, rules, r.pet_action) : null;
+          const joy = rules && isJoyCare(r, rules) ? joyCareState(pet, rules, r.pet_action || undefined) : null;
           const short = joy ? joy !== 'ready' : balance < r.effective_cost;
           const joyHint = joy === 'pending' ? t('kid.farm.joyCare.pending')
             : joy === 'sick' ? t('kid.farm.joyCare.sick', { name: pet.name })

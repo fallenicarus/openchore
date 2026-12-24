@@ -188,7 +188,7 @@ func TestDeleteUser(t *testing.T) {
 	ctx := context.Background()
 
 	u := createTestUser(t, s, "Eve", "child")
-	if err := s.DeleteUser(ctx, u.ID); err != nil {
+	if err := s.DeleteUser(ctx, u.ID, 0); err != nil {
 		t.Fatalf("DeleteUser: %v", err)
 	}
 
@@ -2625,14 +2625,14 @@ func TestApproveCompletionWithoutApprover(t *testing.T) {
 		t.Fatalf("CompleteChore: %v", err)
 	}
 
-	if err := s.ApproveCompletionAndCreditPoints(ctx, cc.ID, nil, 5); err != nil {
+	if err := s.ApproveCompletionAndCreditPoints(ctx, cc.ID, nil, 5, 0); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	got, _ := s.GetCompletion(ctx, cc.ID)
 	if got.Status != model.StatusApproved || got.ApprovedBy != nil {
 		t.Errorf("expected approved with no approver, got %+v", got)
 	}
-	if err := s.ApproveCompletionAndCreditPoints(ctx, cc.ID, nil, 5); !errors.Is(err, store.ErrNotPending) {
+	if err := s.ApproveCompletionAndCreditPoints(ctx, cc.ID, nil, 5, 0); !errors.Is(err, store.ErrNotPending) {
 		t.Errorf("expected ErrNotPending on a second approval, got %v", err)
 	}
 }

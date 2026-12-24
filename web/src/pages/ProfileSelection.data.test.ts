@@ -22,6 +22,13 @@ describe('dayFraction', () => {
 });
 
 describe('summarizeDay', () => {
+  it('leaves a rejected chore to do', () => {
+    const rejected = { ...chore('required', true, new Date().toISOString()), completion_status: 'rejected' } as ScheduledChore;
+    const s = summarizeDay([rejected, chore('core', true)]);
+    expect(s.done).toBe(1);
+    expect(s.items[0]).toEqual({ cat: s.items[0].cat, done: false, at: undefined });
+  });
+
   it('counts done chores and orders items Must do, Every day, Bonus', () => {
     const at = new Date(2026, 8, 24, 14, 0).toISOString();
     const s = summarizeDay([

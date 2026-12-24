@@ -272,7 +272,7 @@ attempt is recorded in the delivery log.
 | `chore.expired` | A deadline passes with the chore unfinished |
 | `reward.redeemed` | A reward is redeemed |
 | `daily.complete` | A kid finishes everything non-bonus for the day |
-| `streak.milestone` | A streak milestone is reached |
+| `streak.milestone` | A streak milestone is reached and its bonus paid (`user_id`, `user_name`, `streak_days`, `bonus_points`, `label`, `date`) |
 | `points.decayed` | Daily decay debits a balance (payload reports any points reclaimed from savings goals) |
 | `chore.missed` | A chore ends the day unfinished |
 | `chore.fcfs_completed` | A first-come-first-served chore is claimed |

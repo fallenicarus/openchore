@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { DayProgress, Greeting, catFromCategory, salutationFor, type DayProgressItem } from '../../design';
 import type { ScheduledChore, TodayLayout, User } from '../../types';
 import { gates, isDone, type ChoreView } from './choreView';
+import { isChoreDone } from '../../choreRules';
 import { GoalNudge } from './GoalCard';
 import { CAT_ORDER, ChoreGroups, Notice, OwnTaskEntry, PausedNotice, StreakBar } from './parts';
 import { ChoreTiles } from './ChoreTiles';
@@ -70,7 +71,7 @@ export function TodayScreen({
   let earned = 0;
   let pending = 0;
   for (const c of chores) {
-    if (!c.completed) continue;
+    if (!isChoreDone(c)) continue;
     if (c.category === 'core' && !requiredDone) pending += c.points_value || 0;
     else earned += c.points_value || 0;
   }

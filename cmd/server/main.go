@@ -72,6 +72,8 @@ func main() {
 	go expiryChecker.Start(context.Background())
 	decayChecker := webhook.NewDecayChecker(s, dispatcher)
 	go decayChecker.Start(context.Background())
+	// Recounts streaks after midnight, so a missed day ends them.
+	go webhook.NewStreakChecker(s, dispatcher).Start(context.Background())
 	petChecker := webhook.NewPetChecker(s)
 	petChecker.OnDeath = api.RemovePetFiles     // a buried animal's pictures go with it
 	petChecker.RemoveImage = api.RemovePetImage // expired free joy pictures

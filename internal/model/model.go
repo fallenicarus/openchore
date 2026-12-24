@@ -331,6 +331,10 @@ type ChoreCompletion struct {
 	// re-check a chore without losing the approved state. Reader queries
 	// exposing "is this done?" must treat non-nil UncompletedAt as not done.
 	UncompletedAt *time.Time `json:"uncompleted_at,omitempty"`
+	// LateTick marks a chore first ticked after its due time that day. It is
+	// kept through un-ticking, re-ticking and approval, so the late rule
+	// (ExpiryNoPoints, ExpiryPenalty) keeps applying.
+	LateTick bool `json:"-"`
 }
 
 // --- Points & Rewards ---
@@ -857,6 +861,16 @@ type StreakReward struct {
 	StreakDays  int    `json:"streak_days"`
 	BonusPoints int    `json:"bonus_points"`
 	Label       string `json:"label"`
+	// CreatedOn is the day the milestone was added. Runs that had already
+	// passed it by then aren't paid for it.
+	CreatedOn string `json:"-"`
+}
+
+// StreakBonus is a streak milestone that was just paid.
+type StreakBonus struct {
+	UserID int64
+	Reward StreakReward
+	Date   string // the day the milestone was reached
 }
 
 // --- Decay ---
@@ -978,6 +992,23 @@ type ScheduledChore struct {
 	CompletedBySibling bool       `json:"completed_by_sibling,omitempty"`
 	TTSAudioURL        string     `json:"tts_audio_url,omitempty"`
 	Date               string     `json:"date"`
+}
+
+// IsDone reports whether the chore counts as done for its day: ticked
+// (approved or waiting for a grown-up), excused, or a first-come chore a
+// sibling took. A rejected try doesn't count.
+func (c ScheduledChore) IsDone() bool {
+	if c.CompletedBySibling {
+		return true
+	}
+	return c.Completed && (c.CompletionStatus == nil || *c.CompletionStatus != StatusRejected)
+}
+
+// IsSignedOff reports whether the chore is done with nothing left for a
+// grown-up to check: approved or excused.
+func (c ScheduledChore) IsSignedOff() bool {
+	return c.Completed && c.CompletionStatus != nil &&
+		(*c.CompletionStatus == StatusApproved || *c.CompletionStatus == StatusExcused)
 }
 
 // PossiblePoints is the most a person can earn from their scheduled chores

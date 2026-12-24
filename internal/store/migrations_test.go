@@ -504,3 +504,50 @@ func TestMigration041PetNewRules(t *testing.T) {
 		t.Fatalf("up again: %v", err)
 	}
 }
+
+// 042 marks earlier late ticks, links redemptions to the goal that paid for
+// them and dates the streak bonuses; down takes all of it away again.
+func TestMigration042PointsStreakFixes(t *testing.T) {
+	m, db := migrator(t)
+	if err := m.Migrate(41); err != nil {
+		t.Fatalf("migrate to 41: %v", err)
+	}
+	mustExec(t, db, `INSERT INTO users (id, name, role) VALUES (1, 'Mia', 'child')`)
+	mustExec(t, db, `INSERT INTO chores (id, title, category, created_by) VALUES (1, 'Bed', 'core', 1)`)
+	mustExec(t, db, `INSERT INTO chore_schedules (id, chore_id, assigned_to, day_of_week, due_by, expiry_penalty) VALUES (1, 1, 1, 1, '00:00', 'no_points'), (2, 1, 1, 1, NULL, 'none')`)
+	// 1 charged a penalty, 2 late and unpaid, 3 paid, 4 no due time.
+	mustExec(t, db, `INSERT INTO chore_completions (id, chore_schedule_id, completed_by, status, completion_date, completed_at) VALUES
+		(1, 1, 1, 'approved', '2026-12-01', '2026-12-02 12:00:00'),
+		(2, 1, 1, 'approved', date('2026-12-03 12:00:00', 'localtime'), '2026-12-03 12:00:00'),
+		(3, 1, 1, 'approved', date('2026-12-04 12:00:00', 'localtime'), '2026-12-04 12:00:00'),
+		(4, 2, 1, 'approved', date('2026-12-05 12:00:00', 'localtime'), '2026-12-05 12:00:00')`)
+	mustExec(t, db, `INSERT INTO rewards (id, name, cost, created_by) VALUES (1, 'Film', 20, 1)`)
+	mustExec(t, db, `INSERT INTO reward_commitments (id, user_id, reward_id, target_cost, status) VALUES (7, 1, 1, 20, 'redeemed')`)
+	mustExec(t, db, `INSERT INTO reward_redemptions (id, reward_id, user_id, points_spent) VALUES (1, 1, 1, 20), (2, 1, 1, 20)`)
+	mustExec(t, db, `INSERT INTO point_transactions (id, user_id, amount, reason, reference_id, note) VALUES
+		(1, 1, -5, 'expiry_penalty', 1, ''),
+		(2, 1, 10, 'chore_complete', 3, ''),
+		(3, 1, 20, 'goal_break', 7, 'redeemed via commitment'),
+		(4, 1, -20, 'reward_redeem', 1, ''),
+		(5, 1, -20, 'reward_redeem', 2, '')`)
+	if err := m.Migrate(42); err != nil {
+		t.Fatalf("migrate to 42: %v", err)
+	}
+	var late, goals, from string
+	db.QueryRow(`SELECT group_concat(late_tick, '') FROM (SELECT late_tick FROM chore_completions ORDER BY id)`).Scan(&late)
+	db.QueryRow(`SELECT group_concat(COALESCE(commitment_id, '-'), ',') FROM (SELECT commitment_id FROM reward_redemptions ORDER BY id)`).Scan(&goals)
+	db.QueryRow(`SELECT value FROM app_settings WHERE key = 'streak_bonus_from'`).Scan(&from)
+	if late != "1100" || goals != "7,-" || len(from) != 10 {
+		t.Fatalf("late %q goals %q from %q", late, goals, from)
+	}
+	if err := m.Migrate(41); err != nil {
+		t.Fatalf("down to 41: %v", err)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT (SELECT COUNT(*) FROM chore_completions) + (SELECT COUNT(*) FROM reward_redemptions) + (SELECT COUNT(*) FROM point_transactions)`).Scan(&n); err != nil || n != 11 {
+		t.Fatalf("down lost rows: %d %v", n, err)
+	}
+	if err := m.Migrate(42); err != nil {
+		t.Fatalf("up again: %v", err)
+	}
+}

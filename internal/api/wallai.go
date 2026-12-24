@@ -488,7 +488,7 @@ func (h *WallAIHandler) buildInput(ctx context.Context, now time.Time) (llm.Wall
 				continue
 			}
 			p.Total++
-			if c.Completed {
+			if c.IsDone() {
 				p.Done++
 			}
 		}

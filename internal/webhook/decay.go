@@ -111,7 +111,7 @@ func (pdc *PointsDecayChecker) check(ctx context.Context) {
 				continue
 			}
 			nonBonusCount++
-			if !c.Completed {
+			if !c.IsDone() {
 				missedTitles = append(missedTitles, c.Title)
 			}
 		}

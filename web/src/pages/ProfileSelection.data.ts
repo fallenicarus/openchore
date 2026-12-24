@@ -3,6 +3,7 @@
 // session: /users, /users/{id}/chores and /users/{id}/points.
 import { useCallback, useEffect, useState } from 'react';
 import { fetchPublicUserData } from '../api';
+import { isChoreDone } from '../choreRules';
 import { CATS, catFromCategory, type DayProgressItem } from '../design';
 import type { PointsData, ScheduledChore, User } from '../types';
 import { localDateStr } from '../utils';
@@ -30,12 +31,13 @@ export interface PersonToday {
 export function summarizeDay(chores: ScheduledChore[], balance: number | null = null): PersonToday {
   const rank = (x: DayProgressItem) => CATS.indexOf(x.cat);
   const items = chores.map((c): DayProgressItem => {
+    const done = isChoreDone(c);
     let at: number | undefined;
-    if (c.completed && c.completed_at) {
+    if (done && c.completed_at) {
       const when = new Date(c.completed_at);
       if (!Number.isNaN(when.getTime())) at = dayFraction(when);
     }
-    return { cat: catFromCategory(c.category), done: c.completed, at };
+    return { cat: catFromCategory(c.category), done, at };
   }).sort((a, b) => rank(a) - rank(b));
   const done = items.filter((x) => x.done).length;
   return { items, done, total: items.length, balance };

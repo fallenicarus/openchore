@@ -17,6 +17,7 @@ How it fits together:
 - A schedule assigns a chore to ONE person on a pattern: a weekday, every N days from a start date, or one specific date. A chore done by two kids on weekdays is 10 schedules (2 people x 5 days). Use assign_chore to create them in one step, and household_overview to see them grouped into plain language ("Zoe: Mon-Fri").
 - Optional schedule timing: available_at (HH:MM, can't be ticked off before), due_by (HH:MM deadline) with expiry_penalty: "block" (can't be done late), "no_points" (late earns nothing), or "penalty" (late costs expiry_penalty_value points). start_date / end_date limit when a schedule applies.
 - Categories (labels the family sees in the app): "required" = Must do; "core" = Every day; "bonus" = Bonus; "optional" = Optional. Core points are held until that day's Must-do chores are done. Bonus points are only paid once all Must-do and Every-day chores for the day are done. Optional chores never count toward the day (no streak, penalty or gate) and pay any points straight away; kids can add their own optional chores (always 0 points). missed_penalty_value is deducted when a chore ends the day undone.
+- Holidays (list_holidays, create_holiday): between two dates, weekdays use Saturday's or Sunday's weekly chores, by default without penalties. Not the same as pausing a person, which hides all their chores.
 - Triggers assign a chore on demand, e.g. Home Assistant calling the trigger URL when the dryer finishes. assignment_type "individual" goes to the trigger's default person; "fcfs" (first come, first served) offers it to every kid and the first to finish earns the points. Triggered chores are for today only.
 - Chores needing approval or a photo wait in list_pending_approvals until a parent approves or rejects them.
 - Farm pets (optional, off unless turned on): each person can adopt one farm animal; all live on one shared farm everyone can see. Finished chore days heal it; missed Must-do/Every-day chores make it sick and send it into hiding until that day's chores are done. Points buy food, treats, play and accessories through rewards with a pet_action; health can't be bought.
@@ -114,6 +115,41 @@ func allTools() []*Tool {
 	add(endpoint{name: "list_schedules", title: "List a chore's schedules", readOnly: true,
 		desc:   "Raw schedule rows for a chore (one per person per weekday). household_overview shows the same thing grouped.",
 		method: http.MethodGet, path: "/chores/{chore_id}/schedules", props: map[string]any{"chore_id": integer("Chore id.")}})
+	add(endpoint{name: "list_holidays", title: "List holidays", readOnly: true,
+		desc:   "Holidays that are running or still to come. On Monday to Friday inside one, the people it covers get the chosen weekend day's chores instead of the weekday's own.",
+		method: http.MethodGet, path: "/holidays"})
+	add(endpoint{name: "create_holiday", title: "Add a holiday",
+		desc: "Start holiday mode for a range of days: weekdays use Saturday's (or Sunday's) weekly chores. " +
+			"One-off and every-N-days chores stay on their own dates. To hide all chores instead, use pause_person.",
+		method: http.MethodPost, path: "/holidays", required: []string{"start_date", "end_date"},
+		props: map[string]any{
+			"name":           str("What it's called, e.g. Summer break."),
+			"start_date":     str("First day, YYYY-MM-DD. Today or later."),
+			"end_date":       str("Last day, YYYY-MM-DD."),
+			"use_day":        enum("Which day's chores the weekdays use (default saturday).", "saturday", "sunday"),
+			"no_penalties":   boolean("Missed or late chores cost nothing and don't break streaks (default true)."),
+			"everyone":       boolean("Applies to the whole family (default true when user_ids isn't given)."),
+			"user_ids":       ids("Only these people."),
+			"skip_chore_ids": ids("Weekend-only chores that shouldn't repeat on the weekdays."),
+		}})
+	add(endpoint{name: "update_holiday", title: "Edit a holiday",
+		desc: "Change a holiday that isn't over. Omitted fields are kept. Finished days stay as they were, " +
+			"so the holiday can come back with a new id.",
+		method: http.MethodPut, path: "/holidays/{id}",
+		props: map[string]any{
+			"id":             integer("Holiday id."),
+			"name":           str("What it's called, e.g. Summer break."),
+			"start_date":     str("First day, YYYY-MM-DD. Today or later."),
+			"end_date":       str("Last day, YYYY-MM-DD."),
+			"use_day":        enum("Which day's chores the weekdays use (default saturday).", "saturday", "sunday"),
+			"no_penalties":   boolean("Missed or late chores cost nothing and don't break streaks (default true)."),
+			"everyone":       boolean("Applies to the whole family (default true when user_ids isn't given)."),
+			"user_ids":       ids("Only these people."),
+			"skip_chore_ids": ids("Weekend-only chores that shouldn't repeat on the weekdays."),
+		}})
+	add(endpoint{name: "end_holiday", title: "End a holiday",
+		desc:   "Remove a holiday still to come, or end a running one: normal chores are back from today, finished days stay as they were.",
+		method: http.MethodDelete, path: "/holidays/{id}", props: map[string]any{"id": integer("Holiday id.")}})
 	add(endpoint{name: "update_schedule", title: "Edit a schedule",
 		desc: "Change one schedule's timing or scoring in place. Omitted fields are kept; null clears. " +
 			"The person and days can't change here: use unassign_chore then assign_chore.",

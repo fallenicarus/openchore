@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DayProgress, Greeting, catFromCategory, salutationFor, type DayProgressItem } from '../../design';
+import { DayProgress, Greeting, Icon, catFromCategory, salutationFor, type DayProgressItem } from '../../design';
 import type { ScheduledChore, TodayLayout, User } from '../../types';
 import { gates, isDone, type ChoreView } from './choreView';
 import { isChoreDone } from '../../choreRules';
@@ -78,12 +78,14 @@ export function TodayScreen({
 
   const commitments = data.points?.active_commitments ?? [];
   const loading = data.chores == null;
+  const holiday = user.paused ? undefined : chores[0]?.holiday;
 
   return (
     <div className={s.today} data-layout={layout}>
       <section className={s.todayHero} aria-label={t('kid.today.overview')}>
         {topBar}
         <Greeting salutation={t(`design.greeting.${salutationFor(now)}`)} name={firstName} />
+        {holiday && <p className={s.holiday}><Icon name="cal" /> {t('kid.holiday', { name: holiday })}</p>}
         {!user.paused && items.length > 0 && (
           <div role="group" aria-label={t('design.progress.label', { done, total: items.length })} className={s.progress}>
             <DayProgress items={items} now={dayFraction(now)} />

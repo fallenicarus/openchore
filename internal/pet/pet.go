@@ -187,11 +187,15 @@ func Describe(p *model.Pet, yesterday string, todayDone bool) {
 func IsDone(c model.ScheduledChore) bool { return c.IsDone() }
 
 // Summarize turns a day's chores into a DayResult (Paused left false).
+// A no-penalty holiday with something missed is like a day without chores.
 func Summarize(chores []model.ScheduledChore) DayResult {
 	var d DayResult
 	for _, c := range chores {
 		if !model.CountsTowardDay(c.Category) {
 			continue
+		}
+		if c.NoPenalties && !IsDone(c) {
+			return DayResult{}
 		}
 		d.Counted++
 		if !IsDone(c) {

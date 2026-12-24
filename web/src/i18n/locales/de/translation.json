@@ -1758,7 +1758,8 @@
     },
     "calendar": {
       "title": "Mein Kalender"
-    }
+    },
+    "holiday": "Ferien: {{name}}"
   },
   "linkedAccounts": {
     "confirmSignOutEverywhere": "Dieses Profil auf allen Geräten abmelden, auch auf diesem?",
@@ -1919,7 +1920,8 @@
     "nothingPlanned": "Nichts geplant",
     "more": "+{{count}} weitere",
     "calendarStale": "Kalender evtl. nicht aktuell",
-    "until": "Bis {{time}}"
+    "until": "Bis {{time}}",
+    "holiday": "Ferien"
   },
   "behaviours": {
     "title": "Verhalten",

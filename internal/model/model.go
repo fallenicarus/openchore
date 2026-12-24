@@ -992,6 +992,33 @@ type ScheduledChore struct {
 	CompletedBySibling bool       `json:"completed_by_sibling,omitempty"`
 	TTSAudioURL        string     `json:"tts_audio_url,omitempty"`
 	Date               string     `json:"date"`
+	// Holiday is the name of the holiday this day is in for this person.
+	Holiday string `json:"holiday,omitempty"`
+	// NoPenalties: missing the chore that day costs nothing and doesn't
+	// break a streak (the holiday's "No penalties" switch).
+	NoPenalties bool `json:"no_penalties,omitempty"`
+}
+
+// The weekend day whose weekly chores a holiday's weekdays use.
+const (
+	HolidaySaturday = "saturday"
+	HolidaySunday   = "sunday"
+)
+
+// Holiday replaces Monday-to-Friday weekly chores with a weekend day's, from
+// StartDate to EndDate inclusive.
+type Holiday struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	StartDate string `json:"start_date"`
+	EndDate   string `json:"end_date"`
+	UseDay    string `json:"use_day"`
+	// NoPenalties covers every day of the holiday, weekends included.
+	NoPenalties bool    `json:"no_penalties"`
+	Everyone    bool    `json:"everyone"`
+	UserIDs     []int64 `json:"user_ids"` // when not Everyone
+	// SkipChoreIDs are weekend-only chores that don't repeat on weekdays.
+	SkipChoreIDs []int64 `json:"skip_chore_ids"`
 }
 
 // IsDone reports whether the chore counts as done for its day: ticked

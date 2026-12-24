@@ -1,5 +1,5 @@
 import type {
-  CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, PetNewRules, PetJoyPick, PetFreeItem, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallRegenerateResult, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
+  Holiday, HolidayInput, CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, PetNewRules, PetJoyPick, PetFreeItem, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallRegenerateResult, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
 
 const API_BASE = '/api';
 
@@ -454,6 +454,14 @@ export const api = {
       fetchWithAuth<BehaviourGoal>(`/users/${userId}/behaviour-goal`, { method: 'PUT', body: JSON.stringify(change) }),
     /** Was today's bonus paid, and is the person now under target? */
     bonusStatus: (userId: number) => fetchWithAuth<BonusStatus>(`/users/${userId}/bonus-status`),
+  },
+  holidays: {
+    /** Running and still to come (parents). */
+    list: () => fetchWithAuth<Holiday[]>('/holidays'),
+    create: (data: HolidayInput) => fetchWithAuth<Holiday>('/holidays', { method: 'POST', body: JSON.stringify(data) }),
+    /** One that has begun can come back with a new id: finished days keep the old one. */
+    update: (id: number, data: HolidayInput) => fetchWithAuth<Holiday>(`/holidays/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    end: (id: number) => fetchWithAuth(`/holidays/${id}`, { method: 'DELETE' }),
   },
   wallPrefs: {
     mine: () => fetchWithAuth<WallPrefs>('/me/wall-prefs'),

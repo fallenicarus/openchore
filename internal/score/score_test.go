@@ -142,3 +142,14 @@ func TestSummarizeDay_SiblingFCFSIsNotBonus(t *testing.T) {
 		t.Errorf("Bonus = %d, want 1 (only the first-come chore this person did)", d.Bonus)
 	}
 }
+
+// Missed on a no-penalty holiday: left out, like an excused chore.
+func TestSummarizeDayNoPenalties(t *testing.T) {
+	missed := model.ScheduledChore{Category: model.CategoryCore, PointsValue: 5, NoPenalties: true}
+	done := missed
+	done.Completed = true
+	d := SummarizeDay("2026-06-01", []model.ScheduledChore{missed, done}, true)
+	if d.Assigned != 1 || d.Done != 1 || d.AssignedPoints != 5 {
+		t.Errorf("got %+v", d)
+	}
+}

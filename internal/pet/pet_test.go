@@ -240,3 +240,15 @@ func TestSickDaysAndDeath(t *testing.T) {
 		t.Fatalf("healed today still warns: %+v days left %d", p, DaysLeft(p, 3))
 	}
 }
+
+// A no-penalty holiday with something missed counts as a day without chores.
+func TestNoPenaltyDay(t *testing.T) {
+	missed := model.ScheduledChore{Category: model.CategoryCore, NoPenalties: true}
+	done := model.ScheduledChore{Category: model.CategoryRequired, NoPenalties: true, Completed: true}
+	if d := Summarize([]model.ScheduledChore{done, missed}); d != (DayResult{}) {
+		t.Errorf("missed: %+v", d)
+	}
+	if d := Summarize([]model.ScheduledChore{done}); d.Counted != 1 || d.Missed != 0 {
+		t.Errorf("done: %+v", d)
+	}
+}

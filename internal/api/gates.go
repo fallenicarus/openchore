@@ -36,9 +36,17 @@ func (h *ChoreHandler) gateOpen(ctx context.Context, category string, userID int
 // pointsDue is what an approved completion earns, and the penalty for doing
 // it late. Used for a first tick, a re-tick, an approval and a gate that
 // opens, so they can't disagree. Late means ticked after the due time,
-// whenever a parent approves it.
+// whenever a parent approves it. A no-penalty holiday drops the late rule.
 func (h *ChoreHandler) pointsDue(ctx context.Context, schedule *model.ChoreSchedule, chore *model.Chore, cc *model.ChoreCompletion) (pts, penalty int) {
-	if cc.LateTick {
+	late := cc.LateTick
+	if late {
+		waived, err := h.store.PenaltiesWaived(ctx, schedule.AssignedTo, cc.CompletionDate)
+		if err != nil {
+			log.Printf("error reading holidays for user %d: %v", schedule.AssignedTo, err)
+		}
+		late = !waived
+	}
+	if late {
 		switch schedule.ExpiryPenalty {
 		case model.ExpiryNoPoints:
 			return 0, 0

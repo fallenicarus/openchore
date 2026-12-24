@@ -32,6 +32,9 @@ func SummarizeDay(date string, chores []model.ScheduledChore, finished bool) mod
 			continue // excused: out of both sides
 		}
 		done := c.Completed && status != model.StatusRejected
+		if !done && c.NoPenalties {
+			continue // missed on a no-penalty holiday: out of both sides
+		}
 		own := c.AssignmentType == "" || c.AssignmentType == model.AssignmentIndividual
 		switch {
 		case model.CountsTowardDay(c.Category) && own:

@@ -146,6 +146,7 @@ export function WallpaperWall({ wallpapers, calendar, people, badges = [], now, 
                     {shapesFor(p.chores).map((s) => <CategoryMark key={s.key} cat={s.cat} done={s.done} className={styles.mark} />)}
                   </span>
                   <span className={styles.count}>
+                    {p.chores[0]?.holiday && `${t('wall.holiday')} · `}
                     {p.total === 0 ? t('wall.nothingToday') : p.completed === p.total ? t('wall.allDone') : t('wall.count', { done: p.completed, total: p.total })}
                   </span>
                   {shownBadges.length > 0 && (() => {

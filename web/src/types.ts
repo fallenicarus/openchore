@@ -711,7 +711,26 @@ export interface ScheduledChore {
   completed_by_name?: string;
   completed_by_sibling?: boolean;
   tts_audio_url?: string;
+  /** Name of the holiday this day is in for this person. */
+  holiday?: string;
+  /** Missing it that day costs nothing (the holiday's "No penalties"). */
+  no_penalties?: boolean;
 }
+
+/** Weekdays from start to end use a weekend day's chores (Settings → Holidays). */
+export interface Holiday {
+  id: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  use_day: 'saturday' | 'sunday';
+  no_penalties: boolean;
+  everyone: boolean;
+  user_ids: number[];
+  /** Weekend-only chores that don't repeat on the weekdays. */
+  skip_chore_ids: number[];
+}
+export type HolidayInput = Omit<Holiday, 'id'>;
 
 // Shape of rows returned by GET /api/completions/pending. Exposed as a typed
 // surface (the admin UI cares about assigned_user_id to attribute pending

@@ -164,6 +164,8 @@ Requires an authenticated caller with the `admin` role.
 | `GET` `POST` | `/api/chores/{id}/schedules` | List / create schedules |
 | `DELETE` | `/api/chores/{id}/schedules/{scheduleID}` | Delete a schedule (and its completion history) |
 | `PUT` | `/api/schedules/{scheduleID}` | Edit a schedule's `available_at`, `due_by`, `expiry_penalty`, `expiry_penalty_value`, `points_multiplier`, `start_date` or `end_date`. Omitted fields are kept and `null` clears. The assignee and days can't change; set `end_date` and create a new schedule to keep history |
+| `GET` `POST` | `/api/holidays` | List holidays that aren't over / add one: `start_date`, `end_date` (today or later), `name`, `use_day` (`saturday` or `sunday`), `no_penalties` (default true), `everyone` or `user_ids`, `skip_chore_ids` (weekend-only chores that don't repeat on weekdays). Monday to Friday in it use that weekend day's weekly chores. 409 if someone would be in two holidays at once |
+| `PUT` `DELETE` | `/api/holidays/{id}` | Edit (omitted fields are kept) / end a holiday. Finished days keep the holiday they had, so editing one that has begun returns it with a new `id` |
 | `POST` | `/api/schedules/{scheduleID}/excuse` | Excuse a chore and waive its penalty |
 
 ### Approvals

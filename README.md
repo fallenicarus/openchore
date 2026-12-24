@@ -243,6 +243,9 @@ or a different animal. See [Farm pets](docs/pets.md) for the details.
   unfinished.
 - **Savings goals.** Kids can put points aside for a big reward, alone or
   pooled with siblings.
+- **Holidays.** For a range of days, weekdays use Saturday's or Sunday's
+  chores, for everyone or some of the family. By default missed chores then cost
+  nothing and don't break streaks. Manage → Settings → Holidays.
 - **Vacation mode.** Pause a kid's chores when they're sick or away, without
   touching the schedule.
 - **Personal links.** `/u/emma` opens one person's chores, for a bookmark or
@@ -328,7 +331,7 @@ colour.
 - Family and first-come chores
 - Quick-assign for one-off jobs
 - Optional chores and kids' own tasks
-- Vacation mode
+- Vacation mode and holidays
 
 </td><td valign="top" width="33%">
 

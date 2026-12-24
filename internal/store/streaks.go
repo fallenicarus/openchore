@@ -23,7 +23,8 @@ const (
 )
 
 // streakRun is the run of complete days that leads up to today. Days with no
-// Must do or Every day chore are skipped: they neither count nor break it.
+// Must do or Every day chore, and no-penalty holidays with something missed,
+// are skipped: they neither count nor break it.
 type streakRun struct {
 	days []streakDay // oldest first
 	// after is the missed day (or the day before any chore) that bounds the
@@ -43,7 +44,7 @@ type streakDay struct {
 type dayState int
 
 const (
-	dayFree    dayState = iota // nothing due
+	dayFree    dayState = iota // nothing due (or nothing held against them)
 	dayBroken                  // something due wasn't done
 	dayWaiting                 // all done, some still waiting for a parent
 	dayDone                    // all done and signed off
@@ -55,11 +56,16 @@ func (s *Store) streakDayState(ctx context.Context, userID int64, day time.Time)
 		return dayFree, err
 	}
 	state := dayFree
+	waived := false
 	for _, c := range chores {
 		if !model.CountsTowardDay(c.Category) {
 			continue
 		}
 		if !c.IsDone() {
+			if c.NoPenalties {
+				waived = true
+				continue
+			}
 			return dayBroken, nil
 		}
 		if !c.IsSignedOff() {
@@ -67,6 +73,10 @@ func (s *Store) streakDayState(ctx context.Context, userID int64, day time.Time)
 		} else if state == dayFree {
 			state = dayDone
 		}
+	}
+	if waived {
+		// Missed on a no-penalty holiday: neither counts nor breaks.
+		return dayFree, nil
 	}
 	return state, nil
 }

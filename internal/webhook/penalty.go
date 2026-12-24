@@ -65,7 +65,8 @@ func (pc *DecayChecker) check(ctx context.Context) {
 			// completed and has a configured missed-penalty value. Bonus and
 			// optional chores never incur a missed-chore penalty.
 			// Excused chores are also never penalized; a rejected try is
-			// the same as not doing it.
+			// the same as not doing it. On a no-penalty holiday the value
+			// is 0 (see waivePenalties).
 			if model.CountsTowardDay(c.Category) && !c.IsDone() && c.MissedPenaltyValue > 0 {
 				// Check if already penalized to avoid double-dipping
 				alreadyPenalized, err := pc.store.HasMissedChorePenalty(ctx, c.ScheduleID, yesterday)

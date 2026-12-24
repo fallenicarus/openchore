@@ -140,6 +140,8 @@ too.
 "Done" means completed (approved or waiting for a grown-up), excused, or a
 first-come-first-served chore a sibling got to first. A rejected try doesn't
 count. Bonus and Optional chores never count, same as streaks and penalties.
+On a holiday with "No penalties" on, a day with something missed is treated as
+a day without chores, and the "dies tonight" countdown isn't shown.
 
 Mood, shown on the farm:
 

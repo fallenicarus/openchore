@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -513,7 +514,7 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 		return nil, nil
 	}
 
-	query := `
+	const selectSQL = `
 		SELECT
 			cs.id, c.id, c.title, c.description, c.category, c.icon, c.points_value, c.missed_penalty_value, c.estimated_minutes, c.requires_approval, c.requires_photo, c.photo_source, c.auto_complete,
 			cs.assignment_type, cs.available_at, cs.due_by, cs.expiry_penalty, cs.expiry_penalty_value,
@@ -553,11 +554,24 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 			-- start_date): a chore added today was never due yesterday, so it
 			-- can't be missed, penalised or break a streak there.
 			(cs.day_of_week = ? AND cs.specific_date IS NULL AND cs.recurrence_interval IS NULL
-				AND (cs.start_date IS NOT NULL OR date(cs.created_at, 'localtime') <= ?))
+				AND (cs.start_date IS NOT NULL OR date(cs.created_at, 'localtime') <= ?)`
+	const otherSQL = `)
 			OR (cs.specific_date = ? AND cs.recurrence_interval IS NULL)
 			OR (cs.recurrence_interval IS NOT NULL AND cs.recurrence_start IS NOT NULL
 				AND CAST((julianday(?) - julianday(cs.recurrence_start)) AS INTEGER) >= 0
-				AND CAST((julianday(?) - julianday(cs.recurrence_start)) AS INTEGER) % cs.recurrence_interval = 0)
+				AND CAST((julianday(?) - julianday(cs.recurrence_start)) AS INTEGER) % cs.recurrence_interval = 0)`
+	// A weekend-only chore a parent switched off for the holiday.
+	const notSkippedSQL = `
+				AND NOT (EXISTS (SELECT 1 FROM holiday_skipped_chores hs WHERE hs.holiday_id = ? AND hs.chore_id = cs.chore_id)
+					AND NOT EXISTS (SELECT 1 FROM chore_schedules w
+						WHERE w.chore_id = cs.chore_id AND w.assigned_to = cs.assigned_to AND w.day_of_week BETWEEN 1 AND 5
+						  AND w.specific_date IS NULL AND w.recurrence_interval IS NULL
+						  AND (w.end_date IS NULL OR w.end_date >= ?)))`
+	// Ticked that day before a holiday changed which weekly chores are due.
+	const keepTickedSQL = `
+			OR (cs.day_of_week != ? AND cs.specific_date IS NULL AND cs.recurrence_interval IS NULL
+				AND cc.id IS NOT NULL AND cc.status != 'rejected')`
+	const endSQL = `
 		  )
 		  AND (cs.start_date IS NULL OR cs.start_date <= ?)
 		  AND (cs.end_date IS NULL OR cs.end_date >= ?)
@@ -566,16 +580,38 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 	var results []model.ScheduledChore
 	currentTime := now.Format("15:04")
 
+	first, last := slices.Min(dates), slices.Max(dates)
+	spans, err := s.holidaySpans(ctx, userID, first, last)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, dateStr := range dates {
 		t, err := time.Parse(model.DateFormat, dateStr)
 		if err != nil {
 			return nil, fmt.Errorf("invalid date %s: %w", dateStr, err)
 		}
-		dow := int(t.Weekday())
-		rows, err := s.db.QueryContext(ctx, query, dateStr, dateStr, userID, dow, dateStr, dateStr, dateStr, dateStr, dateStr, dateStr)
+		hol := holidayFor(spans, t)
+		query := selectSQL
+		args := []any{dateStr, dateStr, userID, hol.weekday, dateStr}
+		if hol.swap {
+			query += notSkippedSQL
+			args = append(args, hol.id, dateStr)
+		}
+		query += otherSQL
+		args = append(args, dateStr, dateStr, dateStr)
+		if hol.keepTicked {
+			query += keepTickedSQL
+			args = append(args, hol.weekday)
+		}
+		query += endSQL
+		args = append(args, dateStr, dateStr)
+		rows, err := s.db.QueryContext(ctx, query, args...)
 		if err != nil {
 			return nil, err
 		}
+		var day []model.ScheduledChore
+		ticked := map[int64]bool{} // kept by keepTickedSQL
 		for rows.Next() {
 			var sc model.ScheduledChore
 			var compID sql.NullInt64
@@ -639,12 +675,20 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 					sc.Expired = true
 				}
 			}
-			results = append(results, sc)
+			sc.Holiday = hol.name
+			if hol.noPenalties {
+				waivePenalties(&sc)
+			}
+			if hol.keepTicked && dayOfWeek.Valid && !specificDate.Valid && int(dayOfWeek.Int64) != hol.weekday {
+				ticked[sc.ScheduleID] = true
+			}
+			day = append(day, sc)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return nil, err
 		}
+		results = append(results, dropTicked(day, ticked)...)
 	}
 
 	return results, nil
@@ -4166,67 +4210,40 @@ func (s *Store) DeleteOldWebhookDeliveries(ctx context.Context, before time.Time
 	return n, nil
 }
 
-// GetExpiredChores returns chores that are past their due_by time and not completed for today.
-func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime string) ([]struct {
+// ExpiredChore is a chore still undone after its due time.
+type ExpiredChore struct {
 	ScheduleID int64
 	ChoreTitle string
 	UserID     int64
 	UserName   string
 	DueBy      string
-}, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT cs.id, c.title, cs.assigned_to, u.name, cs.due_by
-		FROM chore_schedules cs
-		JOIN chores c ON c.id = cs.chore_id
-		JOIN users u ON u.id = cs.assigned_to
-		LEFT JOIN chore_completions cc ON cc.id = (
-				SELECT cc3.id FROM chore_completions cc3
-				WHERE cc3.chore_schedule_id = cs.id AND cc3.completion_date = ?
-				  AND cc3.uncompleted_at IS NULL
-				LIMIT 1
-			)
-		WHERE u.paused = 0
-		  AND cs.due_by IS NOT NULL
-		  AND cs.due_by != ''
-		  AND cs.due_by <= ?
-		  AND cc.id IS NULL
-		  AND (
-			(cs.day_of_week = ? AND cs.specific_date IS NULL AND cs.recurrence_interval IS NULL)
-			OR cs.specific_date = ?
-			OR (cs.recurrence_interval IS NOT NULL AND cs.recurrence_start IS NOT NULL
-				AND CAST((julianday(?) - julianday(cs.recurrence_start)) AS INTEGER) >= 0
-				AND CAST((julianday(?) - julianday(cs.recurrence_start)) AS INTEGER) % cs.recurrence_interval = 0)
-		  )
-		  AND (cs.start_date IS NULL OR cs.start_date <= ?)
-		  AND (cs.end_date IS NULL OR cs.end_date >= ?)`,
-		date, currentTime,
-		func() int { t, _ := time.Parse(model.DateFormat, date); return int(t.Weekday()) }(),
-		date, date, date, date, date)
+}
+
+// GetExpiredChores returns the chores due on date that are past their due_by
+// time and not ticked. It reads the same day everyone sees, so a holiday's
+// replaced chores are never reported.
+func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime string) ([]ExpiredChore, error) {
+	users, err := s.ListUsers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var result []struct {
-		ScheduleID int64
-		ChoreTitle string
-		UserID     int64
-		UserName   string
-		DueBy      string
-	}
-	for rows.Next() {
-		var r struct {
-			ScheduleID int64
-			ChoreTitle string
-			UserID     int64
-			UserName   string
-			DueBy      string
+	var result []ExpiredChore
+	for _, u := range users {
+		if u.Paused {
+			continue
 		}
-		if err := rows.Scan(&r.ScheduleID, &r.ChoreTitle, &r.UserID, &r.UserName, &r.DueBy); err != nil {
+		chores, err := s.GetScheduledChoresForUser(ctx, u.ID, []string{date}, time.Now())
+		if err != nil {
 			return nil, err
 		}
-		result = append(result, r)
+		for _, c := range chores {
+			if c.Completed || c.CompletedBySibling || c.DueBy == nil || *c.DueBy == "" || *c.DueBy > currentTime {
+				continue
+			}
+			result = append(result, ExpiredChore{ScheduleID: c.ScheduleID, ChoreTitle: c.Title, UserID: u.ID, UserName: u.Name, DueBy: *c.DueBy})
+		}
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // --- Reports ---

@@ -459,7 +459,8 @@ export interface Reward {
   icon?: string;
   cost: number;
   effective_cost: number;
-  stock?: number;
+  /** null or absent: unlimited. */
+  stock?: number | null;
   active: boolean;
   shareable: boolean;
   /** '' for an ordinary reward; otherwise it cares for the person's farm animal. */

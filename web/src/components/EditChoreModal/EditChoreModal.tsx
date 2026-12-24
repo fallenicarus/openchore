@@ -106,7 +106,7 @@ const EditChoreModal: React.FC<Props> = ({ chore, isOpen, onClose, onSaved, user
         icon,
         points_value: points,
         missed_penalty_value: missedPenalty || 0,
-        estimated_minutes: minutes || undefined,
+        estimated_minutes: minutes || 0, // 0 clears it
         requires_approval: requiresApproval,
         requires_photo: requiresPhoto,
         photo_source: requiresPhoto ? photoSource : 'child',

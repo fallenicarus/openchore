@@ -89,27 +89,33 @@ const REFRESH_MS = 60_000;
 /**
  * Today's progress and balance for each person, refreshed every minute while
  * the picker is open. Paused people are skipped (they have nothing today).
+ * Whatever a refresh can't read keeps its last good value, except that a new
+ * day starts afresh, so yesterday's ticks are never shown as today's.
  */
 export function useFamilyToday(users: User[]): Record<number, PersonToday> {
-  const [today, setToday] = useState<Record<number, PersonToday>>({});
+  const [today, setToday] = useState<{ date: string; people: Record<number, PersonToday> }>({ date: '', people: {} });
 
   const load = useCallback(async () => {
     const date = localDateStr(new Date());
-    const people = users.filter((u) => !u.paused);
-    const results = await Promise.allSettled(
-      people.map(async (u) => {
+    const results = await Promise.all(
+      users.filter((u) => !u.paused).map(async (u) => {
         const [chores, points] = await Promise.all([
-          fetchPublicUserData<ScheduledChore[]>(`/users/${u.id}/chores?view=daily&date=${date}`),
+          fetchPublicUserData<ScheduledChore[]>(`/users/${u.id}/chores?view=daily&date=${date}`).catch(() => null),
           fetchPublicUserData<PointsData>(`/users/${u.id}/points`).catch(() => null),
         ]);
-        return [u.id, summarizeDay(chores, points?.balance ?? null)] as const;
+        return { id: u.id, day: chores && summarizeDay(chores), balance: points?.balance };
       }),
     );
-    const next: Record<number, PersonToday> = {};
-    for (const r of results) {
-      if (r.status === 'fulfilled') next[r.value[0]] = r.value[1];
-    }
-    setToday(next);
+    setToday((prev) => {
+      if (date < prev.date) return prev; // a slow answer from before midnight
+      const people: Record<number, PersonToday> = {};
+      for (const { id, day, balance } of results) {
+        const last = prev.date === date ? prev.people[id] : undefined;
+        const base = day ?? last;
+        if (base) people[id] = { ...base, balance: balance ?? last?.balance ?? null };
+      }
+      return { date, people };
+    });
   }, [users]);
 
   useEffect(() => {
@@ -119,5 +125,5 @@ export function useFamilyToday(users: User[]): Record<number, PersonToday> {
     return () => clearInterval(timer);
   }, [users, load]);
 
-  return today;
+  return today.people;
 }

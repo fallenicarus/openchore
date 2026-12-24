@@ -408,7 +408,7 @@ func allTools() []*Tool {
 			"description": str("Details."),
 			"icon":        str("An emoji."),
 			"cost":        integer("Price in points."),
-			"stock":       integer("How many are available."),
+			"stock":       map[string]any{"type": []string{"integer", "null"}, "description": "How many are available; null for unlimited."},
 			"active":      boolean("Shown to kids."),
 			"shareable":   boolean("Kids can pool points toward it."),
 			"pet_action":  enum("Farm-pet care action, or \"\" for an ordinary reward.", "", "feed", "treat", "play", "accessory", "new_animal", "restyle", "design", "picture", "character", "gift", "playdate"),

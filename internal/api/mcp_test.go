@@ -851,3 +851,18 @@ func TestMCPConfirmFriendFamily(t *testing.T) {
 		t.Fatal("confirm_friend_family on active link should return isError=true")
 	}
 }
+
+// The assistant can clear a field as well as change it.
+func TestMCPClearsFields(t *testing.T) {
+	env := setupMCP(t)
+	chore := env.mustTool(t, "create_chore", map[string]any{"title": "Dishes", "description": "Wash them", "estimated_minutes": 10})["chore"].(map[string]any)
+	got := env.mustTool(t, "update_chore", map[string]any{"id": chore["id"], "description": "", "estimated_minutes": 0})
+	if got["description"] != "" || got["estimated_minutes"] != nil {
+		t.Errorf("chore not cleared: %v", got)
+	}
+	reward := env.mustTool(t, "create_reward", map[string]any{"name": "Movie", "cost": 10, "stock": 2})
+	got = env.mustTool(t, "update_reward", map[string]any{"id": reward["id"], "stock": nil})
+	if got["stock"] != nil {
+		t.Errorf("stock not cleared: %v", got)
+	}
+}

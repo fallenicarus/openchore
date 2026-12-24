@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -76,22 +77,32 @@ func (h *ChoreHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type createChoreRequest struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Category    string `json:"category"`
-	Icon        string `json:"icon"`
+	Title string `json:"title"`
+	// Description is a pointer so an update can clear it ("") as well as
+	// leave it alone (omitted).
+	Description *string `json:"description"`
+	Category    string  `json:"category"`
+	Icon        string  `json:"icon"`
 	// PointsValue and MissedPenaltyValue are pointers so we can distinguish
 	// "field omitted" (nil) from "field explicitly set to 0". Without this,
 	// admins can't clear a penalty or zero out a point value via the UI.
 	PointsValue        *int   `json:"points_value"`
 	MissedPenaltyValue *int   `json:"missed_penalty_value"`
-	EstimatedMinutes   *int   `json:"estimated_minutes"`
+	EstimatedMinutes   *int   `json:"estimated_minutes"` // 0 clears it
 	RequiresApproval   bool   `json:"requires_approval"`
 	RequiresPhoto      bool   `json:"requires_photo"`
 	PhotoSource        string `json:"photo_source"`
 	// AutoComplete is a pointer so clients that don't know the field (older
 	// integrations) leave it alone on update.
 	AutoComplete *bool `json:"auto_complete"`
+}
+
+// minutesOrNone turns an explicit 0 into "no estimate".
+func minutesOrNone(m *int) *int {
+	if m == nil || *m <= 0 {
+		return nil
+	}
+	return m
 }
 
 func (h *ChoreHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -126,14 +137,18 @@ func (h *ChoreHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to create chore")
 		return
 	}
+	description := ""
+	if req.Description != nil {
+		description = *req.Description
+	}
 	chore := &model.Chore{
 		Title:              req.Title,
-		Description:        req.Description,
+		Description:        description,
 		Category:           req.Category,
 		Icon:               req.Icon,
 		PointsValue:        intPtrOrZero(req.PointsValue),
 		MissedPenaltyValue: intPtrOrZero(req.MissedPenaltyValue),
-		EstimatedMinutes:   req.EstimatedMinutes,
+		EstimatedMinutes:   minutesOrNone(req.EstimatedMinutes),
 		RequiresApproval:   req.RequiresApproval,
 		RequiresPhoto:      req.RequiresPhoto,
 		PhotoSource:        photoSource,
@@ -178,8 +193,8 @@ func (h *ChoreHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if req.Title != "" {
 		existing.Title = req.Title
 	}
-	if req.Description != "" {
-		existing.Description = req.Description
+	if req.Description != nil {
+		existing.Description = *req.Description
 	}
 	if req.Category != "" {
 		if !model.ValidCategory(req.Category) {
@@ -201,7 +216,7 @@ func (h *ChoreHandler) Update(w http.ResponseWriter, r *http.Request) {
 		existing.MissedPenaltyValue = *req.MissedPenaltyValue
 	}
 	if req.EstimatedMinutes != nil {
-		existing.EstimatedMinutes = req.EstimatedMinutes
+		existing.EstimatedMinutes = minutesOrNone(req.EstimatedMinutes)
 	}
 	// Always update booleans as they might be toggled off (or we could rely on a PATCH approach, but here we just assign)
 	existing.RequiresApproval = req.RequiresApproval
@@ -440,6 +455,10 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actingForOther := caller.Role == model.RoleAdmin && completedBy != caller.ID
+	if req.PhotoURL != "" && !photoURLAllowed(caller, req.PhotoURL) {
+		writeError(w, http.StatusBadRequest, photoURLMessage)
+		return
+	}
 
 	// Fetch chore details to check category and requirements
 	chore, _ := h.store.GetChore(r.Context(), schedule.ChoreID)
@@ -700,7 +719,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 
 	// Determine absolute photo URL for webhooks
 	absolutePhotoURL := req.PhotoURL
-	if req.PhotoURL != "" {
+	if strings.HasPrefix(req.PhotoURL, "/uploads/") {
 		baseURL, _ := h.store.GetSetting(r.Context(), "base_url")
 		if baseURL != "" {
 			absolutePhotoURL = baseURL + req.PhotoURL
@@ -1049,7 +1068,8 @@ func (h *ChoreHandler) Reject(w http.ResponseWriter, r *http.Request) {
 
 // AttachPhoto allows attaching or replacing a photo on a pending completion.
 // This is used by external systems (e.g. Home Assistant) to provide photo proof
-// after a chore has been marked complete.
+// after a chore has been marked complete. Only the person whose chore it is, or
+// a parent (or API token), may.
 func (h *ChoreHandler) AttachPhoto(w http.ResponseWriter, r *http.Request) {
 	id, err := urlParamInt64(r, "id")
 	if err != nil {
@@ -1068,11 +1088,26 @@ func (h *ChoreHandler) AttachPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	schedule, err := h.store.GetSchedule(r.Context(), completion.ChoreScheduleID)
+	if err != nil || schedule == nil {
+		writeError(w, http.StatusInternalServerError, "failed to get schedule")
+		return
+	}
+	caller := UserFromContext(r.Context())
+	if !canActOnSchedule(caller, schedule) {
+		writeError(w, http.StatusForbidden, "this chore is assigned to someone else")
+		return
+	}
+
 	var req struct {
 		PhotoURL string `json:"photo_url"`
 	}
 	if err := decodeJSON(r, &req); err != nil || req.PhotoURL == "" {
 		writeError(w, http.StatusBadRequest, "photo_url is required")
+		return
+	}
+	if !photoURLAllowed(caller, req.PhotoURL) {
+		writeError(w, http.StatusBadRequest, photoURLMessage)
 		return
 	}
 

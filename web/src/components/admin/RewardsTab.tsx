@@ -12,23 +12,25 @@ import { IconPicker, IconWell, personColor } from './pickers';
 import ui from './ui.module.css';
 import styles from './RewardsTab.module.css';
 
-const RewardAssignmentEditor: React.FC<{
+export const RewardAssignmentEditor: React.FC<{
   reward: Reward;
   users: User[];
   onSave: () => void;
 }> = ({ reward, users, onSave }) => {
   const { t } = useTranslation();
   const [assignments, setAssignments] = useState<{ user_id: number; custom_cost: string; enabled: boolean }[]>(
+    // No assignments means everyone can get it, so everyone starts ticked.
     users.map(u => {
       const existing = reward.assignments?.find(a => a.user_id === u.id);
       return {
         user_id: u.id,
         custom_cost: existing?.custom_cost?.toString() || '',
-        enabled: !!existing,
+        enabled: !!existing || !reward.assignments?.length,
       };
     })
   );
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const toggle = (userId: number) => {
     setAssignments(prev => prev.map(a => a.user_id === userId ? { ...a, enabled: !a.enabled } : a));
@@ -38,10 +40,19 @@ const RewardAssignmentEditor: React.FC<{
     setAssignments(prev => prev.map(a => a.user_id === userId ? { ...a, custom_cost: val } : a));
   };
 
+  const enabled = assignments.filter(a => a.enabled);
+  // An empty list would be saved as "everyone", the opposite of what it looks like.
+  const problem = enabled.length === 0
+    ? t('admin.rewardsTab.assignmentNobody')
+    : enabled.some(a => a.custom_cost && !(Number(a.custom_cost) >= 1))
+      ? t('admin.rewardsTab.customCostTooLow')
+      : '';
+
   const handleSave = async () => {
+    if (problem) return;
     setSaving(true);
+    setError('');
     try {
-      const enabled = assignments.filter(a => a.enabled);
       // If all kids are enabled with no custom costs, clear assignments (= available to all)
       const allEnabled = enabled.length === users.length && enabled.every(a => !a.custom_cost);
       const payload = allEnabled ? [] : enabled.map(a => ({
@@ -51,17 +62,15 @@ const RewardAssignmentEditor: React.FC<{
       await api.rewards.setAssignments(reward.id, payload);
       onSave();
     } catch (err) {
-      console.error(err);
+      setError((err as Error)?.message || t('admin.editChore.saveError'));
     }
     setSaving(false);
   };
 
-  const anyAssigned = assignments.some(a => a.enabled);
-
   return (
     <div className={clsx(ui.inset, styles.assign)}>
       <p className={ui.help}>
-        {anyAssigned ? t('admin.rewardsTab.assignmentHintRestricted') : t('admin.rewardsTab.assignmentHintAll')}
+        {enabled.length === users.length ? t('admin.rewardsTab.assignmentHintAll') : t('admin.rewardsTab.assignmentHintRestricted')}
       </p>
       {assignments.map(a => {
         const user = users.find(u => u.id === a.user_id);
@@ -90,8 +99,9 @@ const RewardAssignmentEditor: React.FC<{
           </div>
         );
       })}
+      {(problem || error) && <p className={ui.msgError} role="alert">{problem || error}</p>}
       <div className={ui.actionsEnd}>
-        <button type="button" className={ui.btnPrimary} onClick={handleSave} disabled={saving}>
+        <button type="button" className={ui.btnPrimary} onClick={handleSave} disabled={saving || !!problem}>
           <Icon name="check" /> {t('admin.rewardsTab.saveAssignments')}
         </button>
       </div>
@@ -99,7 +109,7 @@ const RewardAssignmentEditor: React.FC<{
   );
 };
 
-const RewardForm: React.FC<{
+export const RewardForm: React.FC<{
   reward: Reward | null;
   onSave: () => void;
   onCancel: () => void;
@@ -110,6 +120,7 @@ const RewardForm: React.FC<{
   const [icon, setIcon] = useState(reward?.icon || '');
   const [cost, setCost] = useState(reward?.cost?.toString() || '50');
   const [stock, setStock] = useState(reward?.stock?.toString() || '');
+  const [active, setActive] = useState(reward?.active ?? true);
   const [shareable, setShareable] = useState(reward?.shareable ?? false);
   const [petAction, setPetAction] = useState<PetAction | ''>(reward?.pet_action ?? '');
   const initialEmoji = emojiItem(reward?.pet_item);
@@ -120,18 +131,20 @@ const RewardForm: React.FC<{
   const [emojiSlot, setEmojiSlot] = useState<PetItemSlot>((initialEmoji?.slot as PetItemSlot) ?? 'head');
   const itemValue = petItem === 'custom' ? `e:${emojiSlot}:${emoji.trim()}` : petItem;
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setError('');
     try {
       const data = {
         name,
         description,
         icon,
         cost: parseInt(cost) || 0,
-        stock: stock ? parseInt(stock) : undefined,
-        active: true,
+        stock: stock ? parseInt(stock) : null, // null = unlimited
+        active,
         shareable: petAction ? false : shareable,
         pet_action: petAction,
         pet_item: petAction === 'accessory' ? itemValue : petAction === 'character' ? character : undefined,
@@ -143,7 +156,7 @@ const RewardForm: React.FC<{
       }
       onSave();
     } catch (err) {
-      console.error(err);
+      setError((err as Error)?.message || t('admin.editChore.saveError'));
     }
     setSaving(false);
   };
@@ -177,6 +190,13 @@ const RewardForm: React.FC<{
           <input className={ui.input} type="number" min="0" value={stock} onChange={e => setStock(e.target.value)} placeholder="∞" />
         </label>
       </div>
+
+      {reward && (
+        <label className={ui.check}>
+          <input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} />
+          <span className={ui.checkLabel}>{t('admin.rewardsTab.fieldActive')}</span>
+        </label>
+      )}
 
       {!petAction && (
         <label className={ui.check} title={t('admin.rewardsTab.fieldShareableTitle')}>
@@ -245,6 +265,7 @@ const RewardForm: React.FC<{
         </div>
       )}
 
+      {error && <p className={ui.msgError} role="alert">{error}</p>}
       <div className={ui.actionsEnd}>
         <button type="button" className={ui.btnGhost} onClick={onCancel}>{t('admin.rewardsTab.cancel')}</button>
         <button type="submit" className={ui.btnPrimary} disabled={saving || !name || !cost || (petAction === 'accessory' && petItem === 'custom' && !emoji.trim())}>

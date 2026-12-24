@@ -4,10 +4,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/liftedkilt/openchore/internal/model"
 )
 
 const uploadDir = "data/uploads"
@@ -81,6 +84,22 @@ func (h *ChoreHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{
 		"url": "/uploads/" + filename,
 	})
+}
+
+const photoURLMessage = "photo_url must be a photo uploaded to this app"
+
+// photoURLAllowed reports whether caller may use photoURL as a chore's photo:
+// a file uploaded here (POST /api/upload), or, for parents and API tokens
+// (e.g. a camera in Home Assistant), any http(s) address too.
+func photoURLAllowed(caller *model.User, photoURL string) bool {
+	if name, ok := strings.CutPrefix(photoURL, "/uploads/"); ok {
+		return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\?#%`)
+	}
+	if caller.Role != model.RoleAdmin {
+		return false
+	}
+	u, err := url.Parse(photoURL)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 // resolveUploadPath converts a stored photo URL (e.g. "/uploads/123_upload.jpg")

@@ -233,7 +233,7 @@ func householdTools() []*Tool {
 		"icon":                 str("One emoji, e.g. 🧺."),
 		"points_value":         integer("Points earned."),
 		"missed_penalty_value": integer("Points lost if it ends the day undone (0 = none)."),
-		"estimated_minutes":    integer("Rough time it takes."),
+		"estimated_minutes":    integer("Rough time it takes (0 = no estimate)."),
 		"requires_approval":    boolean("A parent must approve before points are paid."),
 		"requires_photo":       boolean("Needs a photo as proof (then waits for approval)."),
 		"photo_source":         enum("Who provides the photo: child (default), external (a camera/automation), or both.", "child", "external", "both"),
@@ -297,7 +297,7 @@ func householdTools() []*Tool {
 			Covers: []string{"GET /chores/{}", "PUT /chores/{}"},
 			Title:  "Edit a chore",
 			Description: "Change a chore's definition. Only the fields you pass change; everything else is kept " +
-				"(including approval/photo settings). This doesn't change who does it or when (see assign_chore).",
+				"(including approval/photo settings); an empty description clears it. This doesn't change who does it or when (see assign_chore).",
 			Schema: obj(merge(map[string]any{"id": integer("Chore id.")}, choreProps), "id"),
 			Run: func(ctx context.Context, c *caller, a Args) (any, error) {
 				id, _ := a.Int("id")
@@ -318,9 +318,6 @@ func householdTools() []*Tool {
 					if k != "id" {
 						body[k] = v
 					}
-				}
-				if s, _ := a["description"].(string); a.Has("description") && s == "" {
-					return nil, fmt.Errorf("a description can't be cleared, only replaced")
 				}
 				return c.do(ctx, http.MethodPut, fmt.Sprintf("/chores/%d", id), nil, body)
 			},

@@ -85,10 +85,10 @@ Requires a session or an API token.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/schedules/{id}/complete` | Complete a chore; body may set `completion_date`, `photo_url`, and `skip_photo` (finish a photo chore without one; it then waits for approval). Only the assignee or an admin may call it. Points go to the assignee, and an admin completing on someone's behalf doesn't need a photo. A future date is refused (422). An earlier date is a late tick: the available-from time doesn't apply, a kid may only go back to yesterday or Monday of this week (whichever is earlier) and their late tick waits for approval, and once it's approved any missed-chore penalty for that day is refunded |
+| `POST` | `/api/schedules/{id}/complete` | Complete a chore; body may set `completion_date`, `photo_url` (an uploaded file; admins and API tokens may also give an http(s) address) and `skip_photo` (finish a photo chore without one; it then waits for approval). Only the assignee or an admin may call it. Points go to the assignee, and an admin completing on someone's behalf doesn't need a photo. A future date is refused (422). An earlier date is a late tick: the available-from time doesn't apply, a kid may only go back to yesterday or Monday of this week (whichever is earlier) and their late tick waits for approval, and once it's approved any missed-chore penalty for that day is refunded |
 | `DELETE` | `/api/schedules/{id}/complete?date=YYYY-MM-DD` | Undo a completion (assignee or admin). On an earlier day a kid can only take back a tick that is still waiting or was rejected; if a parent undoes a late completion that refunded a penalty, the penalty is charged again |
 | `POST` | `/api/upload` | Upload photo proof (multipart) |
-| `PUT` | `/api/completions/{id}/photo` | Attach an uploaded photo to a completion |
+| `PUT` | `/api/completions/{id}/photo` | Attach a photo to a completion waiting for approval. Only the assignee, an admin or an API token may. `photo_url` must be a file from `POST /api/upload`; admins and API tokens may also give an http(s) address |
 
 ### Points, streaks, rewards
 
@@ -160,7 +160,7 @@ Requires an authenticated caller with the `admin` role.
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` `POST` | `/api/chores` | List / create chores |
-| `GET` `PUT` `DELETE` | `/api/chores/{id}` | Read / update / delete a chore |
+| `GET` `PUT` `DELETE` | `/api/chores/{id}` | Read / update / delete a chore. In an update, left-out text and numbers are kept; an empty `description` or `estimated_minutes: 0` clears it |
 | `GET` `POST` | `/api/chores/{id}/schedules` | List / create schedules |
 | `DELETE` | `/api/chores/{id}/schedules/{scheduleID}` | Delete a schedule (and its completion history) |
 | `PUT` | `/api/schedules/{scheduleID}` | Edit a schedule's `available_at`, `due_by`, `expiry_penalty`, `expiry_penalty_value`, `points_multiplier`, `start_date` or `end_date`. Omitted fields are kept and `null` clears. The assignee and days can't change; set `end_date` and create a new schedule to keep history |
@@ -191,8 +191,8 @@ Requires an authenticated caller with the `admin` role.
 | `GET` `PUT` | `/api/admin/users/{id}/decay` | Per-user decay configuration |
 | `GET` | `/api/rewards/all` | All rewards, including hidden ones |
 | `POST` | `/api/rewards` | Create a reward |
-| `PUT` `DELETE` | `/api/rewards/{id}` | Update / delete a reward |
-| `PUT` | `/api/rewards/{id}/assignments` | Per-kid visibility and pricing |
+| `PUT` `DELETE` | `/api/rewards/{id}` | Update / delete a reward. Left-out fields are kept; `stock: null` makes it unlimited; `cost` must be at least 1 |
+| `PUT` | `/api/rewards/{id}/assignments` | Per-kid visibility and pricing; replaces the list. An empty list means everyone; a `custom_cost` must be at least 1 |
 | `DELETE` | `/api/redemptions/{redemptionID}` | Undo a redemption |
 | `GET` `POST` | `/api/admin/streak-rewards` | List / create streak milestones |
 | `DELETE` | `/api/admin/streak-rewards/{id}` | Delete a milestone |

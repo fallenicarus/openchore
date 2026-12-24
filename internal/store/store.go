@@ -1829,10 +1829,12 @@ func (s *Store) ListRewards(ctx context.Context, activeOnly bool) ([]model.Rewar
 // ListRewardsForUser returns active rewards available to a specific user.
 // If a reward has no assignments, it's available to everyone.
 // If it has assignments, only assigned users see it, with per-user cost.
+// (A custom_cost of 0 or less, from before the API refused those, is ignored
+// here and wherever a price is read.)
 func (s *Store) ListRewardsForUser(ctx context.Context, userID int64) ([]model.Reward, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT r.id, r.name, r.description, r.icon, r.cost, r.stock, r.shareable, r.pet_action, r.pet_item, r.created_by, r.created_at,
-			ra.custom_cost
+			CASE WHEN ra.custom_cost > 0 THEN ra.custom_cost END
 		FROM rewards r
 		LEFT JOIN reward_assignments ra ON ra.reward_id = r.id AND ra.user_id = ?
 		WHERE r.active = 1
@@ -1885,7 +1887,7 @@ func (s *Store) ListRewardsWithAssignments(ctx context.Context) ([]model.Reward,
 
 func (s *Store) GetRewardAssignments(ctx context.Context, rewardID int64) ([]model.RewardAssignment, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, reward_id, user_id, custom_cost FROM reward_assignments WHERE reward_id = ? ORDER BY user_id`, rewardID)
+		`SELECT id, reward_id, user_id, CASE WHEN custom_cost > 0 THEN custom_cost END FROM reward_assignments WHERE reward_id = ? ORDER BY user_id`, rewardID)
 	if err != nil {
 		return nil, err
 	}
@@ -2154,7 +2156,7 @@ func (s *Store) RedeemRewardFor(ctx context.Context, userID, rewardID int64, fri
 	cost := baseCost
 	var customCost sql.NullInt64
 	tx.QueryRowContext(ctx,
-		`SELECT custom_cost FROM reward_assignments WHERE reward_id = ? AND user_id = ?`,
+		`SELECT CASE WHEN custom_cost > 0 THEN custom_cost END FROM reward_assignments WHERE reward_id = ? AND user_id = ?`,
 		rewardID, userID).Scan(&customCost)
 	if customCost.Valid {
 		cost = int(customCost.Int64)
@@ -2725,7 +2727,7 @@ func (s *Store) CreateCommitment(ctx context.Context, userID, rewardID int64, au
 		target := baseCost
 		var customCost sql.NullInt64
 		tx.QueryRowContext(ctx,
-			`SELECT custom_cost FROM reward_assignments WHERE reward_id = ? AND user_id = ?`,
+			`SELECT CASE WHEN custom_cost > 0 THEN custom_cost END FROM reward_assignments WHERE reward_id = ? AND user_id = ?`,
 			rewardID, userID).Scan(&customCost)
 		if customCost.Valid {
 			target = int(customCost.Int64)

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"net/http"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/liftedkilt/openchore/internal/store"
 	"github.com/liftedkilt/openchore/internal/webhook"
 )
+
+const badStockMessage = "stock must be 0 or more, or null for unlimited"
 
 type RewardHandler struct {
 	store      *store.Store
@@ -119,6 +122,10 @@ func (h *RewardHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name and positive cost required")
 		return
 	}
+	if req.Stock != nil && *req.Stock < 0 {
+		writeError(w, http.StatusBadRequest, badStockMessage)
+		return
+	}
 	createdBy, err := recordedBy(r.Context(), h.store, UserFromContext(r.Context()))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create reward")
@@ -163,11 +170,12 @@ func (h *RewardHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Description *string `json:"description"`
 		Icon        *string `json:"icon"`
 		Cost        *int    `json:"cost"`
-		Stock       *int    `json:"stock"`
-		Active      *bool   `json:"active"`
-		Shareable   *bool   `json:"shareable"`
-		PetAction   *string `json:"pet_action"`
-		PetItem     *string `json:"pet_item"`
+		// Raw so null (unlimited again) differs from left out (kept).
+		Stock     json.RawMessage `json:"stock"`
+		Active    *bool           `json:"active"`
+		Shareable *bool           `json:"shareable"`
+		PetAction *string         `json:"pet_action"`
+		PetItem   *string         `json:"pet_item"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -183,10 +191,19 @@ func (h *RewardHandler) Update(w http.ResponseWriter, r *http.Request) {
 		existing.Icon = *req.Icon
 	}
 	if req.Cost != nil {
+		if *req.Cost <= 0 {
+			writeError(w, http.StatusBadRequest, "cost must be at least 1 point")
+			return
+		}
 		existing.Cost = *req.Cost
 	}
 	if req.Stock != nil {
-		existing.Stock = req.Stock
+		var stock *int
+		if err := json.Unmarshal(req.Stock, &stock); err != nil || (stock != nil && *stock < 0) {
+			writeError(w, http.StatusBadRequest, badStockMessage)
+			return
+		}
+		existing.Stock = stock
 	}
 	if req.Active != nil {
 		existing.Active = *req.Active
@@ -243,6 +260,10 @@ func (h *RewardHandler) SetAssignments(w http.ResponseWriter, r *http.Request) {
 
 	assignments := make([]model.RewardAssignment, len(req.Assignments))
 	for i, a := range req.Assignments {
+		if a.CustomCost != nil && *a.CustomCost <= 0 {
+			writeError(w, http.StatusBadRequest, "a custom price must be at least 1 point")
+			return
+		}
 		assignments[i] = model.RewardAssignment{
 			RewardID:   rewardID,
 			UserID:     a.UserID,

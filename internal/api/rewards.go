@@ -469,6 +469,22 @@ func (h *RewardHandler) ListRedemptions(w http.ResponseWriter, r *http.Request) 
 
 // --- Commitments ---
 
+// allowSaving checks user's PIN for putting points into a goal. A shared pot
+// is spent by whoever in it redeems, with no further say from the others, so
+// points going in there count as choosing a reward too.
+func (h *RewardHandler) allowSaving(w http.ResponseWriter, r *http.Request, user *model.User, shared bool) bool {
+	action := model.PinForGoals
+	if shared && user.PinNeededFor(model.PinForRewards) {
+		action = model.PinForRewards
+	}
+	return h.pins.allow(w, r, user, action)
+}
+
+func (h *RewardHandler) isSharedGoal(ctx context.Context, commitmentID int64) bool {
+	c, err := h.store.GetCommitment(ctx, commitmentID)
+	return err == nil && c != nil && c.SharedPoolID != nil
+}
+
 func (h *RewardHandler) ListCommitments(w http.ResponseWriter, r *http.Request) {
 	id, err := urlParamInt64(r, "id")
 	if err != nil {
@@ -500,10 +516,11 @@ func (h *RewardHandler) Commit(w http.ResponseWriter, r *http.Request) {
 		req.AutoContributePercent = 0
 	}
 	user := UserFromContext(r.Context())
-	if !h.pins.allow(w, r, user, model.PinForGoals) {
+	rw, _ := h.store.GetReward(r.Context(), rewardID)
+	if !h.allowSaving(w, r, user, rw != nil && rw.Shareable && req.AutoContributePercent > 0) {
 		return
 	}
-	if rw, _ := h.store.GetReward(r.Context(), rewardID); rw != nil && rw.PetAction != "" {
+	if rw != nil && rw.PetAction != "" {
 		writeError(w, http.StatusUnprocessableEntity, "pet-care rewards can't be saved for")
 		return
 	}
@@ -533,7 +550,7 @@ func (h *RewardHandler) Contribute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := UserFromContext(r.Context())
-	if !h.pins.allow(w, r, user, model.PinForGoals) {
+	if !h.allowSaving(w, r, user, h.isSharedGoal(r.Context(), id)) {
 		return
 	}
 	if err := h.store.ContributeToCommitment(r.Context(), user.ID, id, req.Amount); err != nil {
@@ -562,7 +579,7 @@ func (h *RewardHandler) SetAutoContribute(w http.ResponseWriter, r *http.Request
 		return
 	}
 	user := UserFromContext(r.Context())
-	if !h.pins.allow(w, r, user, model.PinForGoals) {
+	if !h.allowSaving(w, r, user, h.isSharedGoal(r.Context(), id)) {
 		return
 	}
 	if err := h.store.SetCommitmentAutoContributePercent(r.Context(), user.ID, id, req.Percent); err != nil {

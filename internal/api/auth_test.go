@@ -1004,6 +1004,7 @@ func TestPinSignInOff(t *testing.T) {
 	linked := env.createChild(t, "Linked")
 	pinOnly := env.createChild(t, "PinOnly")
 	for _, id := range []int{linked, pinOnly} {
+		env.lockProfile(t, id)
 		env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d/pin", id),
 			map[string]any{"new_pin": "123456"}, childHeaders(id), http.StatusOK)
 	}
@@ -1040,6 +1041,7 @@ func TestPinSignInOffIgnoresRemovedProvider(t *testing.T) {
 	idp := newFakeIdP(t)
 	env.createAdmin(t)
 	kid := env.createChild(t, "Kid")
+	env.lockProfile(t, kid)
 	env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d/pin", kid),
 		map[string]any{"new_pin": "4321"}, childHeaders(kid), http.StatusOK)
 	env.expectStatus(t, "POST", "/api/admin/auth/providers", map[string]any{
@@ -1079,5 +1081,24 @@ func TestSignInOptionsFromConfigAreReadOnly(t *testing.T) {
 	decodeBody(t, resp, &cfg)
 	if cfg.SignIn.PinSignIn || !cfg.SignIn.PinSignInFromConfig || cfg.SignIn.StartPage != "provider:pocket" || !cfg.SignIn.StartPageFromConfig {
 		t.Fatalf("config options should win, got %+v", cfg.SignIn)
+	}
+}
+
+// A kid's PIN not asked for on opening doesn't leave linking an account open
+// to anyone who taps their profile.
+func TestLinkNeedsPinSignIn(t *testing.T) {
+	env, _ := setupTestWithOIDC(t, "")
+	env.createAdmin(t)
+	kid := env.kidWithPin(t, "Mia", "4321")
+	b := newBrowser(t, env)
+	b.expect("POST", "/api/auth/login", map[string]any{"user_id": kid}, http.StatusOK)
+	if loc := b.get("/api/auth/oidc/pocket/start?mode=link&return=/account"); !strings.Contains(loc, "auth_error=pin_first") {
+		t.Fatalf("got %s", loc)
+	}
+	env.lockProfile(t, kid)
+	b = newBrowser(t, env)
+	b.expect("POST", "/api/auth/login", map[string]any{"user_id": kid, "pin": "4321"}, http.StatusOK)
+	if loc := b.get("/api/auth/oidc/pocket/start?mode=link&return=/account"); loc != "/account?linked=pocket" {
+		t.Fatalf("got %s", loc)
 	}
 }

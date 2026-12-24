@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { errorText } from '../../../components/PinPad/errorText';
 import { api, APIError } from '../../../api';
 import { PET_COLORS, PET_SPECIES, type Pet, type PetItem, type PetPick, type PetSpecies, type Reward, type User } from '../../../types';
 import { Sheet } from '../Sheet';
@@ -203,7 +204,7 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
       await data.loadExtras();
       if (item) react('wear');
     } catch (e) {
-      data.showToast(e instanceof APIError ? e.message : t('kid.farm.saveFailed'));
+      data.showToast(errorText(e, t, t('kid.farm.saveFailed')));
     } finally {
       setBusy(false);
     }
@@ -217,7 +218,7 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
       await data.loadExtras();
       setRenaming(false);
     } catch (e) {
-      data.showToast(e instanceof APIError ? e.message : t('kid.farm.saveFailed'));
+      data.showToast(errorText(e, t, t('kid.farm.saveFailed')));
     } finally {
       setBusy(false);
     }
@@ -237,7 +238,7 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
       await data.loadExtras();
       data.showToast(t('kid.farm.picture.dropped'));
     } catch (e) {
-      data.showToast(e instanceof APIError ? e.message : t('kid.farm.saveFailed'));
+      data.showToast(errorText(e, t, t('kid.farm.saveFailed')));
     } finally {
       setBusy(false);
     }

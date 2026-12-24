@@ -47,6 +47,8 @@ test('a kid gets a reward from the profile screen with a picture PIN', async ({ 
     await pictures(['Paw', 'Star', 'Moon', 'Paw']);
     await expect(page.getByRole('status')).toContainText('Pixie got: Extra Screen Time');
     expect(await balance()).toBe(60);
+    // The page scrolls again after two stacked pop-ups.
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
     // What 60 points still buy stays on the card.
     await expect(ready.getByRole('button', { name: /Extra Screen Time/ })).toBeVisible();
     await expect(ready.getByRole('button', { name: /Ice Cream Trip/ })).toHaveCount(0);

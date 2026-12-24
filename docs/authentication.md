@@ -25,7 +25,7 @@ asked for, once per action:
 
 | Switch | `pin_for` | Default |
 |---|---|---|
-| Choosing a reward, farm items included | `rewards` | On |
+| Choosing a reward, including farm items and paying into a family goal | `rewards` | On |
 | Caring for the animal: feeding, treats, play, free picks | `care` | Off |
 | Moving points in or out of a savings goal, changing auto-save | `goals` | Off |
 | Renaming the animal or removing its picture | `animal` | Off |
@@ -34,7 +34,8 @@ asked for, once per action:
 The server checks the PIN, not only the screens. Kids who had a PIN before
 these switches existed got the defaults, so their profile now opens with one
 tap. A parent's PIN always locks their whole profile, and so does the PIN of a
-kid who also has a linked account. Without a PIN, anyone at the tablet can
+kid who also has a linked account. A kid whose profile opened with just a tap
+can't link an account until **Opening the profile** is on. Without a PIN, anyone at the tablet can
 spend that kid's points.
 
 A kid's card on the profile screen shows the rewards they can get now and the

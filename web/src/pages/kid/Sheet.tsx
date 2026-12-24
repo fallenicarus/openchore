@@ -15,6 +15,8 @@ export interface SheetProps {
 
 // Open sheets, oldest first: only the top one answers the keyboard.
 const openSheets: object[] = [];
+// The page's own overflow, put back when the last sheet closes.
+let pageOverflow = '';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -32,11 +34,13 @@ export function Sheet({ title, onClose, children, leading, className }: SheetPro
 
   useEffect(() => {
     const me = {};
+    if (openSheets.length === 0) {
+      pageOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
     openSheets.push(me);
     const returnTo = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (openSheets[openSheets.length - 1] !== me) return;
       if (e.key === 'Escape') {
@@ -63,7 +67,7 @@ export function Sheet({ title, onClose, children, leading, className }: SheetPro
     return () => {
       openSheets.splice(openSheets.indexOf(me), 1);
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
+      if (openSheets.length === 0) document.body.style.overflow = pageOverflow;
       returnTo?.focus?.();
     };
   }, []);

@@ -5,7 +5,8 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import { api, APIError } from '../../../api';
+import { errorText } from '../../../components/PinPad/errorText';
+import { api } from '../../../api';
 import { PET_CHARACTERS, characterPictureUrl, type Farm, type Pet, type PetJoyChoice, type PetJoyPick, type PetNewRules } from '../../../types';
 import { Sheet } from '../Sheet';
 import { FarmAnimal, petPicture } from './FarmAnimal';
@@ -51,9 +52,9 @@ export function JoyPickSheet({ pet, farm, rules, onPicked, onError, onClose }: J
         : pick.choice === 'coat' ? 'restyle' : pick.choice === 'animal' ? 'new_animal' : pick.choice;
       await onPicked(kind as Parameters<typeof onPicked>[0]);
     } catch (e) {
-      const msg = e instanceof APIError ? e.message : t('kid.farm.saveFailed');
-      setError(msg);
-      if (pick.choice === 'coat' || pick.choice === 'animal' || pick.choice === 'picture') onError?.(msg);
+      const msg = errorText(e, t, t('kid.farm.saveFailed'));
+      setError(msg || null);
+      if (msg && (pick.choice === 'coat' || pick.choice === 'animal' || pick.choice === 'picture')) onError?.(msg);
     } finally {
       setBusy(false);
     }

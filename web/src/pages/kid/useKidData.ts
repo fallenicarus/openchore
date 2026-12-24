@@ -12,6 +12,7 @@ import { lateTickFloor, localDateStr } from '../../utils';
 import { siblingTook } from '../../choreRules';
 import { sortChores } from './choreView';
 import { choreGain, choreShare, isJoyCare, newRulesOf } from './farm/petRules.data';
+import { errorText } from '../../components/PinPad/errorText';
 import type { RewardOffer } from '../../components/RewardConfirm/RewardConfirm';
 import type { ReactionEvent } from './farm/PetReaction';
 
@@ -340,7 +341,7 @@ export function useKidData(user: User | null, opts: {
       return true;
     } catch (e) {
       console.error('Redeem error:', e);
-      showToast(e instanceof APIError ? e.message : t('kid.errors.redemptionFailed'));
+      showToast(errorText(e, t, t('kid.errors.redemptionFailed')));
       return false;
     } finally {
       setRedeemingId(null);
@@ -363,7 +364,7 @@ export function useKidData(user: User | null, opts: {
       await loadExtras();
     } catch (e) {
       console.error('Save toward error:', e);
-      showToast(e instanceof APIError ? e.message : t('kid.errors.couldNotStartSaving'));
+      showToast(errorText(e, t, t('kid.errors.couldNotStartSaving')));
     } finally {
       setSavingTowardId(null);
     }
@@ -389,7 +390,7 @@ export function useKidData(user: User | null, opts: {
       return true;
     } catch (e) {
       console.error('Contribute error:', e);
-      showToast(e instanceof APIError ? e.message : t('kid.errors.couldNotSave'));
+      showToast(errorText(e, t, t('kid.errors.couldNotSave')));
       return false;
     } finally {
       markGoal(commitmentId, false);
@@ -398,7 +399,12 @@ export function useKidData(user: User | null, opts: {
 
   // The slider moves in steps; only where it comes to rest is saved, so a
   // PIN is asked for once.
-  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const autoSaves = useRef(new Map<number, { timer: ReturnType<typeof setTimeout>; save: () => void }>());
+  // Leaving the screens saves what the slider was left at.
+  useEffect(() => {
+    const pending = autoSaves.current;
+    return () => pending.forEach(p => { clearTimeout(p.timer); p.save(); });
+  }, []);
   const setAutoContribute = useCallback((commitmentId: number, percent: number) => {
     // Optimistic so the slider feels responsive.
     setPoints(prev => prev && ({
@@ -406,16 +412,19 @@ export function useKidData(user: User | null, opts: {
       active_commitments: prev.active_commitments.map(c =>
         c.id === commitmentId ? { ...c, auto_contribute_percent: percent } : c),
     }));
-    clearTimeout(autoSaveTimer.current);
-    autoSaveTimer.current = setTimeout(async () => {
+    clearTimeout(autoSaves.current.get(commitmentId)?.timer);
+    const save = async () => {
+      autoSaves.current.delete(commitmentId);
       try {
         await api.commitments.setAutoContribute(commitmentId, percent);
       } catch (e) {
         console.error('Auto-contribute error:', e);
+        showToast(errorText(e, t, t('kid.errors.couldNotSave')));
         await loadExtras();
       }
-    }, 500);
-  }, [loadExtras]);
+    };
+    autoSaves.current.set(commitmentId, { save, timer: setTimeout(save, 500) });
+  }, [loadExtras, showToast, t]);
 
   const breakCommitment = useCallback(async (commitmentId: number, shared: boolean) => {
     if (!window.confirm(shared ? t('kid.goal.leaveConfirm') : t('kid.goal.stopConfirm'))) return;
@@ -426,7 +435,7 @@ export function useKidData(user: User | null, opts: {
       showToast(shared ? t('kid.goal.leftToast') : t('kid.goal.stoppedToast'));
     } catch (e) {
       console.error('Break commitment error:', e);
-      showToast(t('kid.errors.couldNotCancelGoal'));
+      showToast(errorText(e, t, t('kid.errors.couldNotCancelGoal')));
     } finally {
       markGoal(commitmentId, false);
     }

@@ -131,6 +131,8 @@ export const KidApp: React.FC = () => {
       data.showToast(t('linkedAccounts.linkedToast'));
     } else if (authError === 'linked_to_other_profile') {
       data.showToast(t('profile.authError.linkedToOther'));
+    } else if (authError === 'pin_first') {
+      data.showToast(t('profile.authError.pinFirst'));
     } else {
       data.showToast(t('linkedAccounts.linkFailed'));
     }

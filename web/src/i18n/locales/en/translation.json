@@ -1210,7 +1210,7 @@
       "picturePinHint": "Tap 4 pictures",
       "picturePinClear": "Start again",
       "pinForTitle": "Ask for the PIN when",
-      "pinFor_rewards": "Choosing a reward (farm items too)",
+      "pinFor_rewards": "Choosing a reward (farm items and paying into family goals too)",
       "pinFor_care": "Caring for the animal: feeding, treats, play, free picks",
       "pinFor_goals": "Moving points in or out of a savings goal",
       "pinFor_animal": "Renaming the animal or removing its picture",
@@ -2057,7 +2057,8 @@
       "providerError": "{{provider}} sign-in was cancelled or failed.",
       "providerUnavailable": "{{provider}} is not reachable right now.",
       "sessionRequired": "Sign in to your profile before linking an account.",
-      "wrongAccount": "That {{provider}} account belongs to a different profile."
+      "wrongAccount": "That {{provider}} account belongs to a different profile.",
+      "pinFirst": "Ask a grown-up to have your PIN asked for when you open your profile, then link the account."
     },
     "back": "Back",
     "claim": {

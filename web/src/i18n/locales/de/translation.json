@@ -1031,7 +1031,7 @@
       "picturePinHint": "Tippe auf 4 Bilder",
       "picturePinClear": "Neu anfangen",
       "pinForTitle": "Nach der PIN fragen beim",
-      "pinFor_rewards": "Aussuchen einer Belohnung (auch für den Bauernhof)",
+      "pinFor_rewards": "Aussuchen einer Belohnung (auch für den Bauernhof und beim Einzahlen in Familienziele)",
       "pinFor_care": "Versorgen des Tiers: Füttern, Leckerli, Spielen, Geschenke",
       "pinFor_goals": "Verschieben von Punkten in ein Sparziel oder heraus",
       "pinFor_animal": "Umbenennen des Tiers oder Entfernen seines Bildes",
@@ -1835,7 +1835,8 @@
       "providerError": "Die Anmeldung mit {{provider}} wurde abgebrochen oder ist fehlgeschlagen.",
       "providerUnavailable": "{{provider}} ist gerade nicht erreichbar.",
       "sessionRequired": "Melde dich in deinem Profil an, bevor du ein Konto verknüpfst.",
-      "wrongAccount": "Dieses {{provider}}-Konto gehört zu einem anderen Profil."
+      "wrongAccount": "Dieses {{provider}}-Konto gehört zu einem anderen Profil.",
+      "pinFirst": "Bitte einen Erwachsenen, die PIN beim Öffnen deines Profils abfragen zu lassen. Dann kannst du das Konto verknüpfen."
     },
     "back": "Zurück",
     "claim": {

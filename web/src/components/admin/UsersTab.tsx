@@ -227,7 +227,12 @@ const UserForm: React.FC<{
         </label>
         <label className={ui.field}>
           <span className={ui.label}>{t('admin.usersTab.fieldRole')}</span>
-          <select className={ui.input} value={role} onChange={e => setRole(e.target.value as 'admin' | 'child')}>
+          <select className={ui.input} value={role} onChange={e => {
+            setRole(e.target.value as 'admin' | 'child');
+            // A PIN typed for one role isn't carried to the other, where it may not show.
+            setPin('');
+            setPinKind(kindNow);
+          }}>
             <option value="child">{t('admin.usersTab.roleChild')}</option>
             <option value="admin">{t('admin.usersTab.roleAdmin')}</option>
           </select>

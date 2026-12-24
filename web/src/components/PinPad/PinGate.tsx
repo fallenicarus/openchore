@@ -13,6 +13,9 @@ export function PinGate() {
   const { t } = useTranslation();
   const [ask, setAsk] = useState<PinChallenge | null>(null);
   const [error, setError] = useState('');
+  // While a PIN is being checked the request may go through: no second try
+  // and no cancelling until it's answered.
+  const checking = useRef(false);
   const askRef = useRef<PinChallenge | null>(null);
 
   useEffect(() => {
@@ -39,15 +42,18 @@ export function PinGate() {
   if (!ask) return null;
 
   const submit = async (pin: string) => {
+    if (checking.current) return;
+    checking.current = true;
     setError(''); // so a second wrong PIN still resets the pad
     const wrong = await ask.attempt(pin);
+    checking.current = false;
     if (askRef.current !== ask) return; // closed meanwhile
     if (wrong) setError(t('profile.incorrectPin'));
     else close();
   };
 
   return (
-    <Sheet title={t('profile.enterPin')} onClose={() => { ask.cancel(); close(); }}>
+    <Sheet title={t('profile.enterPin')} onClose={() => { if (!checking.current) { ask.cancel(); close(); } }}>
       <PinPad
         error={error}
         length={ask.length}

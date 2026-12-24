@@ -12,6 +12,7 @@ import {
 import { BrandMark } from '../components/BrandMark/BrandMark';
 import { HomeButton } from '../components/HomeButton/HomeButton';
 import { PersonAvatar } from '../components/PersonAvatar/PersonAvatar';
+import { errorText } from '../components/PinPad/errorText';
 import { PinGate } from '../components/PinPad/PinGate';
 import { RewardConfirm } from '../components/RewardConfirm/RewardConfirm';
 import { DoorRewards } from './DoorRewards';
@@ -30,6 +31,7 @@ const AUTH_ERROR_KEYS: Record<string, string> = {
   invalid_state: 'profile.authError.invalidState',
   exchange_failed: 'profile.authError.exchangeFailed',
   session_required: 'profile.authError.sessionRequired',
+  pin_first: 'profile.authError.pinFirst',
   linked_to_other_profile: 'profile.authError.linkedToOther',
 };
 
@@ -242,10 +244,8 @@ export const ProfileSelection: React.FC = () => {
         // Only a linked account can say it's them: sign in first.
         setPicked(null);
         handleSelect(user);
-      } else if (code === 'locked_out') {
-        setRewardError(t('profile.lockedOut', { seconds: (e as APIError).data?.retry_after_seconds ?? 30 }));
-      } else if (code !== 'pin_required') { // that one: they closed the PIN pad
-        setRewardError(e instanceof APIError ? e.message : t('kid.errors.redemptionFailed'));
+      } else {
+        setRewardError(errorText(e, t, t('kid.errors.redemptionFailed')));
       }
     } finally {
       setGetting(false);

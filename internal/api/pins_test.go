@@ -243,3 +243,20 @@ func TestProfileRewards(t *testing.T) {
 	}
 	redeem(linked, film, http.StatusForbidden)
 }
+
+// A family goal can be spent by anyone in it, so paying in is "choosing a
+// reward": otherwise a sibling could empty a tap-open profile through one.
+func TestKidPinCoversFamilyGoals(t *testing.T) {
+	env := setupTest(t)
+	env.createAdmin(t)
+	kid := env.kidWithPin(t, "Mia", "4321")
+	env.addPoints(t, kid, 100)
+	h := sessionHeaders(kid)
+	path := fmt.Sprintf("/api/rewards/%d/commit", env.reward(t, "Trip", 100, map[string]any{"shareable": true}))
+	env.expectStatus(t, "POST", path, map[string]any{"auto_contribute_percent": 50}, h, http.StatusForbidden).Body.Close()
+	goal := decode[model.RewardCommitment](t, env.expectStatus(t, "POST", path, nil, h, http.StatusCreated))
+	base := fmt.Sprintf("/api/commitments/%d", goal.ID)
+	env.expectStatus(t, "POST", base+"/contribute", map[string]any{"amount": 100}, h, http.StatusForbidden).Body.Close()
+	env.expectStatus(t, "PUT", base+"/auto-contribute", map[string]any{"percent": 50}, h, http.StatusForbidden).Body.Close()
+	env.expectStatus(t, "POST", base+"/contribute", map[string]any{"amount": 100}, withPin(h, "4321"), http.StatusOK).Body.Close()
+}

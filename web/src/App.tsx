@@ -8,6 +8,12 @@ import { Dashboard } from './pages/Dashboard';
 import { AmbientDashboard } from './pages/AmbientDashboard';
 import { useIdleRedirect } from './hooks/useIdleRedirect';
 
+// The address bar changes at once, but the router draws the new screen in a
+// transition. If the person is signed out in between (the Home button, or a
+// late "session expired" reply), the old screen's guard still runs once: it
+// must wait then, or its redirect replaces where they were going.
+const useLeaving = () => useLocation().pathname !== window.location.pathname;
+
 // Admin screens live inside a parent's own profile: sign in as a parent and
 // the "Manage" button appears. The server enforces the role on every call;
 // this only keeps non-admins off the pages.
@@ -27,9 +33,11 @@ const PhotoUpload = React.lazy(() => import('./pages/PhotoUpload').then(m => ({ 
 
 const RequireAdmin: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { user, signedOutHere } = useAuth();
+  const leaving = useLeaving();
   // Signing out on purpose (Home button, "Wall display") leaves for the wall,
   // but the sign-out can land a render before the router arrives there; don't
   // bounce that person to the picker on the way.
+  if (!user && leaving) return null;
   if (!user) return <Navigate to={signedOutHere ? '/ambient' : '/login'} replace />;
   if (user.role !== 'admin') return <Navigate to="/" replace />;
   return children;
@@ -42,6 +50,7 @@ const RequireAdmin: React.FC<{ children: React.ReactElement }> = ({ children }) 
 const SignedOut: React.FC = () => {
   const { signInOptions, signedOutHere } = useAuth();
   const location = useLocation();
+  const leaving = useLeaving();
   const provider = signInOptions.start_page === 'provider' && !signedOutHere ? signInOptions.start_provider : undefined;
   // Decided once per visit, so a re-render doesn't re-check the loop guard.
   const [redirect] = useState(() => !!provider && claimAutoSignIn());
@@ -52,7 +61,7 @@ const SignedOut: React.FC = () => {
     }
   }, [redirect, provider, location.pathname, location.search]);
 
-  if (redirect) return null;
+  if (redirect || leaving) return null;
   return <Navigate to={signInOptions.start_page === 'wall' ? '/ambient' : '/login'} replace />;
 };
 

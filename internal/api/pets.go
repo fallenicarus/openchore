@@ -80,7 +80,10 @@ func (h *PetHandler) describe(ctx context.Context, p *model.Pet, owner *model.Us
 	// Nothing hides under New (todayDone = true clears hiding).
 	pet.Describe(p, yesterday, isNew || pet.CaughtUp(chores))
 	if !isNew {
-		p.DaysLeft = pet.DaysLeft(p, deathDays)
+		// On a no-penalty holiday a missed chore can't bring it closer.
+		if !slices.ContainsFunc(chores, func(c model.ScheduledChore) bool { return c.NoPenalties }) {
+			p.DaysLeft = pet.DaysLeft(p, deathDays)
+		}
 	} else {
 		items, err := h.store.ListPetJoyItems(ctx, p.ID)
 		if err != nil {

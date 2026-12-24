@@ -62,6 +62,9 @@ date, with times and late rules), `unassign_chore`, `update_schedule`,
 buttons), pause for vacation, reset PINs, remove. `get_display_settings` shows
 how the person screens are set up.
 
+**Holidays**: `list_holidays`, `create_holiday`, `update_holiday`,
+`end_holiday` (weekdays use a weekend day's chores for a while).
+
 **Approvals, points, rewards, streaks**: approve/reject, balances and history,
 manual adjustments, behaviours (`list_behaviours`, `create_behaviour`,
 `update_behaviour`, `delete_behaviour`, `apply_behaviour`: a fixed list of good

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import type { ScheduledChore, User } from '../../types';
+import { Icon } from '../../design';
 import { lateTickFloor, localDateStr } from '../../utils';
 import { isDone, type ChoreView } from './choreView';
 import { ChoreGroups, Notice, OwnTaskEntry, PausedNotice, StreakBar } from './parts';
@@ -120,6 +121,9 @@ export function WeekScreen({ user, data, topBar, viewOf, tts, onToggle, onPhoto,
       <StreakBar streak={streak} />
 
       <h2 className={s.dayTitle}>{dayLabel}</h2>
+      {!user.paused && dayChores[0]?.holiday && (
+        <p className={s.holiday}><Icon name="cal" /> {t('kid.holiday', { name: dayChores[0].holiday })}</p>
+      )}
       {user.paused ? (
         <PausedNotice />
       ) : data.weekChores == null ? null : dayChores.length === 0 ? (

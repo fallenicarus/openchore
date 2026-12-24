@@ -1024,6 +1024,45 @@
         "bonusFor": "Bonus for {{name}}",
         "wallFor": "Wall display for {{name}}",
         "choresFor": "Chore points count for {{name}}"
+      },
+      "holidays": {
+        "title": "Holidays",
+        "description": "During a holiday, Monday to Friday use Saturday's or Sunday's weekly chores instead of their own. Real weekends don't change. One-off and every-few-days chores stay on their own dates. To hide all of someone's chores, pause them in People instead.",
+        "formNew": "New holiday",
+        "formEdit": "Edit holiday",
+        "name": "Name",
+        "namePlaceholder": "Summer break",
+        "first": "First day",
+        "last": "Last day",
+        "begunHelp": "This holiday has started. Changes apply from today; finished days stay as they were.",
+        "useDay": "Weekdays use",
+        "saturday": "Saturday's chores",
+        "sunday": "Sunday's chores",
+        "who": "Who it's for",
+        "everyone": "Everyone",
+        "noPenalties": "No penalties",
+        "noPenaltiesHelp": "Every day of the holiday, weekends too: missed chores cost no points and don't break a streak, and late ones still earn full points. A chore that locks after its due time still locks.",
+        "penaltiesOff": "No penalties",
+        "penaltiesOn": "Penalties apply",
+        "repeat": "Weekend-only chores to repeat on weekdays",
+        "repeatHelp": "Untick any that shouldn't come up, and pay points, every weekday.",
+        "add": "Add holiday",
+        "save": "Save",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "editNamed": "Edit {{name}}",
+        "end": "End now",
+        "endNamed": "End {{name}} now",
+        "delete": "Delete",
+        "deleteNamed": "Delete {{name}}",
+        "on": "On now",
+        "confirmEnd": "End {{name}} now? Today goes back to its normal chores. Finished days stay as they were.",
+        "confirmDelete": "Delete {{name}}?",
+        "nobody": "Choose at least one person.",
+        "saved": "Holiday saved.",
+        "ended": "Holiday ended.",
+        "deleted": "Holiday deleted.",
+        "failed": "Couldn't save the holiday."
       }
     },
     "skins": {
@@ -1941,7 +1980,8 @@
     },
     "coach": {
       "title": "From your coach"
-    }
+    },
+    "holiday": "Holiday: {{name}}"
   },
   "linkedAccounts": {
     "confirmSignOutEverywhere": "Sign this profile out on every device, including this one?",
@@ -2130,7 +2170,8 @@
       "enough": "That's enough new ones for today. Try again tomorrow!",
       "newFailed": "Couldn't find a new one. Try again."
     },
-    "behaviourBadge": "{{name}}: {{value}} behaviour points today"
+    "behaviourBadge": "{{name}}: {{value}} behaviour points today",
+    "holiday": "Holiday"
   },
   "behaviours": {
     "title": "Behaviours",

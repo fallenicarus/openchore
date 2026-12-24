@@ -74,6 +74,7 @@ is 66 and not 92. If she had skipped a "Make bed" instead, it would be
 | Worth | The chore's point value. A schedule's points multiplier isn't applied |
 | Done | Completed and approved, or waiting for a grown-up. A rejected try isn't done |
 | Excused | Left out of both sides of the division: neither assigned nor done |
+| Missed on a holiday with "No penalties" on | Left out of both sides, like an excused chore |
 | Paused days | Left out entirely |
 | Today | A chore due today joins both sides when it's done, or joins the assigned side when it expires or the day ends. Nobody is marked down in the morning for chores that aren't due yet |
 | No points | If none of a person's assigned chores carry points that week, the score is 100 × chores done ÷ chores assigned |

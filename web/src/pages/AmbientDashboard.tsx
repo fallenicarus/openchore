@@ -398,6 +398,7 @@ function Door({ p, now, fmtTime }: { p: PersonDay; now: Date; fmtTime: (d: Date)
           {p.streak > 0 && (
             <span className={styles.streak}><Icon name="flame" />{t('wall.streak', { count: p.streak })}</span>
           )}
+          {p.chores[0]?.holiday && <span className={styles.holiday} title={p.chores[0].holiday}><Icon name="cal" />{t('wall.holiday')}</span>}
           <span>{t('wall.ptsToday', { count: p.pointsToday })}</span>
         </div>
       </div>

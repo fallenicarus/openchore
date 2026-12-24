@@ -117,6 +117,17 @@
   font-weight: 600;
   color: var(--ink-muted);
 }
+.holiday {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--space-1) 2px;
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  font-weight: 700;
+  color: var(--ink);
+}
+.holiday svg { width: 16px; height: 16px; flex: none; }
 .todayLine:empty { display: none; }
 .todayLine strong { color: var(--ink); }
 .nudges { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-5); }

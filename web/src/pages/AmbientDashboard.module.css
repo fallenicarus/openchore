@@ -96,6 +96,8 @@
 .meta2 { margin-top: 2px; font-size: 14px; }
 .allDone { color: var(--ink); }
 .stars, .streak { display: inline-flex; align-items: center; gap: 4px; }
+.holiday { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); }
+.holiday svg { width: 16px; height: 16px; }
 .stars svg, .streak svg { width: 16px; height: 16px; color: var(--star); fill: var(--star); stroke-width: 1.5; }
 
 /* The person's DayProgress, fitted to the door. */

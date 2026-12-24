@@ -242,6 +242,13 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Post("/chores/{id}/schedules", chores.CreateSchedule)
 				r.Delete("/chores/{id}/schedules/{scheduleID}", chores.DeleteSchedule)
 				r.Get("/schedules", chores.ListAllSchedules)
+
+				// Holidays: weekend chores on weekdays for a while
+				r.Get("/holidays", chores.ListHolidays)
+				r.Post("/holidays", chores.CreateHoliday)
+				r.Put("/holidays/{id}", chores.UpdateHoliday)
+				r.Delete("/holidays/{id}", chores.EndHoliday)
+
 				r.Get("/chores/possible-points", chores.PossiblePoints)
 				r.Put("/schedules/{scheduleID}", chores.UpdateSchedule)
 				r.Post("/schedules/{scheduleID}/excuse", chores.Excuse)

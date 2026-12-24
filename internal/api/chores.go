@@ -522,6 +522,9 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to check completion")
 		return
 	}
+	// A chore that was late when first ticked stays late, also when the old
+	// row can't be reused below.
+	lateTick := isExpired || (existing != nil && existing.UncompletedAt != nil && existing.LateTick)
 	if existing != nil && existing.UncompletedAt != nil && needsChildPhoto &&
 		existing.PhotoURL == "" && req.PhotoURL == "" &&
 		(existing.Status == model.StatusApproved || existing.Status == model.StatusPending) {
@@ -569,50 +572,27 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				if user != nil && user.Role == "admin" && existing.Status == model.StatusPending {
+					if err := h.store.UpdateCompletionStatus(r.Context(), existing.ID, model.StatusApproved, approverID); err != nil {
+						writeError(w, http.StatusInternalServerError, "failed to approve completion")
+						return
+					}
 					existing.Status = model.StatusApproved
 					existing.ApprovedBy = &approverID
 					now := time.Now()
 					existing.ApprovedAt = &now
-					_ = h.store.UpdateCompletionStatus(r.Context(), existing.ID, model.StatusApproved, approverID)
 				}
 				if existing.Status == model.StatusApproved {
-					// Bonus chores that were originally credited 0 points (because
-					// required/core weren't done yet) can now qualify if the kid has
-					// since finished the rest of the day. Re-run the gate and credit
-					// the difference via a fresh chore_complete transaction (all
-					// point changes must go through point_transactions per
-					// CLAUDE.md). We only ever credit the delta, so stacking
-					// unchecks/rechecks can't multi-credit the bonus.
-					reviveChore, _ := h.store.GetChore(r.Context(), schedule.ChoreID)
-					if reviveChore != nil && reviveChore.Category == model.CategoryCore {
-						if h.shouldAwardCorePoints(r.Context(), existing.CompletedBy, req.CompletionDate) {
-							fullPts, _ := h.store.GetChorePointsForSchedule(r.Context(), scheduleID)
-							alreadyCredited, _ := h.store.GetNetPointsForCompletion(r.Context(), existing.ID)
-							delta := fullPts - alreadyCredited
-							if delta > 0 {
-								if err := h.store.CreditChorePoints(r.Context(), existing.CompletedBy, existing.ID, delta); err != nil {
-									log.Printf("error crediting core delta on revive for completion %d: %v", existing.ID, err)
-								}
-							}
-						}
-					}
-					if reviveChore != nil && reviveChore.Category == model.CategoryBonus {
-						if h.shouldAwardBonusPoints(r.Context(), existing.CompletedBy, req.CompletionDate) {
-							fullPts, _ := h.store.GetChorePointsForSchedule(r.Context(), scheduleID)
-							alreadyCredited, _ := h.store.GetNetPointsForCompletion(r.Context(), existing.ID)
-							delta := fullPts - alreadyCredited
-							if delta > 0 {
-								if err := h.store.CreditChorePoints(r.Context(), existing.CompletedBy, existing.ID, delta); err != nil {
-									log.Printf("error crediting bonus delta on revive for completion %d: %v", existing.ID, err)
-								}
-							}
-						}
-					}
-					// Recalculate streak after revival
-					if err := h.store.RecalculateStreak(r.Context(), existing.CompletedBy, req.CompletionDate); err != nil {
-						log.Printf("error recalculating streak for user %d: %v", existing.CompletedBy, err)
+					// A re-tick pays by the same rules as a first tick, and
+					// tops up only what isn't on the completion yet, so
+					// un-ticking and re-ticking can't pay twice.
+					h.settleRetick(r.Context(), schedule, chore, existing)
+					for _, uid := range peopleFor(schedule, existing.CompletedBy) {
+						h.openGates(r.Context(), chore, uid, req.CompletionDate)
 					}
 					h.refundLatePenalty(r.Context(), schedule, req.CompletionDate)
+				}
+				for _, uid := range peopleFor(schedule, existing.CompletedBy) {
+					h.refreshStreak(r.Context(), uid, "")
 				}
 				// Note: we intentionally do NOT fire EventChoreCompleted on
 				// revive. A revive isn't a fresh completion — it's reversing an
@@ -671,37 +651,13 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		CompletionDate:  req.CompletionDate,
 		ApprovedBy:      approvedBy,
 		ApprovedAt:      approvedAt,
+		LateTick:        lateTick,
 	}
 	var pts int
 	var expiryPenalty int
 	// Only calculate points and streak if immediately approved
 	if status == model.StatusApproved {
-		// Credit or penalize points based on expiry status
-		pts, _ = h.store.GetChorePointsForSchedule(r.Context(), scheduleID)
-
-		// Core chore points only count once required chores are complete
-		if chore != nil && chore.Category == model.CategoryCore {
-			if !h.shouldAwardCorePoints(r.Context(), completedBy, req.CompletionDate) {
-				pts = 0
-			}
-		}
-
-		// Bonus chore points only count once required + core chores are complete
-		if chore != nil && chore.Category == model.CategoryBonus {
-			if !h.shouldAwardBonusPoints(r.Context(), completedBy, req.CompletionDate) {
-				pts = 0
-			}
-		}
-
-		if isExpired {
-			switch schedule.ExpiryPenalty {
-			case model.ExpiryNoPoints:
-				pts = 0
-			case model.ExpiryPenalty:
-				pts = 0
-				expiryPenalty = schedule.ExpiryPenaltyValue
-			}
-		}
+		pts, expiryPenalty = h.pointsDue(r.Context(), schedule, chore, completion)
 	}
 
 	if err := h.store.CompleteChoreAndCreditPoints(r.Context(), completion, pts, expiryPenalty); err != nil {
@@ -716,27 +672,15 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 	grantPetForCompletion(r.Context(), h.store, completion)
 
 	if status == model.StatusApproved {
-		// Completing a required chore can be the event that opens the core gate.
-		if chore != nil && chore.Category == model.CategoryRequired {
-			h.creditPendingCorePoints(r.Context(), completedBy, req.CompletionDate)
-		}
-
-		// Completing a required/core chore can be the event that opens the
-		// bonus gate. Retroactively credit any approved bonus completions for
-		// this user/date that were originally capped at 0.
-		if chore != nil && (chore.Category == model.CategoryRequired || chore.Category == model.CategoryCore) {
-			h.creditPendingBonusPoints(r.Context(), completedBy, req.CompletionDate)
-		}
-
-		// Recalculate streak
-		if err := h.store.RecalculateStreak(r.Context(), completedBy, req.CompletionDate); err != nil {
-			log.Printf("error recalculating streak for user %d: %v", completedBy, err)
+		for _, uid := range peopleFor(schedule, completedBy) {
+			h.openGates(r.Context(), chore, uid, req.CompletionDate)
 		}
 		h.refundLatePenalty(r.Context(), schedule, req.CompletionDate)
-	}
-
-	if status == model.StatusApproved {
 		h.finishFCFS(r.Context(), schedule, chore, completion, pts)
+	}
+	// A tick waiting for a parent keeps the streak going too.
+	for _, uid := range peopleFor(schedule, completedBy) {
+		h.refreshStreak(r.Context(), uid, "")
 	}
 
 	// Fire webhook
@@ -786,7 +730,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 			if err == nil {
 				allDone := len(todayChores) > 0
 				for _, c := range todayChores {
-					if !c.Completed && model.CountsTowardDay(c.Category) {
+					if !c.IsDone() && model.CountsTowardDay(c.Category) {
 						allDone = false
 						break
 					}
@@ -872,7 +816,7 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 	// whole group and takes back the taker's points, so only the taker or a
 	// parent may do it. A copy nobody has taken (only a rejected try or an
 	// excuse on it) is unchecked on its own, leaving the rest of the group.
-	streakUsers := []int64{completedBy}
+	affected := peopleFor(schedule, completedBy)
 	fcfsTakenBy := int64(0)
 	petCompletions := []int64{completionID} // New pet rules: grants to take back
 	if schedule != nil && schedule.AssignmentType == model.AssignmentFCFS && schedule.FcfsGroupID != nil {
@@ -898,7 +842,7 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 		if err != nil {
 			return http.StatusInternalServerError, "failed to uncomplete FCFS group"
 		}
-		streakUsers = append(streakUsers, assignees...)
+		affected = append(affected, assignees...)
 	} else {
 		if err := h.store.UncompleteChoreAndDebitPoints(r.Context(), scheduleID, dateStr, completedBy, completionID, netPoints); err != nil {
 			return http.StatusInternalServerError, "failed to uncomplete chore"
@@ -916,25 +860,25 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 		}
 	}
 
-	// Recalculate streaks
-	recalculated := map[int64]bool{}
-	for _, uid := range streakUsers {
-		if uid <= 0 || recalculated[uid] {
+	// Take back what this chore had unlocked, and recount streaks.
+	var unticked *model.Chore
+	if schedule != nil {
+		unticked, _ = h.store.GetChore(r.Context(), schedule.ChoreID)
+	}
+	seen := map[int64]bool{}
+	for _, uid := range affected {
+		if uid <= 0 || seen[uid] {
 			continue
 		}
-		recalculated[uid] = true
-		if err := h.store.RecalculateStreak(r.Context(), uid, dateStr); err != nil {
-			log.Printf("error recalculating streak for user %d: %v", uid, err)
-		}
+		seen[uid] = true
+		h.closeGates(r.Context(), unticked, uid, dateStr)
+		h.refreshStreak(r.Context(), uid, dateStr)
 	}
 
 	// Fire webhook
 	choreTitle := ""
-	if schedule != nil {
-		chore, _ := h.store.GetChore(r.Context(), schedule.ChoreID)
-		if chore != nil {
-			choreTitle = chore.Title
-		}
+	if unticked != nil {
+		choreTitle = unticked.Title
 	}
 	uncompleteUser, _ := h.store.GetUser(r.Context(), completedBy)
 	uncompleteUserName := ""
@@ -1006,46 +950,29 @@ func (h *ChoreHandler) Approve(w http.ResponseWriter, r *http.Request) {
 func (h *ChoreHandler) approveCompletion(ctx context.Context, completion *model.ChoreCompletion, approverID *int64) error {
 	schedule, _ := h.store.GetSchedule(ctx, completion.ChoreScheduleID)
 	var chore *model.Chore
-	var pts int
+	var pts, expiryPenalty int
 	if schedule != nil {
-		pts, _ = h.store.GetChorePointsForSchedule(ctx, schedule.ID)
 		chore, _ = h.store.GetChore(ctx, schedule.ChoreID)
-
-		// Core points only count once required chores are done; bonus
-		// points once required and core are done.
-		if chore != nil && chore.Category == model.CategoryCore &&
-			!h.shouldAwardCorePoints(ctx, completion.CompletedBy, completion.CompletionDate) {
-			pts = 0
-		}
-		if chore != nil && chore.Category == model.CategoryBonus &&
-			!h.shouldAwardBonusPoints(ctx, completion.CompletedBy, completion.CompletionDate) {
-			pts = 0
-		}
+		pts, expiryPenalty = h.pointsDue(ctx, schedule, chore, completion)
 	}
 
-	if err := h.store.ApproveCompletionAndCreditPoints(ctx, completion.ID, approverID, pts); err != nil {
+	if err := h.store.ApproveCompletionAndCreditPoints(ctx, completion.ID, approverID, pts, expiryPenalty); err != nil {
 		return err
 	}
 	// New pet rules: a pending tick already gave its share; this only
 	// matters for one made before the switch (idempotent either way).
 	grantPetForCompletion(ctx, h.store, completion)
 
-	// Approving a required completion can open the core gate, and a
-	// required/core one the bonus gate: credit anything capped at 0.
-	if chore != nil && chore.Category == model.CategoryRequired {
-		h.creditPendingCorePoints(ctx, completion.CompletedBy, completion.CompletionDate)
-	}
-	if chore != nil && (chore.Category == model.CategoryRequired || chore.Category == model.CategoryCore) {
-		h.creditPendingBonusPoints(ctx, completion.CompletedBy, completion.CompletionDate)
-	}
-
-	if err := h.store.RecalculateStreak(ctx, completion.CompletedBy, completion.CompletionDate); err != nil {
-		log.Printf("error recalculating streak for user %d: %v", completion.CompletedBy, err)
+	for _, uid := range peopleFor(schedule, completion.CompletedBy) {
+		h.openGates(ctx, chore, uid, completion.CompletionDate)
 	}
 	h.refundLatePenalty(ctx, schedule, completion.CompletionDate)
 
 	// A first-come chore that waited for approval is taken now.
 	h.finishFCFS(ctx, schedule, chore, completion, pts)
+	for _, uid := range peopleFor(schedule, completion.CompletedBy) {
+		h.refreshStreak(ctx, uid, "")
+	}
 
 	userName := ""
 	if u, _ := h.store.GetUser(ctx, completion.CompletedBy); u != nil {
@@ -1084,6 +1011,11 @@ func (h *ChoreHandler) Reject(w http.ResponseWriter, r *http.Request) {
 	}
 	// New pet rules: a turned-down try gives nothing.
 	revertPetGrants(r.Context(), h.store, id)
+	// A rejected chore isn't done, so the day may no longer count.
+	schedule, _ := h.store.GetSchedule(r.Context(), completion.ChoreScheduleID)
+	for _, uid := range peopleFor(schedule, completion.CompletedBy) {
+		h.refreshStreak(r.Context(), uid, completion.CompletionDate)
+	}
 
 	// Discord notification for rejection
 	{
@@ -1092,7 +1024,7 @@ func (h *ChoreHandler) Reject(w http.ResponseWriter, r *http.Request) {
 			userName = u.Name
 		}
 		choreTitle := ""
-		if schedule, _ := h.store.GetSchedule(r.Context(), completion.ChoreScheduleID); schedule != nil {
+		if schedule != nil {
 			if c, _ := h.store.GetChore(r.Context(), schedule.ChoreID); c != nil {
 				choreTitle = c.Title
 			}
@@ -1144,87 +1076,6 @@ func (h *ChoreHandler) AttachPhoto(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// shouldAwardBonusPoints returns true if all required and core chores for the
-// given user and date are approved, meaning bonus points should be awarded.
-func (h *ChoreHandler) shouldAwardBonusPoints(ctx context.Context, userID int64, date string) bool {
-	todayChores, err := h.store.GetScheduledChoresForUser(ctx, userID, []string{date}, time.Now())
-	if err != nil {
-		return false
-	}
-	for _, c := range todayChores {
-		if c.Category == model.CategoryRequired || c.Category == model.CategoryCore {
-			if !c.Completed || c.CompletionStatus == nil || (*c.CompletionStatus != model.StatusApproved && *c.CompletionStatus != model.StatusExcused) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// shouldAwardCorePoints returns true if all required chores for the
-// given user and date are approved or excused, meaning core points should be awarded.
-func (h *ChoreHandler) shouldAwardCorePoints(ctx context.Context, userID int64, date string) bool {
-	todayChores, err := h.store.GetScheduledChoresForUser(ctx, userID, []string{date}, time.Now())
-	if err != nil {
-		return false
-	}
-	for _, c := range todayChores {
-		if c.Category == model.CategoryRequired {
-			if !c.Completed || c.CompletionStatus == nil || (*c.CompletionStatus != model.StatusApproved && *c.CompletionStatus != model.StatusExcused) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// creditPendingBonusPoints retroactively credits approved bonus completions
-// for the given user/date that were capped at 0 points because the
-// required/core gate was closed at the time of their approval. Call after an
-// event that can open the gate (a required or core chore transitioning to
-// approved). No-op if the gate is still closed. Only the delta between the
-// chore's full value and what's already on the completion is credited, so
-// repeated calls can't multi-credit the same completion.
-func (h *ChoreHandler) creditPendingBonusPoints(ctx context.Context, userID int64, date string) {
-	if !h.shouldAwardBonusPoints(ctx, userID, date) {
-		return
-	}
-	scheduled, err := h.store.GetScheduledChoresForUser(ctx, userID, []string{date}, time.Now())
-	if err != nil {
-		log.Printf("error fetching scheduled chores for bonus reevaluation user %d date %s: %v", userID, date, err)
-		return
-	}
-	for _, sc := range scheduled {
-		if sc.Category != model.CategoryBonus || sc.CompletionID == nil {
-			continue
-		}
-		// Only approved completions get points; pending bonus completions
-		// are credited when the admin approves them.
-		if sc.CompletionStatus == nil || *sc.CompletionStatus != model.StatusApproved {
-			continue
-		}
-		if !h.completedBy(ctx, *sc.CompletionID, userID) {
-			continue
-		}
-		fullPts, err := h.store.GetChorePointsForSchedule(ctx, sc.ScheduleID)
-		if err != nil {
-			log.Printf("error fetching points for schedule %d: %v", sc.ScheduleID, err)
-			continue
-		}
-		alreadyCredited, err := h.store.GetNetPointsForCompletion(ctx, *sc.CompletionID)
-		if err != nil {
-			log.Printf("error fetching net points for completion %d: %v", *sc.CompletionID, err)
-			continue
-		}
-		delta := fullPts - alreadyCredited
-		if delta > 0 {
-			if err := h.store.CreditChorePoints(ctx, userID, *sc.CompletionID, delta); err != nil {
-				log.Printf("error crediting retroactive bonus points for user %d completion %d: %v", userID, *sc.CompletionID, err)
-			}
-		}
-	}
-}
-
 // finishFCFS runs once a first-come completion is approved (straight away or
 // by a parent later): everyone else's copy is marked done by the finisher, at
 // 0 points, and the chore.fcfs_completed webhook fires. No-op for other chores.
@@ -1234,6 +1085,17 @@ func (h *ChoreHandler) finishFCFS(ctx context.Context, schedule *model.ChoreSche
 	}
 	if err := h.store.CompleteFCFSSiblings(ctx, *schedule.FcfsGroupID, completion.CompletedBy, schedule.ID, completion.CompletionDate); err != nil {
 		log.Printf("error completing FCFS siblings: %v", err)
+	}
+	// Their copy is done now, which can finish their Must dos and their day.
+	assignees, err := h.store.FCFSGroupAssignees(ctx, *schedule.FcfsGroupID)
+	if err != nil {
+		log.Printf("error listing FCFS group %s: %v", *schedule.FcfsGroupID, err)
+	}
+	for _, uid := range assignees {
+		if uid != completion.CompletedBy {
+			h.openGates(ctx, chore, uid, completion.CompletionDate)
+			h.refreshStreak(ctx, uid, "")
+		}
 	}
 
 	userName := ""
@@ -1266,52 +1128,6 @@ func (h *ChoreHandler) completedBy(ctx context.Context, completionID, userID int
 		return false
 	}
 	return c.CompletedBy == userID
-}
-
-// creditPendingCorePoints retroactively credits approved core completions
-// for the given user/date that were capped at 0 points because the
-// required gate was closed at the time of their approval. Call after an
-// event that can open the gate (a required chore transitioning to approved).
-// No-op if the gate is still closed. Only the delta between the chore's
-// full value and what's already on the completion is credited.
-func (h *ChoreHandler) creditPendingCorePoints(ctx context.Context, userID int64, date string) {
-	if !h.shouldAwardCorePoints(ctx, userID, date) {
-		return
-	}
-	scheduled, err := h.store.GetScheduledChoresForUser(ctx, userID, []string{date}, time.Now())
-	if err != nil {
-		log.Printf("error fetching scheduled chores for core reevaluation user %d date %s: %v", userID, date, err)
-		return
-	}
-	for _, sc := range scheduled {
-		if sc.Category != model.CategoryCore || sc.CompletionID == nil {
-			continue
-		}
-		// Only approved completions get points; pending completions
-		// are credited when the admin approves them.
-		if sc.CompletionStatus == nil || *sc.CompletionStatus != model.StatusApproved {
-			continue
-		}
-		if !h.completedBy(ctx, *sc.CompletionID, userID) {
-			continue
-		}
-		fullPts, err := h.store.GetChorePointsForSchedule(ctx, sc.ScheduleID)
-		if err != nil {
-			log.Printf("error fetching points for schedule %d: %v", sc.ScheduleID, err)
-			continue
-		}
-		alreadyCredited, err := h.store.GetNetPointsForCompletion(ctx, *sc.CompletionID)
-		if err != nil {
-			log.Printf("error fetching net points for completion %d: %v", *sc.CompletionID, err)
-			continue
-		}
-		delta := fullPts - alreadyCredited
-		if delta > 0 {
-			if err := h.store.CreditChorePoints(ctx, userID, *sc.CompletionID, delta); err != nil {
-				log.Printf("error crediting retroactive core points for user %d completion %d: %v", userID, *sc.CompletionID, err)
-			}
-		}
-	}
 }
 
 type ExcuseRequest struct {
@@ -1358,13 +1174,9 @@ func (h *ChoreHandler) Excuse(w http.ResponseWriter, r *http.Request) {
 	schedule, _ := h.store.GetSchedule(r.Context(), scheduleID)
 	if schedule != nil {
 		chore, _ := h.store.GetChore(r.Context(), schedule.ChoreID)
-		if chore != nil && chore.Category == model.CategoryRequired {
-			h.creditPendingCorePoints(r.Context(), schedule.AssignedTo, req.Date)
-		}
-		if chore != nil && (chore.Category == model.CategoryRequired || chore.Category == model.CategoryCore) {
-			h.creditPendingBonusPoints(r.Context(), schedule.AssignedTo, req.Date)
-		}
+		h.openGates(r.Context(), chore, schedule.AssignedTo, req.Date)
 	}
+	h.refreshStreak(r.Context(), completion.CompletedBy, "")
 
 	h.dispatcher.Fire("chore.excused", map[string]any{
 		"schedule_id":     scheduleID,

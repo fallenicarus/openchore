@@ -184,15 +184,7 @@ func Describe(p *model.Pet, yesterday string, todayDone bool) {
 // IsDone reports whether a scheduled chore counts as done for the pet:
 // completed (approved or waiting for a grown-up), excused, or a first come,
 // first served chore a sibling got to first. A rejected try doesn't count.
-func IsDone(c model.ScheduledChore) bool {
-	if c.CompletedBySibling {
-		return true
-	}
-	if !c.Completed {
-		return false
-	}
-	return c.CompletionStatus == nil || *c.CompletionStatus != model.StatusRejected
-}
+func IsDone(c model.ScheduledChore) bool { return c.IsDone() }
 
 // Summarize turns a day's chores into a DayResult (Paused left false).
 func Summarize(chores []model.ScheduledChore) DayResult {

@@ -2442,13 +2442,14 @@ func TestRequiredChoresGateCoreChorePoints(t *testing.T) {
 	env.expectStatus(t, "DELETE", fmt.Sprintf("/api/schedules/2/complete?date=%s", today), nil, adminHeaders(), http.StatusNoContent)
 	resp = env.expectStatus(t, "GET", fmt.Sprintf("/api/users/%d/points", kidID), nil, adminHeaders(), http.StatusOK)
 	decodeBody(t, resp, &pts)
-	// Unchecking the 10-point core chore refunds the 5 points that were committed to the goal
-	// and debits 5 points from spendable. Balance becomes 17 - 5 = 12. Committed becomes 18 - 5 = 13.
-	if pts["balance"].(float64) != 12 {
-		t.Fatalf("expected 12 spendable after unchecking core chore, got %v", pts["balance"])
+	// Unchecking the 10-point core chore takes back its points and the 20 bonus points it
+	// unlocked, half of each from the goal. Balance becomes 17 - 5 - 10 = 2. Committed becomes
+	// 18 - 5 - 10 = 3.
+	if pts["balance"].(float64) != 2 {
+		t.Fatalf("expected 2 spendable after unchecking core chore, got %v", pts["balance"])
 	}
-	if pts["committed"].(float64) != 13 {
-		t.Fatalf("expected 13 committed after unchecking core chore, got %v", pts["committed"])
+	if pts["committed"].(float64) != 3 {
+		t.Fatalf("expected 3 committed after unchecking core chore, got %v", pts["committed"])
 	}
 
 	// Recheck core chore -> should revive and re-evaluate gate, crediting the 10 points (5 spendable, 5 committed)
@@ -4638,7 +4639,7 @@ func TestRandomOrderCompletionsAndUncompletionsPointTotals(t *testing.T) {
 		t.Fatalf("expected 10 points after uncompleting core, got %v", pts["balance"])
 	}
 
-	// Step 6: Re-complete Bonus (revival flow) -> restores pre-uncheck state (+30) -> balance 40
+	// Step 6: Re-complete Bonus (revival flow) while Core is undone -> gate closed, +0 -> balance 10
 	env.expectStatus(t, "POST", "/api/schedules/3/complete", map[string]any{
 		"completed_by":    kidID,
 		"completion_date": today,
@@ -4646,11 +4647,11 @@ func TestRandomOrderCompletionsAndUncompletionsPointTotals(t *testing.T) {
 
 	resp = env.expectStatus(t, "GET", fmt.Sprintf("/api/users/%d/points", kidID), nil, childHeaders(kidID), http.StatusOK)
 	decodeBody(t, resp, &pts)
-	if pts["balance"].(float64) != 40 {
-		t.Fatalf("expected 40 points after reviving bonus, got %v", pts["balance"])
+	if pts["balance"].(float64) != 10 {
+		t.Fatalf("expected 10 points after reviving bonus behind a closed gate, got %v", pts["balance"])
 	}
 
-	// Step 7: Re-complete Core (revival flow) -> restores pre-uncheck state (+20) -> balance 60
+	// Step 7: Re-complete Core (revival flow) -> its 20 and the bonus 30 -> balance 60
 	env.expectStatus(t, "POST", "/api/schedules/2/complete", map[string]any{
 		"completed_by":    kidID,
 		"completion_date": today,

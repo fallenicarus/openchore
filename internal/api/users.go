@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -511,7 +513,18 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 
 	// Their farm animal goes with them (the rows cascade); so should its pictures.
 	pet, _ := h.store.GetPetForUser(r.Context(), id)
-	if err := h.store.DeleteUser(r.Context(), id); err != nil {
+	// Chores and rewards they set up are handed to the parent deleting them.
+	heir, err := recordedBy(r.Context(), h.store, UserFromContext(r.Context()))
+	if err == nil && heir == id {
+		// An API token acts as the first parent, who may be this one.
+		heir, err = h.otherAdmin(r.Context(), id)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
+	if err := h.store.DeleteUser(r.Context(), id, heir); err != nil {
+		log.Printf("deleting user %d: %v", id, err)
 		writeError(w, http.StatusInternalServerError, "failed to delete user")
 		return
 	}
@@ -785,6 +798,20 @@ func (h *UserHandler) isLastAdmin(r *http.Request, userID int64) (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+// otherAdmin returns the first parent other than userID.
+func (h *UserHandler) otherAdmin(ctx context.Context, userID int64) (int64, error) {
+	users, err := h.store.ListUsers(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, u := range users {
+		if u.Role == model.RoleAdmin && u.ID != userID {
+			return u.ID, nil
+		}
+	}
+	return 0, errors.New("no other parent profile")
 }
 
 // weekDates returns the Monday-to-Sunday dates of the week containing date.

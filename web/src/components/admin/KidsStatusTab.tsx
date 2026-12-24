@@ -6,6 +6,7 @@ import { api } from '../../api';
 import type { ChoreCategory, User, ScheduledChore, UserStreakData, PointBalance, PendingCompletion } from '../../types';
 import { Avatar, CategoryHeader, CategoryMark, Icon, catFromCategory } from '../../design';
 import { localDateStr } from '../../utils';
+import { isChoreDone } from '../../choreRules';
 import { ApprovalList } from './ApprovalList';
 import { IconWell, personColor } from './pickers';
 import ui from './ui.module.css';
@@ -49,18 +50,18 @@ function breakdownFor(chores: ScheduledChore[]): Breakdown {
   for (const c of chores) {
     if (c.category === 'required') {
       requiredTotal += 1;
-      if (c.completed) requiredCompleted += 1;
+      if (isChoreDone(c)) requiredCompleted += 1;
     } else if (c.category === 'core') {
       coreTotal += 1;
-      if (c.completed) coreCompleted += 1;
+      if (isChoreDone(c)) coreCompleted += 1;
     } else if (c.category === 'optional') {
       optionalTotal += 1;
-      if (c.completed) optionalCompleted += 1;
+      if (isChoreDone(c)) optionalCompleted += 1;
     } else {
       bonusTotal += 1;
-      if (c.completed) bonusCompleted += 1;
+      if (isChoreDone(c)) bonusCompleted += 1;
     }
-    if (!c.completed && c.expired && (c.category === 'required' || c.category === 'core')) overdue += 1;
+    if (!isChoreDone(c) && c.expired && (c.category === 'required' || c.category === 'core')) overdue += 1;
     if (c.completion_status === 'pending') pendingOnToday += 1;
   }
   return {
@@ -181,15 +182,16 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     e.stopPropagation();
     const key = `${chore.schedule_id}-${chore.date}`;
     if (toggling) return;
-    if (chore.completed && !window.confirm(t('admin.kidsStatusTab.confirmUndo', { title: chore.title, name: kid.user.name }))) {
+    const done = isChoreDone(chore);
+    if (done && !window.confirm(t('admin.kidsStatusTab.confirmUndo', { title: chore.title, name: kid.user.name }))) {
       return;
     }
     setToggling(key);
     setActionError(null);
     try {
-      if (chore.completed) {
-        await api.chores.uncomplete(chore.schedule_id, chore.date);
-      } else {
+      // A rejected try is cleared first, so the chore can be ticked again.
+      if (chore.completed) await api.chores.uncomplete(chore.schedule_id, chore.date);
+      if (!done) {
         await api.chores.complete(chore.schedule_id, chore.date);
       }
       await load();
@@ -370,21 +372,23 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
                     const items = kid.chores.filter(c => c.category === category);
                     if (items.length === 0) return null;
                     const cat = catFromCategory(category);
-                    const done = items.filter(c => c.completed).length;
+                    const done = items.filter(isChoreDone).length;
                     return (
                       <div key={category}>
                         <CategoryHeader cat={cat} as="h4" count={t('admin.kidsStatusTab.catCount', { done, total: items.length })} className={styles.catHead} />
                         <ul className={styles.choreList}>
                           {items.map(c => {
-                            const isOverdue = !c.completed && c.expired && (c.category === 'required' || c.category === 'core');
+                            // A rejected try is still to do.
+                            const isDone = isChoreDone(c);
+                            const isOverdue = !isDone && c.expired && (c.category === 'required' || c.category === 'core');
                             const isPending = c.completion_status === 'pending';
                             const isExcused = c.completion_status === 'excused';
                             const key = `${c.schedule_id}-${c.date}`;
-                            const label = c.completed
+                            const label = isDone
                               ? t('admin.kidsStatusTab.markNotDone', { title: c.title, name: kid.user.name })
                               : t('admin.kidsStatusTab.markDone', { title: c.title, name: kid.user.name });
                             return (
-                              <li key={key} className={clsx(styles.chore, c.completed && styles.choreDone)}>
+                              <li key={key} className={clsx(styles.chore, isDone && styles.choreDone)}>
                                 {isExcused ? (
                                   <span className={clsx(styles.ring, styles.ringExcused)} aria-hidden>
                                     <Icon name="check" />
@@ -400,12 +404,12 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
                                   >
                                     <span className={clsx(
                                       styles.ring,
-                                      c.completed && !isPending && styles.ringDone,
+                                      isDone && !isPending && styles.ringDone,
                                       isPending && styles.ringWaiting,
                                     )}>
                                       {toggling === key
                                         ? <Loader2 aria-hidden className={ui.spin} />
-                                        : c.completed && <Icon name="check" />}
+                                        : isDone && <Icon name="check" />}
                                     </span>
                                   </button>
                                 )}
@@ -419,16 +423,16 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
                                   )} title={isExcused ? c.ai_feedback || undefined : undefined}>
                                     {isExcused
                                       ? t('admin.kidsStatusTab.statusExcused')
-                                      : c.completed && isPending
+                                      : isDone && isPending
                                         ? t('admin.kidsStatusTab.statusPending')
-                                        : c.completed
+                                        : isDone
                                           ? t('admin.kidsStatusTab.statusDone', { points: c.points_value })
                                           : isOverdue
                                             ? t('admin.kidsStatusTab.statusOverdue')
                                             : t('admin.kidsStatusTab.statusIdle', { points: c.points_value })}
                                   </span>
                                 </span>
-                                {!c.completed && (
+                                {!isDone && (
                                   <button
                                     type="button"
                                     className={styles.excuse}

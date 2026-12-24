@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import { Icon, resolveChoreIcon } from '../../design';
+import { rewardIcon } from '../../components/RewardConfirm/RewardConfirm';
+import { Icon } from '../../design';
 import type { PetPick, Reward, User } from '../../types';
 import { GoalCard } from './GoalCard';
 import { Notice } from './parts';
@@ -17,11 +18,6 @@ import { PetRewardThumb } from './farm/PetRewardThumb';
 import { careOffered, isJoyCare, joyCareState } from './farm/petRules.data';
 import fs from './farm/petSheet.module.css';
 import s from './kid.module.css';
-
-const rewardIcon = (icon?: string) => {
-  const name = resolveChoreIcon(icon, 'bonus');
-  return name === 'spark' ? 'gift' : name;
-};
 
 interface RewardsProps {
   user: User;

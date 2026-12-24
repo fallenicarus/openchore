@@ -117,6 +117,7 @@ func TestLoginWithPin(t *testing.T) {
 	env := setupTest(t)
 	env.createAdmin(t)
 	kid := env.createChild(t, "Kid")
+	env.lockProfile(t, kid)
 	env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d/pin", kid),
 		map[string]any{"new_pin": "4321"}, childHeaders(kid), http.StatusOK)
 
@@ -139,6 +140,7 @@ func TestLoginPinLockout(t *testing.T) {
 	env := setupTest(t)
 	env.createAdmin(t)
 	kid := env.createChild(t, "Kid")
+	env.lockProfile(t, kid)
 	env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d/pin", kid),
 		map[string]any{"new_pin": "4321"}, childHeaders(kid), http.StatusOK)
 
@@ -823,6 +825,7 @@ func TestPinLengthIsRecorded(t *testing.T) {
 	env := setupTest(t)
 	env.createAdmin(t)
 	kid := env.createChild(t, "Kid")
+	env.lockProfile(t, kid)
 
 	resp := env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d/pin", kid),
 		map[string]any{"new_pin": "123456"}, childHeaders(kid), http.StatusOK)
@@ -880,6 +883,7 @@ func TestLegacyPinLengthLearnedAtSignIn(t *testing.T) {
 	env := setupTest(t)
 	env.createAdmin(t)
 	kid := env.createChild(t, "Kid")
+	env.lockProfile(t, kid)
 	env.expectStatus(t, "PUT", fmt.Sprintf("/api/users/%d/pin", kid),
 		map[string]any{"new_pin": "135790"}, childHeaders(kid), http.StatusOK)
 	if _, err := env.db.Exec(`UPDATE users SET pin_length = 0 WHERE id = ?`, kid); err != nil {

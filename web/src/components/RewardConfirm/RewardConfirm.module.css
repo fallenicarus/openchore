@@ -1,0 +1,29 @@
+/* Tokens and dials only. */
+.what { display: flex; flex-direction: column; align-items: center; text-align: center; }
+
+.icon {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-well);
+  background: var(--surface-sunk);
+}
+
+.name {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-variation-settings: var(--display-axes);
+  letter-spacing: var(--display-tracking);
+  font-size: 24px;
+  line-height: 30px;
+  overflow-wrap: anywhere;
+}
+
+.line { margin: var(--space-3) 0 0; font-weight: 600; color: var(--ink-muted); }
+
+.sums { width: 100%; max-width: 280px; margin: var(--space-4) 0 0; font-weight: 600; }
+.sums div { display: flex; justify-content: space-between; padding: 6px 0; color: var(--ink-muted); }
+.sums dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sums .left { border-top: 1.5px solid var(--line); color: var(--ink); font-size: 18px; font-weight: 700; }

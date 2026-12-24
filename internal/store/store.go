@@ -52,9 +52,12 @@ func (s *Store) CreateUser(ctx context.Context, u *model.User) error {
 	if u.TodayLayout == "" {
 		u.TodayLayout = model.TodayLayoutList
 	}
+	if u.PinFor == nil {
+		u.PinFor = model.DefaultPinActions()
+	}
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO users (name, avatar_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.BehavioursVisible, u.PinHash, u.PinLength)
+		`INSERT INTO users (name, avatar_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, pin_for, pin_pictures) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.TodayLayout, u.BehavioursVisible, u.PinHash, u.PinLength, u.PinFor, u.PinPictures)
 	if err != nil {
 		return err
 	}
@@ -88,8 +91,8 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 	u := &model.User{}
 	var paused int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, avatar_url, photo_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.PhotoURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
+		`SELECT id, name, avatar_url, photo_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, pin_for, pin_pictures, session_version, created_at FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.PhotoURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.PinFor, &u.PinPictures, &u.SessionVersion, &u.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -116,7 +119,7 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 
 func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, name, avatar_url, photo_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
+		`SELECT id, name, avatar_url, photo_url, role, age, theme, line_color, color, paused, today_layout, behaviours_visible, pin_hash, pin_length, pin_for, pin_pictures, session_version, created_at FROM users ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +127,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	for rows.Next() {
 		var u model.User
 		var paused int
-		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.PhotoURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.PhotoURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.TodayLayout, &u.BehavioursVisible, &u.PinHash, &u.PinLength, &u.PinFor, &u.PinPictures, &u.SessionVersion, &u.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -3935,12 +3938,23 @@ func (s *Store) GetUserByName(ctx context.Context, name string) (*model.User, er
 	return u, err
 }
 
+// SetUserPinFor sets what a kid's PIN is asked for.
+func (s *Store) SetUserPinFor(ctx context.Context, userID int64, actions model.PinActions) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE users SET pin_for = ? WHERE id = ?`, actions, userID)
+	return err
+}
+
+// SetUserPinAs is SetUserPin that also records whether it's a picture PIN.
+func (s *Store) SetUserPinAs(ctx context.Context, userID int64, pinHash string, pinLength int, pictures bool) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE users SET pin_hash = ?, pin_length = ?, pin_pictures = ? WHERE id = ?`, pinHash, pinLength, pictures, userID)
+	return err
+}
+
 // SetUserPin stores a bcrypt-hashed PIN and its number of digits. Pass an
 // empty hash (and 0) to clear the PIN.
 func (s *Store) SetUserPin(ctx context.Context, userID int64, pinHash string, pinLength int) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE users SET pin_hash = ?, pin_length = ? WHERE id = ?`, pinHash, pinLength, userID)
-	return err
+	return s.SetUserPinAs(ctx, userID, pinHash, pinLength, false)
 }
 
 // SetUserPinLength records the length of a PIN set before lengths were

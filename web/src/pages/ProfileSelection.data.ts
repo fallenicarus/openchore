@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchPublicUserData } from '../api';
 import { isChoreDone } from '../choreRules';
 import { CATS, catFromCategory, type DayProgressItem } from '../design';
-import type { PointsData, ScheduledChore, User } from '../types';
+import type { PointsData, ProfileReward, ScheduledChore, User } from '../types';
 import { localDateStr } from '../utils';
 
 /** The day the doors' sun arc spans, in hours (the arc reads "7 am" – "9 pm"). */
@@ -25,6 +25,27 @@ export interface PersonToday {
   total: number;
   /** Point balance, when it could be read. */
   balance: number | null;
+  /** Rewards on their card, when they could be read (kids only). */
+  rewards?: ProfileReward[];
+}
+
+/** How many rewards still out of reach a card shows. */
+export const NEXT_REWARDS = 4;
+
+/**
+ * A kid's rewards as their card shows them: everything they can get now, the
+ * dearest first, then the next ones up. `fill` is how far they are from the
+ * price before a reward to its own, 0-1.
+ */
+export function rewardTiers(rewards: ProfileReward[], balance: number) {
+  const byCost = [...rewards].sort((a, b) => a.cost - b.cost);
+  const canGet = (r: ProfileReward) => r.saved || r.cost <= balance;
+  const ready = byCost.filter(canGet).reverse();
+  const next = byCost.filter((r) => !canGet(r)).slice(0, NEXT_REWARDS).map((reward) => {
+    const from = Math.max(0, ...byCost.filter((r) => !r.saved && r.cost < reward.cost).map((r) => r.cost));
+    return { reward, fill: Math.min(1, Math.max(0, (balance - from) / (reward.cost - from))) };
+  });
+  return { ready, next };
 }
 
 /** Summarise one person's chores for today, in category order (Must do, Every day, Bonus). */
@@ -91,28 +112,30 @@ const REFRESH_MS = 60_000;
  * the picker is open. Paused people are skipped (they have nothing today).
  * Whatever a refresh can't read keeps its last good value, except that a new
  * day starts afresh, so yesterday's ticks are never shown as today's.
+ * A new `version` reads everything again straight away.
  */
-export function useFamilyToday(users: User[]): Record<number, PersonToday> {
+export function useFamilyToday(users: User[], version = 0): Record<number, PersonToday> {
   const [today, setToday] = useState<{ date: string; people: Record<number, PersonToday> }>({ date: '', people: {} });
 
   const load = useCallback(async () => {
     const date = localDateStr(new Date());
     const results = await Promise.all(
       users.filter((u) => !u.paused).map(async (u) => {
-        const [chores, points] = await Promise.all([
+        const [chores, points, rewards] = await Promise.all([
           fetchPublicUserData<ScheduledChore[]>(`/users/${u.id}/chores?view=daily&date=${date}`).catch(() => null),
           fetchPublicUserData<PointsData>(`/users/${u.id}/points`).catch(() => null),
+          u.role === 'child' ? fetchPublicUserData<ProfileReward[]>(`/users/${u.id}/rewards`).catch(() => null) : null,
         ]);
-        return { id: u.id, day: chores && summarizeDay(chores), balance: points?.balance };
+        return { id: u.id, day: chores && summarizeDay(chores), balance: points?.balance, rewards };
       }),
     );
     setToday((prev) => {
       if (date < prev.date) return prev; // a slow answer from before midnight
       const people: Record<number, PersonToday> = {};
-      for (const { id, day, balance } of results) {
+      for (const { id, day, balance, rewards } of results) {
         const last = prev.date === date ? prev.people[id] : undefined;
         const base = day ?? last;
-        if (base) people[id] = { ...base, balance: balance ?? last?.balance ?? null };
+        if (base) people[id] = { ...base, balance: balance ?? last?.balance ?? null, rewards: rewards ?? last?.rewards };
       }
       return { date, people };
     });
@@ -123,7 +146,7 @@ export function useFamilyToday(users: User[]): Record<number, PersonToday> {
     load();
     const timer = setInterval(load, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [users, load]);
+  }, [users, load, version]);
 
   return today.people;
 }

@@ -551,3 +551,27 @@ func TestMigration042PointsStreakFixes(t *testing.T) {
 		t.Fatalf("up again: %v", err)
 	}
 }
+
+// 044 moves kids who already have a PIN to the default (rewards only) and
+// keeps the PIN; down drops only the new columns.
+func TestMigration044PinActions(t *testing.T) {
+	m, db := migrator(t)
+	if err := m.Migrate(43); err != nil {
+		t.Fatalf("migrate to 43: %v", err)
+	}
+	mustExec(t, db, `INSERT INTO users (id, name, role, pin_hash, pin_length) VALUES (1, 'Mia', 'child', 'h', 4)`)
+	if err := m.Migrate(44); err != nil {
+		t.Fatalf("migrate to 44: %v", err)
+	}
+	var pinFor, hash string
+	var pictures int
+	if err := db.QueryRow(`SELECT pin_for, pin_pictures, pin_hash FROM users WHERE id = 1`).Scan(&pinFor, &pictures, &hash); err != nil || pinFor != "rewards" || pictures != 0 || hash != "h" {
+		t.Fatalf("%q %d %q %v", pinFor, pictures, hash, err)
+	}
+	if err := m.Migrate(43); err != nil {
+		t.Fatalf("down to 43: %v", err)
+	}
+	if err := db.QueryRow(`SELECT pin_hash FROM users WHERE id = 1`).Scan(&hash); err != nil || hash != "h" {
+		t.Fatalf("down lost the pin: %q %v", hash, err)
+	}
+}

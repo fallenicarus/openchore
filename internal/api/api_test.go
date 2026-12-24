@@ -3792,6 +3792,7 @@ func TestProfilePinSetVerifyAndClear(t *testing.T) {
 	env := setupTest(t)
 	env.createAdmin(t)
 	kidID := env.createChild(t, "Kid")
+	env.lockProfile(t, kidID)
 
 	// Initially: listing users reports has_pin=false.
 	resp := env.expectStatus(t, "GET", fmt.Sprintf("/api/users/%d", kidID), nil, nil, http.StatusOK)
@@ -3997,6 +3998,7 @@ func TestProfilePinWebhookEvents(t *testing.T) {
 	env := setupTest(t)
 	env.createAdmin(t)
 	kidID := env.createChild(t, "Kid")
+	env.lockProfile(t, kidID)
 
 	var mu sync.Mutex
 	var receivedEvents []string

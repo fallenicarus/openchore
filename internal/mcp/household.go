@@ -485,7 +485,7 @@ func updatePersonTool() *Tool {
 		Name:   "update_person",
 		Covers: []string{"PUT /users/{}"},
 		Title:  "Edit a person",
-		Description: "Change someone's name, role, age, look, colours, Today layout or whether they see behaviours; omitted fields are kept. " +
+		Description: "Change someone's name, role, age, look, colours, Today layout or whether they see behaviours, or what a kid's PIN is asked for; omitted fields are kept. " +
 			"Making someone a parent requires them to have a PIN or linked account first; the last parent can't be demoted.",
 		Schema: obj(map[string]any{
 			"id":         integer("Person id."),
@@ -498,10 +498,14 @@ func updatePersonTool() *Tool {
 			"today_layout": enum("How their Today screen shows chores: list, grid (big cards for a tablet) or big (huge buttons for little kids).",
 				"list", "grid", "big"),
 			"behaviours_visible": boolean("Whether they see the behaviour list on their own screens and can ask a parent for one."),
+			"pin_for": map[string]any{
+				"type": "array", "items": enum("", "open", "rewards", "care", "goals", "animal"),
+				"description": "What a kid's PIN is asked for: open (opening the profile), rewards (choosing a reward), care (feeding, treats, play, free joy picks), goals (savings goals), animal (renaming it or removing its picture). Replaces the whole list. A parent's PIN always locks their profile.",
+			},
 		}, "id"),
 		Run: func(ctx context.Context, c *caller, a Args) (any, error) {
 			id, _ := a.Int("id")
-			body := a.pick("name", "role", "age", "avatar_url", "theme", "color", "today_layout", "behaviours_visible")
+			body := a.pick("name", "role", "age", "avatar_url", "theme", "color", "today_layout", "behaviours_visible", "pin_for")
 			if len(body) == 0 {
 				return nil, fmt.Errorf("nothing to change")
 			}

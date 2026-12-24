@@ -19,10 +19,12 @@ type RewardHandler struct {
 	store      *store.Store
 	dispatcher *webhook.Dispatcher
 	pets       *PetHandler
+	pins       *pinGuard
+	oidc       *OIDCService
 }
 
-func NewRewardHandler(s *store.Store, d *webhook.Dispatcher, pets *PetHandler) *RewardHandler {
-	return &RewardHandler{store: s, dispatcher: d, pets: pets}
+func NewRewardHandler(s *store.Store, d *webhook.Dispatcher, pets *PetHandler, pins *pinGuard, oidc *OIDCService) *RewardHandler {
+	return &RewardHandler{store: s, dispatcher: d, pets: pets, pins: pins, oidc: oidc}
 }
 
 // validatePetReward checks a reward's pet-care fields.
@@ -289,6 +291,32 @@ func (h *RewardHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "sign in to a profile first")
 		return
 	}
+	reward, err := h.store.GetReward(r.Context(), rewardID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load reward")
+		return
+	}
+	if !h.pins.allow(w, r, user, pinActionFor(reward)) {
+		return
+	}
+	h.redeem(w, r, user, rewardID)
+}
+
+// pinActionFor is what redeeming rw counts as for a kid's PIN: looking after
+// their animal, or choosing a reward.
+func pinActionFor(rw *model.Reward) string {
+	if rw != nil {
+		switch rw.PetAction {
+		case model.PetActionFeed, model.PetActionTreat, model.PetActionPlay:
+			return model.PinForCare
+		}
+	}
+	return model.PinForRewards
+}
+
+// redeem gets a reward for user and answers the request. The caller has
+// checked who is asking (pinGuard).
+func (h *RewardHandler) redeem(w http.ResponseWriter, r *http.Request, user *model.User, rewardID int64) {
 	// Pet care: refuse before any points move if it can't take effect
 	// (no pet, hiding, too sick to play, accessory already owned).
 	petReward, err := h.store.GetReward(r.Context(), rewardID)
@@ -472,6 +500,9 @@ func (h *RewardHandler) Commit(w http.ResponseWriter, r *http.Request) {
 		req.AutoContributePercent = 0
 	}
 	user := UserFromContext(r.Context())
+	if !h.pins.allow(w, r, user, model.PinForGoals) {
+		return
+	}
 	if rw, _ := h.store.GetReward(r.Context(), rewardID); rw != nil && rw.PetAction != "" {
 		writeError(w, http.StatusUnprocessableEntity, "pet-care rewards can't be saved for")
 		return
@@ -502,6 +533,9 @@ func (h *RewardHandler) Contribute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := UserFromContext(r.Context())
+	if !h.pins.allow(w, r, user, model.PinForGoals) {
+		return
+	}
 	if err := h.store.ContributeToCommitment(r.Context(), user.ID, id, req.Amount); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -528,6 +562,9 @@ func (h *RewardHandler) SetAutoContribute(w http.ResponseWriter, r *http.Request
 		return
 	}
 	user := UserFromContext(r.Context())
+	if !h.pins.allow(w, r, user, model.PinForGoals) {
+		return
+	}
 	if err := h.store.SetCommitmentAutoContributePercent(r.Context(), user.ID, id, req.Percent); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -547,6 +584,9 @@ func (h *RewardHandler) BreakCommitment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	user := UserFromContext(r.Context())
+	if !h.pins.allow(w, r, user, model.PinForGoals) {
+		return
+	}
 	if err := h.store.BreakCommitment(r.Context(), user.ID, id); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return

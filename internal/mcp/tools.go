@@ -73,6 +73,7 @@ func allTools() []*Tool {
 			"id":          integer("Person id."),
 			"new_pin":     str("New PIN, 4-8 digits."),
 			"current_pin": str("Current PIN, only needed when changing your own."),
+			"pictures":    boolean("Make it a picture PIN: new_pin is four digits 1-9, each standing for a picture."),
 		}})
 	add(endpoint{name: "clear_person_pin", title: "Remove a PIN",
 		desc:   "Remove someone's PIN so their profile opens with a tap. Parents always need a PIN or linked account.",

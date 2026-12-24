@@ -19,11 +19,12 @@ import (
 type UserHandler struct {
 	store      *store.Store
 	dispatcher *webhook.Dispatcher
+	pins       *pinGuard
 	photoMu    sync.Mutex // serializes profile photo changes
 }
 
-func NewUserHandler(s *store.Store, dispatcher *webhook.Dispatcher) *UserHandler {
-	return &UserHandler{store: s, dispatcher: dispatcher}
+func NewUserHandler(s *store.Store, dispatcher *webhook.Dispatcher, pins *pinGuard) *UserHandler {
+	return &UserHandler{store: s, dispatcher: dispatcher, pins: pins}
 }
 
 func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -71,6 +72,12 @@ type createUserRequest struct {
 	// Pin sets an initial profile PIN on create. Required for admin profiles,
 	// which must always have a PIN or a linked account.
 	Pin string `json:"pin"`
+	// PinPictures: Pin is four pictures (create only; later changes go through
+	// PUT /users/{id}/pin).
+	PinPictures bool `json:"pin_pictures"`
+	// PinFor is what a kid's PIN is asked for (model.PinFor*); omitted keeps
+	// the current choice (rewards for a new profile).
+	PinFor *[]string `json:"pin_for"`
 }
 
 func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -90,9 +97,19 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "role must be admin or child")
 		return
 	}
-	if req.Pin != "" && !pinFormatValid(req.Pin) {
-		writeError(w, http.StatusBadRequest, "pin must be 4-8 digits")
-		return
+	if req.Pin != "" {
+		if msg := validateNewPin(req.Pin, req.PinPictures); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
+	var pinFor model.PinActions
+	if req.PinFor != nil {
+		var msg string
+		if pinFor, msg = cleanPinFor(*req.PinFor); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
 	if msg := validateThemeAndColor(req.Theme, req.Color); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
@@ -122,6 +139,7 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 		TodayLayout: req.TodayLayout,
 
 		BehavioursVisible: req.BehavioursVisible != nil && *req.BehavioursVisible,
+		PinFor:            pinFor,
 	}
 	if req.Pin != "" {
 		hash, err := bcrypt.GenerateFromPassword([]byte(req.Pin), bcrypt.DefaultCost)
@@ -131,6 +149,7 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 		}
 		user.PinHash = string(hash)
 		user.PinLength = len(req.Pin)
+		user.PinPictures = req.PinPictures
 	}
 	if err := h.store.CreateUser(r.Context(), user); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create user")
@@ -167,6 +186,14 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if req.TodayLayout != "" && !model.ValidTodayLayout(req.TodayLayout) {
 		writeError(w, http.StatusBadRequest, "today_layout must be list, grid or big")
 		return
+	}
+	var pinFor model.PinActions
+	if req.PinFor != nil {
+		var msg string
+		if pinFor, msg = cleanPinFor(*req.PinFor); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
 	// A photo can only be shown by the person it was set for.
 	if isUploadURL(req.AvatarURL) && req.AvatarURL != existing.PhotoURL && req.AvatarURL != existing.AvatarURL {
@@ -232,6 +259,13 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		existing.BehavioursVisible = *req.BehavioursVisible
+	}
+	if req.PinFor != nil {
+		if err := h.store.SetUserPinFor(r.Context(), existing.ID, pinFor); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to update user")
+			return
+		}
+		existing.PinFor = pinFor
 	}
 	if roleChanged {
 		// Sessions carry no role, but revoke them anyway so a demoted admin's
@@ -551,6 +585,8 @@ func pinFormatValid(pin string) bool {
 type setPinRequest struct {
 	CurrentPin string `json:"current_pin"`
 	NewPin     string `json:"new_pin"`
+	// Pictures: NewPin is four pictures, each standing for a digit 1-9.
+	Pictures bool `json:"pictures"`
 }
 
 // SetPin sets or updates a user's profile PIN. A user changing their own PIN
@@ -584,8 +620,8 @@ func (h *UserHandler) SetPin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if !pinFormatValid(req.NewPin) {
-		writeError(w, http.StatusBadRequest, "pin must be 4-8 digits")
+	if msg := validateNewPin(req.NewPin, req.Pictures); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
 
@@ -608,7 +644,11 @@ func (h *UserHandler) SetPin(w http.ResponseWriter, r *http.Request) {
 	}
 	if existingHash != "" && !adminOverride {
 		// Caller is changing their own PIN — must supply the current value.
+		if h.pins.lockedOut(w, targetUser) {
+			return
+		}
 		if err := bcrypt.CompareHashAndPassword([]byte(existingHash), []byte(req.CurrentPin)); err != nil {
+			h.pins.limiter.fail(id)
 			log.Printf("auth: failed pin change attempt for user %d (%s) by user %d (%s) from %s", id, targetName, caller.ID, caller.Name, ip)
 			if h.dispatcher != nil {
 				h.dispatcher.Fire(webhook.EventProfilePinFailed, map[string]any{
@@ -629,10 +669,11 @@ func (h *UserHandler) SetPin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to hash pin")
 		return
 	}
-	if err := h.store.SetUserPin(r.Context(), id, string(newHash), len(req.NewPin)); err != nil {
+	if err := h.store.SetUserPinAs(r.Context(), id, string(newHash), len(req.NewPin), req.Pictures); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save pin")
 		return
 	}
+	h.pins.limiter.succeed(id) // a new PIN starts with a clean slate
 
 	log.Printf("auth: user %d (%s) pin set by user %d (%s) from %s (admin_override=%v)", id, targetName, caller.ID, caller.Name, ip, adminOverride)
 	if h.dispatcher != nil {
@@ -647,7 +688,7 @@ func (h *UserHandler) SetPin(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"has_pin": true, "pin_length": len(req.NewPin)})
+	writeJSON(w, http.StatusOK, map[string]any{"has_pin": true, "pin_length": len(req.NewPin), "pin_pictures": req.Pictures})
 }
 
 type clearPinRequest struct {
@@ -707,7 +748,11 @@ func (h *UserHandler) ClearPin(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
+		if h.pins.lockedOut(w, targetUser) {
+			return
+		}
 		if err := bcrypt.CompareHashAndPassword([]byte(existingHash), []byte(req.CurrentPin)); err != nil {
+			h.pins.limiter.fail(id)
 			log.Printf("auth: failed pin clear attempt for user %d (%s) by user %d (%s) from %s", id, targetName, caller.ID, caller.Name, ip)
 			if h.dispatcher != nil {
 				h.dispatcher.Fire(webhook.EventProfilePinFailed, map[string]any{
@@ -732,6 +777,7 @@ func (h *UserHandler) ClearPin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to clear pin")
 		return
 	}
+	h.pins.limiter.succeed(id)
 
 	log.Printf("auth: user %d (%s) pin cleared by user %d (%s) from %s (admin_override=%v)", id, targetName, caller.ID, caller.Name, ip, adminOverride)
 	if h.dispatcher != nil {

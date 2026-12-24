@@ -36,13 +36,14 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 
 	discordNotifier := discord.NewNotifier(s)
 
-	users := NewUserHandler(s, dispatcher)
+	pins := newPinGuard(s, dispatcher)
+	users := NewUserHandler(s, dispatcher, pins)
 	aiSvc := NewAIServices(s)
 	chores := NewChoreHandler(s, dispatcher, discordNotifier, aiSvc)
 	admin := NewAdminHandler(s, dispatcher)
 	points := NewPointsHandler(s)
-	pets := NewPetHandler(s)
-	rewards := NewRewardHandler(s, dispatcher, pets)
+	pets := NewPetHandler(s, pins)
+	rewards := NewRewardHandler(s, dispatcher, pets, pins, auth.OIDC)
 	streaks := NewStreakHandler(s)
 	behaviours := NewBehaviourHandler(s)
 	if auth.Friends == nil {
@@ -70,7 +71,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	setup := NewSetupHandler(s, auth.Sessions)
 	reports := NewReportsHandler(s, dispatcher, discordNotifier, aiSvc)
 	reports.wallAI = wallAI
-	authH := NewAuthHandler(s, auth.Sessions, dispatcher, auth.OIDC)
+	authH := NewAuthHandler(s, auth.Sessions, dispatcher, auth.OIDC, pins)
 	oidcH := auth.OIDC
 	// The MCP endpoint runs each tool through this same router, so it gets
 	// the REST API's validation and permissions for free.
@@ -97,6 +98,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		// only for that person and parents.
 		r.With(OptionalUserOrToken(s, auth.Sessions)).Get("/users/{id}/points", points.GetUserPoints)
 		r.Get("/users/{id}/streak", streaks.GetUserStreak)
+		// A kid's card on the profile screen: their rewards, and getting one
+		// (it asks for their PIN itself).
+		r.Get("/users/{id}/rewards", rewards.ListForProfile)
+		r.Post("/users/{id}/rewards/{rewardID}/redeem", rewards.RedeemFromProfile)
 		// The farm is on the wall display (no sign-in), like chores and points.
 		r.Get("/pets", pets.Farm)
 		r.Get("/pets/characters/{id:[a-z]+}.png", pets.CharacterPicture)

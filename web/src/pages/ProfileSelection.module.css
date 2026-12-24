@@ -64,6 +64,8 @@
   color: var(--ink);
 }
 
+.good { border-left-color: var(--accent); }
+
 /* ---------- Doors ---------- */
 .doors {
   list-style: none;

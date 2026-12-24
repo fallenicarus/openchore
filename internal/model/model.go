@@ -1,6 +1,8 @@
 package model
 
 import (
+	"database/sql/driver"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -115,13 +117,87 @@ type User struct {
 	TodayLayout string `json:"today_layout"`
 	// BehavioursVisible lets them see the behaviour list on their own screens
 	// and ask a parent for one (BehaviourRequest).
-	BehavioursVisible bool      `json:"behaviours_visible"`
-	HasPin            bool      `json:"has_pin"`
-	PinHash           string    `json:"-"`
-	PinLength         int       `json:"pin_length,omitempty"` // digits in the PIN; 0 = no PIN or not known yet
-	AuthProviders     []string  `json:"auth_providers"`
-	SessionVersion    int64     `json:"-"`
-	CreatedAt         time.Time `json:"created_at"`
+	BehavioursVisible bool   `json:"behaviours_visible"`
+	HasPin            bool   `json:"has_pin"`
+	PinHash           string `json:"-"`
+	PinLength         int    `json:"pin_length,omitempty"` // digits in the PIN; 0 = no PIN or not known yet
+	// PinFor lists what a kid's PIN is asked for (PinFor*); a parent sets it.
+	// A parent's own PIN always locks their whole profile instead.
+	PinFor PinActions `json:"pin_for"`
+	// PinPictures: the PIN is tapped as pictures, each standing for a digit 1-9.
+	PinPictures    bool      `json:"pin_pictures"`
+	AuthProviders  []string  `json:"auth_providers"`
+	SessionVersion int64     `json:"-"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// What a kid's PIN can be asked for, stored comma-separated in users.pin_for.
+const (
+	PinForOpen    = "open"    // opening the profile
+	PinForRewards = "rewards" // choosing a reward, farm items included
+	PinForCare    = "care"    // feeding, treats, play and free joy picks
+	PinForGoals   = "goals"   // moving points in or out of a savings goal
+	PinForAnimal  = "animal"  // renaming the farm animal, removing its picture
+)
+
+// PinActions is a set of PinFor* keys.
+type PinActions []string
+
+// DefaultPinActions is what a PIN is asked for until a parent says otherwise.
+func DefaultPinActions() PinActions { return PinActions{PinForRewards} }
+
+// ValidPinAction reports whether a is a known PinFor* key.
+func ValidPinAction(a string) bool {
+	switch a {
+	case PinForOpen, PinForRewards, PinForCare, PinForGoals, PinForAnimal:
+		return true
+	}
+	return false
+}
+
+// Value stores the set as comma-separated text.
+func (p PinActions) Value() (driver.Value, error) { return strings.Join(p, ","), nil }
+
+// Scan reads what Value stored.
+func (p *PinActions) Scan(src any) error {
+	var s string
+	switch v := src.(type) {
+	case string:
+		s = v
+	case []byte:
+		s = string(v)
+	default:
+		return fmt.Errorf("pin_for: unexpected %T", src)
+	}
+	*p = PinActions{}
+	if s != "" {
+		*p = strings.Split(s, ",")
+	}
+	return nil
+}
+
+// PinLocksProfile reports whether signing in as u asks for the PIN: always
+// for parents and for anyone with a linked account (whose profile was never
+// open to a tap), and for a kid when a parent chose so.
+func (u *User) PinLocksProfile() bool {
+	return u.HasPin && (u.Role == RoleAdmin || len(u.AuthProviders) > 0 || slices.Contains(u.PinFor, PinForOpen))
+}
+
+// PinNeededFor reports whether u has to enter their PIN to do action.
+func (u *User) PinNeededFor(action string) bool {
+	return u.HasPin && u.Role != RoleAdmin && slices.Contains(u.PinFor, action)
+}
+
+// ProfileReward is a reward on a kid's card on the profile screen, readable
+// without signing in.
+type ProfileReward struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Icon string `json:"icon,omitempty"`
+	Cost int    `json:"cost"` // at this person's own price
+	// Saved: paid for in full from a savings goal, so getting it leaves the
+	// spendable balance as it is.
+	Saved bool `json:"saved"`
 }
 
 // Today screen layouts, stored in users.today_layout.

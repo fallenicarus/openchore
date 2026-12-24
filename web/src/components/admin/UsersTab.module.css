@@ -21,3 +21,24 @@
 .decay {
   padding: 0 var(--space-4) var(--space-4);
 }
+
+/* A kid's PIN */
+.pinFor { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.pinFor legend { margin-bottom: 8px; }
+.pictures { display: grid; grid-template-columns: repeat(auto-fill, 52px); gap: 8px; }
+.picture {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  cursor: pointer;
+}
+.picture:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+.picture:disabled { opacity: .5; cursor: default; }
+.picked { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; }
+.picked > span { display: inline-flex; gap: 8px; }

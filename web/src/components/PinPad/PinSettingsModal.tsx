@@ -11,8 +11,10 @@ interface PinSettingsModalProps {
   hasPin: boolean;
   /** Digits in the current PIN, when known, so it submits on the last one. */
   pinLength?: number;
+  /** Their PIN is made of pictures (a parent set it up); a new one is too. */
+  pictures?: boolean;
   onClose: () => void;
-  onChanged: (hasPin: boolean, pinLength?: number) => void;
+  onChanged: (hasPin: boolean, pinLength?: number, pictures?: boolean) => void;
 }
 
 type Step =
@@ -23,7 +25,7 @@ type Step =
   | 'removeConfirm' // confirm current PIN for removal
   | 'done';
 
-export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasPin, pinLength, onClose, onChanged }) => {
+export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasPin, pinLength, pictures = false, onClose, onChanged }) => {
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>(hasPin ? 'menu' : 'new');
   const [intent, setIntent] = useState<'set' | 'change' | 'remove'>(hasPin ? 'change' : 'set');
@@ -32,6 +34,9 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
+
+  const lockedOut = (e: unknown) => (e instanceof APIError && e.status === 429
+    ? t('profile.lockedOut', { seconds: e.data?.retry_after_seconds ?? 30 }) : null);
 
   const resetError = () => setError('');
 
@@ -69,10 +74,10 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
     }
     setSaving(true);
     try {
-      const res = await api.users.setPin(userId, pin, currentPin || undefined);
+      const res = await api.users.setPin(userId, pin, currentPin || undefined, pictures);
       setSuccessMsg(intent === 'set' ? t('common.pinSettings.successPinSet') : t('common.pinSettings.successPinUpdated'));
       setStep('done');
-      onChanged(true, res.pin_length);
+      onChanged(true, res.pin_length, res.pin_pictures);
     } catch (e) {
       if (e instanceof APIError && e.status === 401) {
         setError(t('common.pinSettings.errorIncorrectCurrentPin'));
@@ -84,7 +89,7 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
         setFirstPin('');
         setStep('new');
       } else {
-        setError(t('common.pinSettings.errorFailedSave'));
+        setError(lockedOut(e) ?? t('common.pinSettings.errorFailedSave'));
       }
     } finally {
       setSaving(false);
@@ -102,7 +107,7 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
       if (e instanceof APIError && e.status === 401) {
         setError(t('common.pinSettings.errorIncorrectPin'));
       } else {
-        setError(t('common.pinSettings.errorFailedRemove'));
+        setError(lockedOut(e) ?? t('common.pinSettings.errorFailedRemove'));
       }
     } finally {
       setSaving(false);
@@ -126,6 +131,7 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
           <PinPad
             prompt={t('common.pinSettings.promptEnterCurrent')}
             error={error}
+            pictures={pictures}
             length={pinLength}
             onSubmit={handleCurrentPin}
           />
@@ -134,8 +140,9 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
         {step === 'new' && (
           <PinPad
             prompt={intent === 'set' ? t('common.pinSettings.promptChooseNew') : t('common.pinSettings.promptEnterNew')}
-            hint={t('common.pinSettings.hintLength')}
+            hint={t(pictures ? 'common.pinSettings.hintPictures' : 'common.pinSettings.hintLength')}
             error={error}
+            pictures={pictures}
             onSubmit={handleNewPin}
           />
         )}
@@ -144,6 +151,7 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
           <PinPad
             prompt={t('common.pinSettings.promptConfirm')}
             error={error}
+            pictures={pictures}
             length={firstPin.length}
             onSubmit={handleConfirmPin}
           />
@@ -153,6 +161,7 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
           <PinPad
             prompt={t('common.pinSettings.promptEnterCurrentToRemove')}
             error={error}
+            pictures={pictures}
             length={pinLength}
             onSubmit={handleRemoveSubmit}
           />

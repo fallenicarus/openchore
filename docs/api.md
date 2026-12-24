@@ -33,6 +33,7 @@ the body includes a `code`:
 | Code | Status | Meaning |
 |------|--------|---------|
 | `incorrect_pin` | 401 | Wrong PIN |
+| `pin_required` | 403 | Not from sign-in: a parent put this action behind the kid's PIN. Send it again with the PIN in an `X-Profile-Pin` header (`pin_length` and `pin_pictures` say how to ask for it). A wrong one answers 403 `incorrect_pin` |
 | `locked_out` | 429 | Too many wrong PINs; see `retry_after_seconds` |
 | `oidc_required` | 403 | The profile signs in with a linked account (it has no PIN, or PIN sign-in is turned off); see `providers` |
 | `admin_setup_required` | 403 | Parent profile without a credential; resend with `new_pin` (plus `legacy_passcode` when `legacy_passcode: true`) |
@@ -54,6 +55,8 @@ No authentication required.
 | `GET` | `/api/users/{id}/chores?view=daily&date=YYYY-MM-DD` | Scheduled chores, read-only (used by the wall display) |
 | `GET` | `/api/users/{id}/points` | Balance plus the transaction ledger |
 | `GET` | `/api/users/{id}/streak` | Current streak and next milestone |
+| `GET` | `/api/users/{id}/rewards` | A kid's rewards on the profile screen, cheapest first: `id`, `name`, `icon`, `cost`, `saved`. Without family goals, farm items, sold-out rewards or goals still being saved for |
+| `POST` | `/api/users/{id}/rewards/{rewardID}/redeem` | Get one of those without signing in. Needs `X-Profile-Pin` when the kid's PIN covers rewards or opening the profile |
 | `POST` | `/api/auth/login` | Sign in to a profile (see above) |
 | `POST` | `/api/auth/logout` | Clear the session cookie |
 | `GET` | `/api/auth/providers` | Configured OIDC providers (`id`, `name`) |
@@ -136,7 +139,7 @@ instead of spending balance the moment it lands.
 | `PUT` | `/api/users/{id}/avatar` | Set avatar URL |
 | `PUT` | `/api/users/{id}/line-color` | Set the ambient graph line color |
 | `PUT` | `/api/users/{id}/color` | Set your person colour: `coral`, `mint`, `butter`, `sky`, `rose`, `leaf`, `lilac` or `sand` |
-| `PUT` | `/api/users/{id}/pin` | Set a profile PIN |
+| `PUT` | `/api/users/{id}/pin` | Set a profile PIN: `{"new_pin", "current_pin", "pictures"}`. With `pictures`, `new_pin` is four digits 1-9, each standing for a picture |
 | `DELETE` | `/api/users/{id}/pin` | Clear the profile PIN |
 
 ---
@@ -149,7 +152,7 @@ Requires an authenticated caller with the `admin` role.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/users` | Create a user; `pin` is required for `role: admin` |
+| `POST` | `/api/users` | Create a user; `pin` is required for `role: admin`. `pin_pictures` makes it a picture PIN, and `pin_for` lists what a kid's PIN is asked for (`rewards`, `care`, `goals`, `animal`, `open`; also on `PUT /api/users/{id}`) |
 | `PUT` | `/api/users/{id}` | Update a user. Promoting to admin requires an existing credential; the last admin can't be demoted. `today_layout` (`list`, `grid`, `big`) sets how their Today screen shows chores |
 | `DELETE` | `/api/users/{id}` | Delete a user and all their history. Refused (409) for the last admin and for the profile you are signed in to |
 | `PUT` | `/api/users/{id}/pause` | Pause chores (vacation mode) |

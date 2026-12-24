@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { Trash2, Pencil, X, Pause, Play, KeyRound, Link2, TrendingDown } from 'lucide-react';
 import { api, APIError } from '../../api';
+import { PICTURE_PIN_LENGTH, PIN_PICTURES } from '../PinPad/pictures';
+import { PIN_ACTIONS, type PinAction } from '../../types';
 import type { TodayLayout, User, UserDecayConfig } from '../../types';
 import { Avatar, Icon, resolveSkin, type PersonColor, type Skin } from '../../design';
 import LinkedAccountsModal from '../LinkedAccounts/LinkedAccountsModal';
@@ -78,6 +80,46 @@ const DecayConfigEditor: React.FC<{ userId: number }> = ({ userId }) => {
   );
 };
 
+type PinKind = 'none' | 'numbers' | 'pictures';
+
+/** Choosing a picture PIN for a kid: four taps on nine pictures. */
+function PicturePinField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className={ui.field} role="group" aria-label={t('admin.usersTab.picturePin')}>
+      <span className={ui.label}>{t('admin.usersTab.picturePin')}</span>
+      <div className={styles.pictures}>
+        {PIN_PICTURES.map(({ digit, icon }) => (
+          <button
+            key={digit}
+            type="button"
+            className={styles.picture}
+            disabled={value.length >= PICTURE_PIN_LENGTH}
+            onClick={() => onChange(value + digit)}
+            aria-label={t(`common.pinPad.pictures.${icon}`)}
+          >
+            <Icon name={icon} />
+          </button>
+        ))}
+      </div>
+      <div className={styles.picked}>
+        <span aria-live="polite">
+          {value === '' ? t('admin.usersTab.picturePinHint') : [...value].map((d, i) => {
+            const { icon } = PIN_PICTURES[Number(d) - 1];
+            return (
+              <React.Fragment key={i}>
+                <Icon name={icon} />
+                <span className="oc-visually-hidden">{t(`common.pinPad.pictures.${icon}`)}</span>
+              </React.Fragment>
+            );
+          })}
+        </span>
+        {value && <button type="button" className={ui.btnGhost} onClick={() => onChange('')}>{t('admin.usersTab.picturePinClear')}</button>}
+      </div>
+    </div>
+  );
+}
+
 const UserForm: React.FC<{
   user: User | null;
   onSave: () => void;
@@ -96,6 +138,10 @@ const UserForm: React.FC<{
   const [pin, setPin] = useState('');
   const [layout, setLayout] = useState<TodayLayout>(user?.today_layout || 'list');
   const [behaviours, setBehaviours] = useState(!!user?.behaviours_visible);
+  // A kid's PIN: its kind, and what it is asked for.
+  const kindNow: PinKind = !user?.has_pin ? 'none' : user.pin_pictures ? 'pictures' : 'numbers';
+  const [pinKind, setPinKind] = useState<PinKind>(kindNow);
+  const [pinFor, setPinFor] = useState<PinAction[]>(user?.pin_for ?? ['rewards']);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -104,12 +150,21 @@ const UserForm: React.FC<{
   // Parents always need a way to sign in: a PIN, or a linked account.
   const hasCredential = !!user && (user.has_pin || user.auth_providers.length > 0);
   const pinRequired = role === 'admin' && !hasCredential;
-  const showPin = !user || pinRequired;
+  const kid = role === 'child';
+  const showPin = kid ? pinKind === 'numbers' : !user || pinRequired;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (pin && !/^\d{4,8}$/.test(pin)) {
+    if (kid && pinKind !== 'none' && pinKind !== kindNow && !pin) {
+      setError(t('admin.usersTab.pinMissing'));
+      return;
+    }
+    if (kid && pinKind === 'pictures' && pin && pin.length !== PICTURE_PIN_LENGTH) {
+      setError(t('admin.usersTab.picturePinHint'));
+      return;
+    }
+    if ((!kid || pinKind !== 'none') && pin && !/^\d{4,8}$/.test(pin)) {
       setError(t('admin.usersTab.pinFormat'));
       return;
     }
@@ -119,6 +174,8 @@ const UserForm: React.FC<{
     }
     setSaving(true);
     try {
+      const pictures = kid && pinKind === 'pictures';
+      const newPin = kid && pinKind === 'none' ? '' : pin;
       const data: Partial<User> & { pin?: string } = {
         name,
         role,
@@ -126,6 +183,7 @@ const UserForm: React.FC<{
         theme: skin,
         today_layout: layout,
         behaviours_visible: behaviours,
+        ...(kid ? { pin_for: pinFor } : {}),
         // Empty on create: the server assigns the next free colour.
         ...(color ? { color } : {}),
         // A new profile starts with a generated picture; an edit leaves
@@ -134,10 +192,15 @@ const UserForm: React.FC<{
       };
       if (user) {
         // Promoting someone without a credential: give them the PIN first.
-        if (pin) await api.users.setPin(user.id, pin);
+        if (!kid && newPin) await api.users.setPin(user.id, newPin);
         await api.users.update(user.id, data);
+        if (kid && newPin) await api.users.setPin(user.id, newPin, undefined, pictures);
+        else if (kid && pinKind === 'none' && user.has_pin) await api.users.clearPin(user.id);
       } else {
-        if (pin) data.pin = pin;
+        if (newPin) {
+          data.pin = newPin;
+          data.pin_pictures = pictures;
+        }
         await api.users.create(data);
       }
       onSave();
@@ -175,10 +238,24 @@ const UserForm: React.FC<{
         </label>
       </div>
 
+      {kid && (
+        <label className={ui.field}>
+          <span className={ui.label}>{t('admin.usersTab.fieldPinKind')}</span>
+          <select className={ui.input} value={pinKind} onChange={e => { setPinKind(e.target.value as PinKind); setPin(''); }}>
+            <option value="none">{t('admin.usersTab.pinKind_none')}</option>
+            <option value="numbers">{t('admin.usersTab.pinKind_numbers')}</option>
+            <option value="pictures">{t('admin.usersTab.pinKind_pictures')}</option>
+          </select>
+          {pinKind !== 'none' && pinKind === kindNow && <span className={ui.help}>{t('admin.usersTab.pinKeep')}</span>}
+        </label>
+      )}
+
+      {kid && pinKind === 'pictures' && <PicturePinField value={pin} onChange={setPin} />}
+
       {showPin && (
         <label className={ui.field}>
           <span className={ui.label}>
-            {pinRequired ? t('admin.usersTab.fieldPinRequired') : t('admin.usersTab.fieldPinOptional')}
+            {pinRequired ? t('admin.usersTab.fieldPinRequired') : kid ? t('admin.usersTab.fieldPinNew') : t('admin.usersTab.fieldPinOptional')}
           </span>
           <input
             className={ui.input}
@@ -192,6 +269,23 @@ const UserForm: React.FC<{
           />
           <span className={ui.help}>{t('admin.usersTab.fieldPinHelp')}</span>
         </label>
+      )}
+
+      {kid && pinKind !== 'none' && (
+        <fieldset className={styles.pinFor}>
+          <legend className={ui.label}>{t('admin.usersTab.pinForTitle')}</legend>
+          {PIN_ACTIONS.map(a => (
+            <label key={a} className={ui.check}>
+              <input
+                type="checkbox"
+                checked={pinFor.includes(a)}
+                onChange={e => setPinFor(e.target.checked ? [...pinFor, a] : pinFor.filter(x => x !== a))}
+              />
+              <span className={ui.checkLabel}>{t(`admin.usersTab.pinFor_${a}`)}</span>
+            </label>
+          ))}
+          {!!user?.auth_providers.length && <span className={ui.help}>{t('admin.usersTab.pinForLinked')}</span>}
+        </fieldset>
       )}
 
       {person ? (

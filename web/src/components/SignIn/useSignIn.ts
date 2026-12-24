@@ -13,7 +13,11 @@ export type Step =
   | { kind: 'oidc' }
   | { kind: 'claim'; legacyPasscode: boolean };
 
-export const isLocked = (u: User) => u.has_pin || u.auth_providers.length > 0;
+/** The PIN is asked for on opening the profile, not only for spending (User.PinLocksProfile on the server). */
+const pinLocks = (u: User) => u.has_pin
+  && (u.role === 'admin' || u.auth_providers.length > 0 || !!u.pin_for?.includes('open'));
+
+export const isLocked = (u: User) => pinLocks(u) || u.auth_providers.length > 0;
 
 export function useSignIn(providers: AuthProvider[], onSignedIn: (auth: AuthSession) => void) {
   const { t } = useTranslation();
@@ -77,6 +81,11 @@ export function useSignIn(providers: AuthProvider[], onSignedIn: (auth: AuthSess
         setError('');
         setStep({ kind: 'oidc' });
       } else {
+        // A parent put the PIN back on opening the profile since the list loaded.
+        if (e instanceof APIError && e.data?.code === 'incorrect_pin' && !extra.pin) {
+          setStep({ kind: 'pin' });
+          return;
+        }
         setError(describeError(e));
       }
     } finally {
@@ -88,7 +97,7 @@ export function useSignIn(providers: AuthProvider[], onSignedIn: (auth: AuthSess
     setError('');
     setStep(null);
     setPendingUser(user);
-    if (user.has_pin && pinAllowed(user)) {
+    if (pinLocks(user) && pinAllowed(user)) {
       setStep({ kind: 'pin' });
       return;
     }

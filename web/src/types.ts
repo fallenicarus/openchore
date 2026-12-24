@@ -267,6 +267,19 @@ export interface Behaviour {
   created_at: string;
 }
 
+export const PIN_ACTIONS = ['rewards', 'care', 'goals', 'animal', 'open'] as const;
+export type PinAction = typeof PIN_ACTIONS[number];
+
+/** A reward on a kid's card on the profile screen (public). */
+export interface ProfileReward {
+  id: number;
+  name: string;
+  icon?: string;
+  cost: number;
+  /** Already paid for from a savings goal: spendable points stay as they are. */
+  saved: boolean;
+}
+
 export interface User {
   id: number;
   name: string;
@@ -287,6 +300,10 @@ export interface User {
   // Digits in the PIN, so the PIN pad submits on the last one. Absent when
   // there's no PIN or it was set before lengths were recorded.
   pin_length?: number;
+  /** What a kid's PIN is asked for; a parent's always locks their profile. */
+  pin_for?: PinAction[];
+  /** The PIN is tapped as pictures (each a digit 1-9). */
+  pin_pictures?: boolean;
   // IDs of OIDC providers linked to this profile ("Continue with ...").
   auth_providers: string[];
   created_at: string;

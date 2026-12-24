@@ -1124,7 +1124,7 @@
       "badgePaused": "Paused",
       "badgePin": "PIN",
       "cancelBtn": "Cancel",
-      "confirmResetPin": "Reset {{name}}'s profile PIN? They will be able to log in without a PIN until they set a new one.",
+      "confirmResetPin": "Remove {{name}}'s PIN? Nothing will ask for it until a new one is set.",
       "createBtn": "Create",
       "decayEnableLabel": "Enable points decay",
       "decayHelpText": "When enabled, points are deducted if non-bonus chores were not all completed the previous day.",
@@ -1198,7 +1198,24 @@
       "photoUnreadable": "That file couldn't be read as a picture. Try a JPEG or PNG.",
       "photoFailed": "Couldn't save the photo.",
       "fieldBehaviours": "See behaviours",
-      "fieldBehavioursHelp": "Shows the behaviours and their points on their Today screen. They can ask for one; you approve it."
+      "fieldBehavioursHelp": "Shows the behaviours and their points on their Today screen. They can ask for one; you approve it.",
+      "fieldPinKind": "PIN",
+      "pinKind_none": "None",
+      "pinKind_numbers": "Numbers",
+      "pinKind_pictures": "Pictures",
+      "pinKeep": "Leave the PIN below empty to keep the one they have.",
+      "fieldPinNew": "New PIN",
+      "pinMissing": "Choose a PIN first",
+      "picturePin": "New picture PIN",
+      "picturePinHint": "Tap 4 pictures",
+      "picturePinClear": "Start again",
+      "pinForTitle": "Ask for the PIN when",
+      "pinFor_rewards": "Choosing a reward (farm items and paying into family goals too)",
+      "pinFor_care": "Caring for the animal: feeding, treats, play, free picks",
+      "pinFor_goals": "Moving points in or out of a savings goal",
+      "pinFor_animal": "Renaming the animal or removing its picture",
+      "pinFor_open": "Opening the profile",
+      "pinForLinked": "They have a linked account, so opening the profile always asks for the PIN or that account."
     }
   },
   "common": {
@@ -1208,7 +1225,18 @@
     "modal": {},
     "pinPad": {
       "deleteAriaLabel": "Delete",
-      "submitAriaLabel": "Done"
+      "submitAriaLabel": "Done",
+      "pictures": {
+        "paw": "Paw",
+        "star": "Star",
+        "bike": "Bike",
+        "fish": "Fish",
+        "apple": "Apple",
+        "moon": "Moon",
+        "rocket": "Rocket",
+        "hat": "Hat",
+        "flame": "Fire"
+      }
     },
     "pinSettings": {
       "btnChange": "Change PIN",
@@ -1220,7 +1248,7 @@
       "errorIncorrectPin": "Incorrect PIN",
       "errorInvalidPin": "Invalid PIN",
       "errorPinsMismatch": "PINs don't match",
-      "menuHint": "Your profile is protected by a PIN.",
+      "menuHint": "You have a PIN.",
       "promptChooseNew": "Choose a PIN",
       "hintLength": "4 to 8 digits",
       "promptConfirm": "Enter the same PIN again to confirm",
@@ -1233,7 +1261,8 @@
       "successPinUpdated": "PIN updated",
       "titleChange": "Change PIN",
       "titleRemove": "Remove PIN",
-      "titleSet": "Set PIN"
+      "titleSet": "Set PIN",
+      "hintPictures": "Tap 4 pictures"
     },
     "save": "Save"
   },
@@ -1333,13 +1362,24 @@
       "paused": "Taking a break",
       "toGo_one": "{{count}} to go",
       "toGo_other": "{{count}} to go",
-      "whosHere": "Who's here?"
+      "whosHere": "Who's here?",
+      "rewards": {
+        "ready": "Ready!",
+        "readyFor": "Rewards {{name}} can get now",
+        "nextFor": "Next rewards for {{name}}",
+        "saved": "Saved up",
+        "toGo_one": "{{count}} point to go",
+        "toGo_other": "{{count}} points to go",
+        "got": "{{person}} got: {{name}}. Enjoy it!"
+      }
     },
     "pinPad": {
       "progress_one": "{{count}} of {{total}} digits entered",
       "progress_other": "{{count}} of {{total}} digits entered",
       "progressOpen_one": "{{count}} digit entered",
-      "progressOpen_other": "{{count}} digits entered"
+      "progressOpen_other": "{{count}} digits entered",
+      "pictureProgress_one": "{{count}} of {{total}} pictures entered",
+      "pictureProgress_other": "{{count}} of {{total}} pictures entered"
     },
     "setup": {
       "color": "Colour",
@@ -1981,7 +2021,18 @@
     "coach": {
       "title": "From your coach"
     },
-    "holiday": "Holiday: {{name}}"
+    "holiday": "Holiday: {{name}}",
+    "confirmReward": {
+      "title": "Get this reward?",
+      "have": "You have",
+      "costs": "It costs",
+      "left": "Left after",
+      "saved": "You've saved up for this one.",
+      "joy_one": "It costs {{count}} joy",
+      "joy_other": "It costs {{count}} joy",
+      "confirm": "Yes, get it",
+      "cancel": "Cancel"
+    }
   },
   "linkedAccounts": {
     "confirmSignOutEverywhere": "Sign this profile out on every device, including this one?",
@@ -2006,7 +2057,8 @@
       "providerError": "{{provider}} sign-in was cancelled or failed.",
       "providerUnavailable": "{{provider}} is not reachable right now.",
       "sessionRequired": "Sign in to your profile before linking an account.",
-      "wrongAccount": "That {{provider}} account belongs to a different profile."
+      "wrongAccount": "That {{provider}} account belongs to a different profile.",
+      "pinFirst": "Ask a grown-up to have your PIN asked for when you open your profile, then link the account."
     },
     "back": "Back",
     "claim": {

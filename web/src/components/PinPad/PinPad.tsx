@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { Icon } from '../../design';
+import { PICTURE_PIN_LENGTH, PIN_PICTURES } from './pictures';
 import styles from './PinPad.module.css';
 
 /** PINs are 4-8 digits (the server enforces the same rule). */
@@ -23,6 +24,8 @@ interface PinPadProps {
    * the check key (or Enter) submits it.
    */
   length?: number;
+  /** A picture PIN: nine pictures instead of digits, always four taps. */
+  pictures?: boolean;
   /** When set, clears the current input (e.g. after the parent reports an error). */
   resetKey?: number;
 }
@@ -31,11 +34,12 @@ interface PinPadProps {
  * An on-screen PIN pad. It has no theme of its own: it reads the tokens and
  * dials of whatever scope it sits in (House, House Dark or a person's skin).
  */
-export const PinPad: React.FC<PinPadProps> = ({ prompt, hint, error, onSubmit, length, resetKey }) => {
+export const PinPad: React.FC<PinPadProps> = ({ prompt, hint, error, onSubmit, length: givenLength, pictures = false, resetKey }) => {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [shaking, setShaking] = useState(false);
   const promptId = useId();
+  const length = pictures ? PICTURE_PIN_LENGTH : givenLength;
 
   const fixed = length !== undefined && length >= MIN_PIN_LENGTH && length <= MAX_PIN_LENGTH ? length : undefined;
   const maxLength = fixed ?? MAX_PIN_LENGTH;
@@ -85,7 +89,7 @@ export const PinPad: React.FC<PinPadProps> = ({ prompt, hint, error, onSubmit, l
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key >= '0' && e.key <= '9') {
+      if (e.key >= (pictures ? '1' : '0') && e.key <= '9') {
         handleDigit(e.key);
       } else if (e.key === 'Backspace' || e.key === 'Delete') {
         handleDelete();
@@ -96,7 +100,7 @@ export const PinPad: React.FC<PinPadProps> = ({ prompt, hint, error, onSubmit, l
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleDigit, handleDelete, handleSubmit]);
+  }, [handleDigit, handleDelete, handleSubmit, pictures]);
 
   // A known length shows exactly that many dots; otherwise they grow with
   // the entry, starting from the shortest PIN.
@@ -113,14 +117,20 @@ export const PinPad: React.FC<PinPadProps> = ({ prompt, hint, error, onSubmit, l
       </div>
       <p className="oc-visually-hidden" aria-live="polite">
         {fixed !== undefined
-          ? t('entry.pinPad.progress', { count: code.length, total: fixed })
+          ? t(pictures ? 'entry.pinPad.pictureProgress' : 'entry.pinPad.progress', { count: code.length, total: fixed })
           : t('entry.pinPad.progressOpen', { count: code.length })}
       </p>
       <p className={styles.error} role="alert">{error}</p>
       <div className={styles.keypad} role="group" aria-labelledby={prompt ? promptId : undefined}>
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => (
-          <button key={d} type="button" className={styles.key} onClick={() => handleDigit(d)}>
-            {d}
+        {PIN_PICTURES.map(({ digit, icon }) => (
+          <button
+            key={digit}
+            type="button"
+            className={styles.key}
+            onClick={() => handleDigit(digit)}
+            aria-label={pictures ? t(`common.pinPad.pictures.${icon}`) : undefined}
+          >
+            {pictures ? <Icon name={icon} size={34} /> : digit}
           </button>
         ))}
         {fixed === undefined ? (
@@ -136,9 +146,11 @@ export const PinPad: React.FC<PinPadProps> = ({ prompt, hint, error, onSubmit, l
         ) : (
           <span aria-hidden />
         )}
-        <button type="button" className={styles.key} onClick={() => handleDigit('0')}>
-          0
-        </button>
+        {pictures ? <span aria-hidden /> : (
+          <button type="button" className={styles.key} onClick={() => handleDigit('0')}>
+            0
+          </button>
+        )}
         <button
           type="button"
           className={clsx(styles.key, styles.keyQuiet)}

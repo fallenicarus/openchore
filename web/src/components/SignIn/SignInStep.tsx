@@ -24,6 +24,7 @@ export function SignInStep({ flow }: { flow: SignInFlow }) {
           prompt={t('profile.enterPin')}
           error={error}
           length={pendingUser.pin_length}
+          pictures={pendingUser.pin_pictures}
           onSubmit={(pin) => attemptLogin(pendingUser, { pin })}
         />
       )}

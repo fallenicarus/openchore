@@ -56,6 +56,7 @@ const (
 	oidcErrWrongAccount = "wrong_account"
 	oidcErrLinkedOther  = "linked_to_other_profile"
 	oidcErrSession      = "session_required"
+	oidcErrPinFirst     = "pin_first"
 	oidcErrUnavailable  = "provider_unavailable"
 )
 
@@ -395,6 +396,10 @@ func (o *OIDCService) Start(w http.ResponseWriter, r *http.Request) {
 			redirectError(w, r, mode, returnPath, id, oidcErrSession)
 			return
 		}
+		if linkNeedsPin(user, claims) {
+			redirectError(w, r, mode, returnPath, id, oidcErrPinFirst)
+			return
+		}
 		flow.LinkUserID = user.ID
 	case oidcModeLogin:
 		if v := q.Get("user_id"); v != "" {
@@ -575,6 +580,10 @@ func (o *OIDCService) finishLink(w http.ResponseWriter, r *http.Request, flow *o
 		redirectError(w, r, flow.Mode, flow.Return, flow.Provider, oidcErrSession)
 		return
 	}
+	if linkNeedsPin(user, claims) {
+		redirectError(w, r, flow.Mode, flow.Return, flow.Provider, oidcErrPinFirst)
+		return
+	}
 	if existing != nil && existing.UserID != user.ID {
 		redirectError(w, r, flow.Mode, flow.Return, flow.Provider, oidcErrLinkedOther)
 		return
@@ -696,4 +705,11 @@ func (o *OIDCService) UnlinkIdentity(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// linkNeedsPin: someone with a PIN whose profile was opened with just a tap
+// hasn't shown it's them, and a linked account is a way in for good. A parent
+// can have the PIN asked for on opening, and then they can link.
+func linkNeedsPin(user *model.User, claims *SessionClaims) bool {
+	return user.HasPin && claims.Method == SessionMethodTap
 }

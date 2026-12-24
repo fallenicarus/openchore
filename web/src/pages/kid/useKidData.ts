@@ -12,6 +12,8 @@ import { lateTickFloor, localDateStr } from '../../utils';
 import { siblingTook } from '../../choreRules';
 import { sortChores } from './choreView';
 import { choreGain, choreShare, isJoyCare, newRulesOf } from './farm/petRules.data';
+import { errorText } from '../../components/PinPad/errorText';
+import type { RewardOffer } from '../../components/RewardConfirm/RewardConfirm';
 import type { ReactionEvent } from './farm/PetReaction';
 
 export interface ToggleResult {
@@ -302,6 +304,12 @@ export function useKidData(user: User | null, opts: {
     return next;
   });
 
+  // "Get this reward?": the pop-up that has to be answered first.
+  const [confirming, setConfirming] = useState<{ offer: RewardOffer; answer: (yes: boolean) => void } | null>(null);
+  const confirmReward = useCallback((offer: RewardOffer) => new Promise<boolean>(resolve => {
+    setConfirming({ offer, answer: yes => { setConfirming(null); resolve(yes); } });
+  }), []);
+
   /** Returns true when the reward was redeemed. */
   const redeem = useCallback(async (reward: Reward, pet?: PetPick): Promise<boolean> => {
     if (!points) return false;
@@ -310,9 +318,18 @@ export function useKidData(user: User | null, opts: {
       ? commitment.pool.amount_saved >= commitment.pool.target_cost
       : commitment ? commitment.amount_saved >= commitment.target_cost : false;
     // New pet rules: a treat or play is paid with joy, not points.
-    const joyCare = isJoyCare(reward, newRulesOf(farm));
+    const rules = newRulesOf(farm);
+    const joyCare = isJoyCare(reward, rules);
     if (!joyCare && !commitment && points.balance < reward.effective_cost) return false;
     if (commitment && !funded) return false;
+    // Rewards with something to pick were confirmed on their own sheet.
+    if (!pet && !await confirmReward({
+      name: reward.name,
+      icon: reward.icon,
+      cost: joyCare ? rules?.treat_play_cost ?? 0 : reward.effective_cost,
+      pay: joyCare ? 'joy' : commitment ? 'saved' : 'points',
+      balance: points.balance,
+    })) return false;
     setRedeemingId(reward.id);
     try {
       await api.rewards.redeem(reward.id, pet);
@@ -324,12 +341,12 @@ export function useKidData(user: User | null, opts: {
       return true;
     } catch (e) {
       console.error('Redeem error:', e);
-      showToast(e instanceof APIError ? e.message : t('kid.errors.redemptionFailed'));
+      showToast(errorText(e, t, t('kid.errors.redemptionFailed')));
       return false;
     } finally {
       setRedeemingId(null);
     }
-  }, [points, farm, commitmentFor, showToast, loadExtras, loadRewards, t]);
+  }, [points, farm, commitmentFor, confirmReward, showToast, loadExtras, loadRewards, t]);
 
   const saveToward = useCallback(async (reward: Reward) => {
     if (!points) return;
@@ -347,7 +364,7 @@ export function useKidData(user: User | null, opts: {
       await loadExtras();
     } catch (e) {
       console.error('Save toward error:', e);
-      showToast(e instanceof APIError ? e.message : t('kid.errors.couldNotStartSaving'));
+      showToast(errorText(e, t, t('kid.errors.couldNotStartSaving')));
     } finally {
       setSavingTowardId(null);
     }
@@ -373,27 +390,41 @@ export function useKidData(user: User | null, opts: {
       return true;
     } catch (e) {
       console.error('Contribute error:', e);
-      showToast(e instanceof APIError ? e.message : t('kid.errors.couldNotSave'));
+      showToast(errorText(e, t, t('kid.errors.couldNotSave')));
       return false;
     } finally {
       markGoal(commitmentId, false);
     }
   }, [points, showToast, loadExtras, t]);
 
-  const setAutoContribute = useCallback(async (commitmentId: number, percent: number) => {
+  // The slider moves in steps; only where it comes to rest is saved, so a
+  // PIN is asked for once.
+  const autoSaves = useRef(new Map<number, { timer: ReturnType<typeof setTimeout>; save: () => void }>());
+  // Leaving the screens saves what the slider was left at.
+  useEffect(() => {
+    const pending = autoSaves.current;
+    return () => pending.forEach(p => { clearTimeout(p.timer); p.save(); });
+  }, []);
+  const setAutoContribute = useCallback((commitmentId: number, percent: number) => {
     // Optimistic so the slider feels responsive.
     setPoints(prev => prev && ({
       ...prev,
       active_commitments: prev.active_commitments.map(c =>
         c.id === commitmentId ? { ...c, auto_contribute_percent: percent } : c),
     }));
-    try {
-      await api.commitments.setAutoContribute(commitmentId, percent);
-    } catch (e) {
-      console.error('Auto-contribute error:', e);
-      await loadExtras();
-    }
-  }, [loadExtras]);
+    clearTimeout(autoSaves.current.get(commitmentId)?.timer);
+    const save = async () => {
+      autoSaves.current.delete(commitmentId);
+      try {
+        await api.commitments.setAutoContribute(commitmentId, percent);
+      } catch (e) {
+        console.error('Auto-contribute error:', e);
+        showToast(errorText(e, t, t('kid.errors.couldNotSave')));
+        await loadExtras();
+      }
+    };
+    autoSaves.current.set(commitmentId, { save, timer: setTimeout(save, 500) });
+  }, [loadExtras, showToast, t]);
 
   const breakCommitment = useCallback(async (commitmentId: number, shared: boolean) => {
     if (!window.confirm(shared ? t('kid.goal.leaveConfirm') : t('kid.goal.stopConfirm'))) return;
@@ -404,7 +435,7 @@ export function useKidData(user: User | null, opts: {
       showToast(shared ? t('kid.goal.leftToast') : t('kid.goal.stoppedToast'));
     } catch (e) {
       console.error('Break commitment error:', e);
-      showToast(t('kid.errors.couldNotCancelGoal'));
+      showToast(errorText(e, t, t('kid.errors.couldNotCancelGoal')));
     } finally {
       markGoal(commitmentId, false);
     }
@@ -429,7 +460,7 @@ export function useKidData(user: User | null, opts: {
     leaderboard, visitors, gifts, goalCelebrations, farmPets,
     togglingIds, toast, showToast,
     reloadChores, refreshAll, loadRewards, loadExtras, toggle,
-    commitmentFor, redeem, redeemingId, redeemedId, saveToward, savingTowardId,
+    confirming, commitmentFor, redeem, redeemingId, redeemedId, saveToward, savingTowardId,
     contribute, setAutoContribute, breakCommitment, busyGoals,
   };
 }

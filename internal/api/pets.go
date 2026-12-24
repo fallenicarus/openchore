@@ -43,12 +43,13 @@ type PetHandler struct {
 	Ribbons func(ctx context.Context) map[int64]bool
 	// Friends, when set, handles gifts and playdates to linked families.
 	Friends *friends.Service
+	pins    *pinGuard
 	// redeemMu holds pet-care redemptions to one at a time (RewardHandler.Redeem).
 	redeemMu sync.Mutex
 }
 
-func NewPetHandler(s *store.Store) *PetHandler {
-	return &PetHandler{store: s, now: time.Now}
+func NewPetHandler(s *store.Store, pins *pinGuard) *PetHandler {
+	return &PetHandler{store: s, pins: pins, now: time.Now}
 }
 
 func petsEnabled(ctx context.Context, s *store.Store) bool {
@@ -300,6 +301,11 @@ func (h *PetHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	// Dressing it in something it owns is free; a new name, or losing a
+	// picture that was paid for, may be behind the PIN.
+	if (req.Name != nil || req.Sprite != nil) && !h.pins.allow(w, r, u, model.PinForAnimal) {
 		return
 	}
 	if req.Name != nil {

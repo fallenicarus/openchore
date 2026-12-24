@@ -34,6 +34,25 @@ test.describe('Home button', () => {
     await expect(home(page)).toHaveCount(0);
   });
 
+  test('still lands on the wall when the session ends while it is opening', async ({ page }) => {
+    await selectUser(page, 'Emma');
+    // Slow the page down, so the wall is still being drawn when it happens.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    const visited: string[] = [];
+    page.on('framenavigated', (f) => visited.push(new URL(f.url()).pathname));
+    await page.goto('/');
+    await expect(home(page)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await home(page).evaluate((button: HTMLElement) => {
+      button.click();
+      setTimeout(() => window.dispatchEvent(new Event('openchore:session-expired')), 0);
+    });
+    await expect(page.getByText('Tap anywhere to start').first()).toBeVisible();
+    await expect(page).toHaveURL('/ambient');
+    expect(visited).not.toContain('/login');
+  });
+
   test('the wall no longer hides the mouse pointer', async ({ page }) => {
     await page.goto('/ambient');
     await expect(page.getByText('Tap anywhere to start').first()).toBeVisible();

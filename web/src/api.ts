@@ -1,5 +1,5 @@
 import type {
-  Holiday, HolidayInput, CalendarFeed, CalendarFeedInput, CalendarView, User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, PetNewRules, PetJoyPick, PetFreeItem, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallRegenerateResult, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
+  Holiday, HolidayInput, CalendarFeed, CalendarFeedInput, CalendarView, User, ProfileReward, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, PetNewRules, PetJoyPick, PetFreeItem, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration, Behaviour, BehaviourRequest, DisplaySettings, PointTransaction, WallAI, WallAIRun, WallAIStatus, WallRegenerateResult, WallPrefs, BehaviourGoal, BehaviourToday, BonusStatus } from './types';
 
 const API_BASE = '/api';
 
@@ -63,7 +63,54 @@ export function setBearerToken(token: string | null) {
 // out elsewhere) so the app can return to the profile picker.
 export const SESSION_EXPIRED_EVENT = 'openchore:session-expired';
 
-async function fetchWithAuth<T>(path: string, options: RequestInit = {}, skipContentType = false): Promise<T> {
+/** The server wants the person's PIN before it does something (X-Profile-Pin). */
+export interface PinChallenge {
+  length?: number;
+  pictures: boolean;
+  /** Sends the request again with this PIN; true when the PIN was wrong. */
+  attempt: (pin: string) => Promise<boolean>;
+  cancel: () => void;
+}
+let pinPrompt: ((c: PinChallenge) => void) | null = null;
+/** PinGate registers here to ask for the PIN; returns how to unregister. */
+export function registerPinPrompt(prompt: (c: PinChallenge) => void): () => void {
+  pinPrompt = prompt;
+  return () => { if (pinPrompt === prompt) pinPrompt = null; };
+}
+
+const errorCode = (e: unknown) => (e instanceof APIError ? e.data?.code : undefined);
+
+// Sends a request; if it needs the person's PIN, asks for it and sends it
+// again. Cancelling fails with the server's "pin_required" answer.
+export async function withPin<T>(send: (headers: Record<string, string>) => Promise<T>): Promise<T> {
+  try {
+    return await send({});
+  } catch (e) {
+    const prompt = pinPrompt;
+    if (errorCode(e) !== 'pin_required' || !prompt) throw e;
+    const { pin_length, pin_pictures } = (e as APIError).data;
+    return new Promise<T>((resolve, reject) => prompt({
+      length: pin_length || undefined,
+      pictures: !!pin_pictures,
+      attempt: async (pin) => {
+        try {
+          resolve(await send({ 'X-Profile-Pin': pin }));
+        } catch (again) {
+          if (errorCode(again) === 'incorrect_pin') return true;
+          reject(again);
+        }
+        return false;
+      },
+      cancel: () => reject(e),
+    }));
+  }
+}
+
+function fetchWithAuth<T>(path: string, options: RequestInit = {}, skipContentType = false): Promise<T> {
+  return withPin((pin) => fetchSession<T>(path, { ...options, headers: { ...options.headers as Record<string, string>, ...pin } }, skipContentType));
+}
+
+async function fetchSession<T>(path: string, options: RequestInit = {}, skipContentType = false): Promise<T> {
   const headers: Record<string, string> = {
     ...(skipContentType ? {} : { 'Content-Type': 'application/json' }),
     ...(bearerOverride ? { Authorization: `Bearer ${bearerOverride}` } : {}),
@@ -173,10 +220,10 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify({ color }),
       }),
-    setPin: (id: number, newPin: string, currentPin?: string) =>
-      fetchWithAuth<{ has_pin: boolean; pin_length: number }>(`/users/${id}/pin`, {
+    setPin: (id: number, newPin: string, currentPin?: string, pictures = false) =>
+      fetchWithAuth<{ has_pin: boolean; pin_length: number; pin_pictures: boolean }>(`/users/${id}/pin`, {
         method: 'PUT',
-        body: JSON.stringify({ new_pin: newPin, current_pin: currentPin ?? '' }),
+        body: JSON.stringify({ new_pin: newPin, current_pin: currentPin ?? '', pictures }),
       }),
     clearPin: (id: number, currentPin?: string) =>
       fetchWithAuth<{ has_pin: boolean }>(`/users/${id}/pin`, {
@@ -326,6 +373,11 @@ export const api = {
       method: 'POST',
       ...(pet ? { body: JSON.stringify({ pet }) } : {}),
     }),
+    /** For a kid's card on the profile screen; no sign-in needed. */
+    forProfile: (userId: number) => fetchPublic<ProfileReward[]>(`/users/${userId}/rewards`),
+    /** Gets one from there without signing in (asks for the kid's PIN if set). */
+    redeemFromProfile: (userId: number, rewardId: number) =>
+      withPin((headers) => fetchPublic<RewardRedemption>(`/users/${userId}/rewards/${rewardId}/redeem`, { method: 'POST', headers })),
     listRedemptions: (userId: number) => fetchWithAuth<RedemptionHistory[]>(`/users/${userId}/redemptions`),
     undoRedemption: (redemptionId: number) => fetchWithAuth(`/redemptions/${redemptionId}`, { method: 'DELETE' }),
   },

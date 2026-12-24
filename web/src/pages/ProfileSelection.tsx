@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { api } from '../api';
+import { api, APIError } from '../api';
 import { useAuth } from '../AuthContext';
-import type { AuthProvider, User } from '../types';
+import type { AuthProvider, ProfileReward, User } from '../types';
 import {
   DayProgress, FamilyMember, HouseScope, Icon, SkinScope,
   resolveSkin, salutationFor, useMinuteClock, type Skin,
@@ -12,6 +12,10 @@ import {
 import { BrandMark } from '../components/BrandMark/BrandMark';
 import { HomeButton } from '../components/HomeButton/HomeButton';
 import { PersonAvatar } from '../components/PersonAvatar/PersonAvatar';
+import { errorText } from '../components/PinPad/errorText';
+import { PinGate } from '../components/PinPad/PinGate';
+import { RewardConfirm } from '../components/RewardConfirm/RewardConfirm';
+import { DoorRewards } from './DoorRewards';
 import { SignInStep } from '../components/SignIn/SignInStep';
 import { isLocked, useSignIn } from '../components/SignIn/useSignIn';
 import {
@@ -27,6 +31,7 @@ const AUTH_ERROR_KEYS: Record<string, string> = {
   invalid_state: 'profile.authError.invalidState',
   exchange_failed: 'profile.authError.exchangeFailed',
   session_required: 'profile.authError.sessionRequired',
+  pin_first: 'profile.authError.pinFirst',
   linked_to_other_profile: 'profile.authError.linkedToOther',
 };
 
@@ -69,10 +74,11 @@ interface DoorProps {
   now: number;
   disabled: boolean;
   onSelect: (u: User) => void;
+  onReward: (u: User, r: ProfileReward) => void;
 }
 
 /** One person's door: drawn in their own skin inside the House frame. */
-function Door({ user, today, now, disabled, onSelect }: DoorProps) {
+function Door({ user, today, now, disabled, onSelect, onReward }: DoorProps) {
   const { t } = useTranslation();
   const skin = resolveSkin(user.theme, user.age);
   return (
@@ -96,6 +102,15 @@ function Door({ user, today, now, disabled, onSelect }: DoorProps) {
           )}
         </h2>
         <DoorMeta user={user} today={today} />
+        {!user.paused && today?.rewards && today.balance != null && (
+          <DoorRewards
+            person={user.name}
+            rewards={today.rewards}
+            balance={today.balance}
+            disabled={disabled}
+            onPick={(r) => onReward(user, r)}
+          />
+        )}
         {/* Hold the hero's room while today's chores load, so the doors
             don't grow (and push the row below) when they arrive. */}
         {!user.paused && (!today || today.total > 0) && (
@@ -164,7 +179,18 @@ export const ProfileSelection: React.FC = () => {
   const slugHandled = useRef(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const clock = useMinuteClock();
-  const today = useFamilyToday(users);
+  const [version, setVersion] = useState(0);
+  const today = useFamilyToday(users, version);
+  // Getting a reward straight from a kid's card.
+  const [picked, setPicked] = useState<{ user: User; reward: ProfileReward } | null>(null);
+  const [getting, setGetting] = useState(false);
+  const [rewardError, setRewardError] = useState('');
+  const [got, setGot] = useState('');
+  useEffect(() => {
+    if (!got) return;
+    const timer = setTimeout(() => setGot(''), 6000);
+    return () => clearTimeout(timer);
+  }, [got]);
   // A personal (OIDC) session follows the system setting; a shared device
   // (or no session yet) follows the evening schedule.
   const persistent = session?.persistent ?? false;
@@ -195,6 +221,35 @@ export const ProfileSelection: React.FC = () => {
   const handleSelect = (user: User) => {
     if (authError) setSearchParams({}, { replace: true });
     flow.select(user);
+  };
+
+  const pickReward = (user: User, reward: ProfileReward) => {
+    setGot('');
+    setRewardError('');
+    setPicked({ user, reward });
+  };
+  const getReward = async () => {
+    if (!picked || getting) return;
+    const { user, reward } = picked;
+    setGetting(true);
+    setRewardError('');
+    try {
+      await api.rewards.redeemFromProfile(user.id, reward.id);
+      setPicked(null);
+      setGot(t('entry.picker.rewards.got', { person: user.name, name: reward.name }));
+      setVersion(v => v + 1);
+    } catch (e) {
+      const code = e instanceof APIError ? e.data?.code : undefined;
+      if (code === 'oidc_required') {
+        // Only a linked account can say it's them: sign in first.
+        setPicked(null);
+        handleSelect(user);
+      } else {
+        setRewardError(errorText(e, t, t('kid.errors.redemptionFailed')));
+      }
+    } finally {
+      setGetting(false);
+    }
   };
 
   // Open a /u/:slug link once: signed in as that person already, go to their
@@ -277,9 +332,11 @@ export const ProfileSelection: React.FC = () => {
           <p className={styles.banner} role="alert">{error}</p>
         )}
 
+        {got && <p className={clsx(styles.banner, styles.good)} role="status">{got}</p>}
+
         <ul className={styles.doors} aria-label={t('entry.picker.doorsLabel')}>
           {kids.map(u => (
-            <Door key={u.id} user={u} today={today[u.id]} now={now} disabled={busy} onSelect={handleSelect} />
+            <Door key={u.id} user={u} today={today[u.id]} now={now} disabled={busy} onSelect={handleSelect} onReward={pickReward} />
           ))}
           {parents.length > 0 && (
             <GrownUpsDoor parents={parents} disabled={busy} onSelect={handleSelect} />
@@ -318,6 +375,24 @@ export const ProfileSelection: React.FC = () => {
           <HomeButton signOut={false} />
         </footer>
       </div>
+      {picked && (
+        <SkinScope skin={resolveSkin(picked.user.theme, picked.user.age)} color={picked.user.color} glow={false}>
+          <RewardConfirm
+            offer={{
+              name: picked.reward.name,
+              icon: picked.reward.icon,
+              cost: picked.reward.cost,
+              pay: picked.reward.saved ? 'saved' : 'points',
+              balance: today[picked.user.id]?.balance ?? 0,
+            }}
+            busy={getting}
+            error={rewardError}
+            onConfirm={getReward}
+            onClose={() => { if (!getting) setPicked(null); }}
+          />
+          <PinGate />
+        </SkinScope>
+      )}
     </HouseScope>
   );
 };

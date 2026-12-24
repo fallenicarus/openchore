@@ -31,6 +31,7 @@ test.describe('Rewards', () => {
     // Click first redeem button
     const redeemBtn = page.getByRole('button', { name: /Redeem/i }).first();
     await redeemBtn.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Yes, get it' }).click();
 
     // Verify redemption succeeded (look for the Redeemed! button specifically)
     await expect(page.getByRole('button', { name: 'Redeemed!' })).toBeVisible({ timeout: 5_000 });

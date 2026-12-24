@@ -945,7 +945,7 @@
       "badgePaused": "Pausiert",
       "badgePin": "PIN",
       "cancelBtn": "Abbrechen",
-      "confirmResetPin": "Profil-PIN von {{name}} zurücksetzen? Danach kann sich die Person ohne PIN anmelden, bis eine neue gesetzt wird.",
+      "confirmResetPin": "PIN von {{name}} entfernen? Bis eine neue gesetzt ist, wird nicht mehr danach gefragt.",
       "createBtn": "Erstellen",
       "decayEnableLabel": "Punkteverfall aktivieren",
       "decayHelpText": "Wenn aktiviert, werden Punkte abgezogen, falls am Vortag nicht alle Nicht-Bonus-Aufgaben erledigt wurden.",
@@ -1019,7 +1019,24 @@
       "photoUnreadable": "Die Datei konnte nicht als Bild gelesen werden. Versuche JPEG oder PNG.",
       "photoFailed": "Das Foto konnte nicht gespeichert werden.",
       "fieldBehaviours": "Verhalten sehen",
-      "fieldBehavioursHelp": "Zeigt die Verhalten und ihre Punkte auf dem Heute-Bildschirm. Anfragen sind möglich; du genehmigst sie."
+      "fieldBehavioursHelp": "Zeigt die Verhalten und ihre Punkte auf dem Heute-Bildschirm. Anfragen sind möglich; du genehmigst sie.",
+      "fieldPinKind": "PIN",
+      "pinKind_none": "Keine",
+      "pinKind_numbers": "Zahlen",
+      "pinKind_pictures": "Bilder",
+      "pinKeep": "Lass die PIN unten leer, um die bisherige zu behalten.",
+      "fieldPinNew": "Neue PIN",
+      "pinMissing": "Wähle zuerst eine PIN",
+      "picturePin": "Neue Bilder-PIN",
+      "picturePinHint": "Tippe auf 4 Bilder",
+      "picturePinClear": "Neu anfangen",
+      "pinForTitle": "Nach der PIN fragen beim",
+      "pinFor_rewards": "Aussuchen einer Belohnung (auch für den Bauernhof und beim Einzahlen in Familienziele)",
+      "pinFor_care": "Versorgen des Tiers: Füttern, Leckerli, Spielen, Geschenke",
+      "pinFor_goals": "Verschieben von Punkten in ein Sparziel oder heraus",
+      "pinFor_animal": "Umbenennen des Tiers oder Entfernen seines Bildes",
+      "pinFor_open": "Öffnen des Profils",
+      "pinForLinked": "Mit verknüpftem Konto fragt das Öffnen des Profils immer nach der PIN oder dem Konto."
     }
   },
   "common": {
@@ -1029,7 +1046,18 @@
     "modal": {},
     "pinPad": {
       "deleteAriaLabel": "Löschen",
-      "submitAriaLabel": "Fertig"
+      "submitAriaLabel": "Fertig",
+      "pictures": {
+        "paw": "Pfote",
+        "star": "Stern",
+        "bike": "Fahrrad",
+        "fish": "Fisch",
+        "apple": "Apfel",
+        "moon": "Mond",
+        "rocket": "Rakete",
+        "hat": "Hut",
+        "flame": "Feuer"
+      }
     },
     "pinSettings": {
       "btnChange": "PIN ändern",
@@ -1041,7 +1069,7 @@
       "errorIncorrectPin": "Falsche PIN",
       "errorInvalidPin": "Ungültige PIN",
       "errorPinsMismatch": "PINs stimmen nicht überein",
-      "menuHint": "Dein Profil ist durch eine PIN geschützt.",
+      "menuHint": "Du hast eine PIN.",
       "promptChooseNew": "Wähle eine PIN",
       "hintLength": "4 bis 8 Ziffern",
       "promptConfirm": "Gib zur Bestätigung dieselbe PIN erneut ein",
@@ -1054,7 +1082,8 @@
       "successPinUpdated": "PIN aktualisiert",
       "titleChange": "PIN ändern",
       "titleRemove": "PIN entfernen",
-      "titleSet": "PIN festlegen"
+      "titleSet": "PIN festlegen",
+      "hintPictures": "Tippe auf 4 Bilder"
     },
     "save": "Speichern"
   },
@@ -1155,13 +1184,24 @@
       "toGo_one": "noch {{count}}",
       "toGo_other": "noch {{count}}",
       "wallDisplay": "Wandanzeige",
-      "whosHere": "Wer ist da?"
+      "whosHere": "Wer ist da?",
+      "rewards": {
+        "ready": "Bereit!",
+        "readyFor": "Belohnungen, die {{name}} jetzt holen kann",
+        "nextFor": "Nächste Belohnungen für {{name}}",
+        "saved": "Angespart",
+        "toGo_one": "Noch {{count}} Punkt",
+        "toGo_other": "Noch {{count}} Punkte",
+        "got": "{{person}} hat geholt: {{name}}. Viel Spaß!"
+      }
     },
     "pinPad": {
       "progress_one": "{{count}} von {{total}} Ziffern eingegeben",
       "progress_other": "{{count}} von {{total}} Ziffern eingegeben",
       "progressOpen_one": "{{count}} Ziffer eingegeben",
-      "progressOpen_other": "{{count}} Ziffern eingegeben"
+      "progressOpen_other": "{{count}} Ziffern eingegeben",
+      "pictureProgress_one": "{{count}} von {{total}} Bildern eingegeben",
+      "pictureProgress_other": "{{count}} von {{total}} Bildern eingegeben"
     },
     "setup": {
       "color": "Farbe",
@@ -1759,7 +1799,18 @@
     "calendar": {
       "title": "Mein Kalender"
     },
-    "holiday": "Ferien: {{name}}"
+    "holiday": "Ferien: {{name}}",
+    "confirmReward": {
+      "title": "Diese Belohnung holen?",
+      "have": "Du hast",
+      "costs": "Sie kostet",
+      "left": "Danach übrig",
+      "saved": "Dafür hast du schon gespart.",
+      "joy_one": "Kostet {{count}} Freude",
+      "joy_other": "Kostet {{count}} Freude",
+      "confirm": "Ja, holen",
+      "cancel": "Abbrechen"
+    }
   },
   "linkedAccounts": {
     "confirmSignOutEverywhere": "Dieses Profil auf allen Geräten abmelden, auch auf diesem?",
@@ -1784,7 +1835,8 @@
       "providerError": "Die Anmeldung mit {{provider}} wurde abgebrochen oder ist fehlgeschlagen.",
       "providerUnavailable": "{{provider}} ist gerade nicht erreichbar.",
       "sessionRequired": "Melde dich in deinem Profil an, bevor du ein Konto verknüpfst.",
-      "wrongAccount": "Dieses {{provider}}-Konto gehört zu einem anderen Profil."
+      "wrongAccount": "Dieses {{provider}}-Konto gehört zu einem anderen Profil.",
+      "pinFirst": "Bitte einen Erwachsenen, die PIN beim Öffnen deines Profils abfragen zu lassen. Dann kannst du das Konto verknüpfen."
     },
     "back": "Zurück",
     "claim": {

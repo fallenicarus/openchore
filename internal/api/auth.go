@@ -23,6 +23,7 @@ const legacyPasscodeSetting = "admin_passcode"
 // Login error codes returned alongside "error" so the UI can pick the right
 // next step without string-matching messages.
 const (
+	authCodePinRequired        = "pin_required"
 	authCodeIncorrectPin       = "incorrect_pin"
 	authCodeLockedOut          = "locked_out"
 	authCodeOIDCRequired       = "oidc_required"
@@ -107,12 +108,12 @@ type AuthHandler struct {
 	store      *store.Store
 	sessions   *SessionManager
 	dispatcher *webhook.Dispatcher
-	limiter    *loginLimiter
+	pins       *pinGuard
 	oidc       *OIDCService
 }
 
-func NewAuthHandler(s *store.Store, sm *SessionManager, d *webhook.Dispatcher, oidc *OIDCService) *AuthHandler {
-	return &AuthHandler{store: s, sessions: sm, dispatcher: d, limiter: newLoginLimiter(), oidc: oidc}
+func NewAuthHandler(s *store.Store, sm *SessionManager, d *webhook.Dispatcher, oidc *OIDCService, pins *pinGuard) *AuthHandler {
+	return &AuthHandler{store: s, sessions: sm, dispatcher: d, pins: pins, oidc: oidc}
 }
 
 func (h *AuthHandler) fire(event string, payload map[string]any) {
@@ -158,12 +159,13 @@ type loginRequest struct {
 
 // Login starts a session for a profile tapped on the login screen.
 //
-//   - Profile with a PIN: the PIN is required, unless PIN sign-in is turned
+//   - Profile its PIN locks (User.PinLocksProfile): the PIN is required, unless PIN sign-in is turned
 //     off and the profile has a linked account, which it must use instead.
 //   - Profile linked to OIDC and without a PIN: must use the provider.
 //   - Admin profile with no credential at all: must set a PIN first (using
 //     the legacy household passcode when one exists).
-//   - Any other profile (typically a young kid): tapping is enough.
+//   - Any other profile (typically a young kid): tapping is enough. A PIN
+//     set only for spending and the like is asked for then (pinGuard).
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
 	if err := decodeJSON(r, &req); err != nil || req.UserID <= 0 {
@@ -186,14 +188,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, http.StatusForbidden, authCodeOIDCRequired,
 			"this profile signs in with a linked account", map[string]any{"providers": user.AuthProviders})
 
-	case user.HasPin:
-		if d := h.limiter.retryAfter(user.ID); d > 0 {
-			writeAuthError(w, http.StatusTooManyRequests, authCodeLockedOut,
-				"too many attempts, try again later", map[string]any{"retry_after_seconds": int(d.Seconds()) + 1})
+	case user.PinLocksProfile():
+		if h.pins.lockedOut(w, user) {
 			return
 		}
 		if err := bcrypt.CompareHashAndPassword([]byte(user.PinHash), []byte(req.Pin)); err != nil {
-			h.limiter.fail(user.ID)
+			h.pins.limiter.fail(user.ID)
 			log.Printf("auth: failed pin login for user %d (%s) from %s", user.ID, user.Name, ip)
 			h.fire(webhook.EventProfilePinFailed, map[string]any{
 				"user_id": user.ID, "user_name": user.Name, "ip_address": ip,
@@ -201,16 +201,8 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			writeAuthError(w, http.StatusUnauthorized, authCodeIncorrectPin, "incorrect pin", nil)
 			return
 		}
-		h.limiter.succeed(user.ID)
-		if user.PinLength == 0 {
-			// A PIN set before lengths were recorded: remember it now so
-			// the pad submits on the last digit from next time.
-			if err := h.store.SetUserPinLength(r.Context(), user.ID, user.PinHash, len(req.Pin)); err != nil {
-				log.Printf("auth: recording pin length for user %d: %v", user.ID, err)
-			} else {
-				user.PinLength = len(req.Pin)
-			}
-		}
+		h.pins.limiter.succeed(user.ID)
+		h.pins.learnLength(r.Context(), user, req.Pin)
 		log.Printf("auth: user %d (%s) signed in with pin from %s", user.ID, user.Name, ip)
 		h.fire(webhook.EventProfilePinVerified, map[string]any{
 			"user_id": user.ID, "user_name": user.Name, "ip_address": ip,
@@ -252,13 +244,13 @@ func (h *AuthHandler) claimAdminPin(w http.ResponseWriter, r *http.Request, user
 	}
 	ip := clientIP(r)
 	if hasLegacy {
-		if d := h.limiter.retryAfter(legacyPasscodeKey); d > 0 {
+		if d := h.pins.limiter.retryAfter(legacyPasscodeKey); d > 0 {
 			writeAuthError(w, http.StatusTooManyRequests, authCodeLockedOut,
 				"too many attempts, try again later", map[string]any{"retry_after_seconds": int(d.Seconds()) + 1})
 			return
 		}
 		if err := bcrypt.CompareHashAndPassword([]byte(legacy), []byte(req.LegacyPasscode)); err != nil {
-			h.limiter.fail(legacyPasscodeKey)
+			h.pins.limiter.fail(legacyPasscodeKey)
 			log.Printf("auth: failed legacy admin passcode for user %d (%s) from %s", user.ID, user.Name, ip)
 			h.fire(webhook.EventAdminPasscodeFailed, map[string]any{
 				"user_id": user.ID, "user_name": user.Name, "ip_address": ip, "user_agent": r.UserAgent(),
@@ -266,7 +258,7 @@ func (h *AuthHandler) claimAdminPin(w http.ResponseWriter, r *http.Request, user
 			writeAuthError(w, http.StatusUnauthorized, authCodeIncorrectPasscode, "incorrect passcode", nil)
 			return
 		}
-		h.limiter.succeed(legacyPasscodeKey)
+		h.pins.limiter.succeed(legacyPasscodeKey)
 		h.fire(webhook.EventAdminPasscodeVerified, map[string]any{
 			"user_id": user.ID, "user_name": user.Name, "ip_address": ip, "user_agent": r.UserAgent(),
 		})

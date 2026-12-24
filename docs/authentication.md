@@ -7,7 +7,8 @@ if the profile asks for it.
 | Profile has… | Tapping it… |
 |---|---|
 | Nothing (typical for young kids) | Signs straight in |
-| A PIN | Shows the PIN pad |
+| A PIN (parents, and kids set to need it for opening) | Shows the PIN pad |
+| A kid's PIN for spending only (the default) | Signs straight in; the PIN is asked for later |
 | A linked account (Pocket ID, Google, …) | Shows **Continue with …** |
 | Both | Shows the PIN pad *and* **Continue with …** |
 
@@ -15,6 +16,34 @@ Parents are ordinary profiles with the admin role. They sign in the same way
 and get a **Manage** button on their own dashboard; there is no separate
 household passcode. Parents take part like everyone else: they can be
 assigned chores, earn points, redeem rewards and pick a theme.
+
+## What a kid's PIN is for
+
+Under **Manage → People → Edit**, a parent gives a kid a PIN made of
+**numbers** or **pictures** (four taps on nine pictures) and ticks what it is
+asked for, once per action:
+
+| Switch | `pin_for` | Default |
+|---|---|---|
+| Choosing a reward, including farm items and paying into a family goal | `rewards` | On |
+| Caring for the animal: feeding, treats, play, free picks | `care` | Off |
+| Moving points in or out of a savings goal, changing auto-save | `goals` | Off |
+| Renaming the animal or removing its picture | `animal` | Off |
+| Opening the profile | `open` | Off |
+
+The server checks the PIN, not only the screens. Kids who had a PIN before
+these switches existed got the defaults, so their profile now opens with one
+tap. A parent's PIN always locks their whole profile, and so does the PIN of a
+kid who also has a linked account. A kid whose profile opened with just a tap
+can't link an account until **Opening the profile** is on. Without a PIN, anyone at the tablet can
+spend that kid's points.
+
+A kid's card on the profile screen shows the rewards they can get now and the
+next ones up. Getting one there asks for the same PIN and doesn't sign out
+whoever is signed in. Like points, these reward names and prices can be read
+on your network without signing in.
+
+## PINs and parents
 
 PINs are 4 to 8 digits. The PIN pad shows one dot per digit and signs in as
 soon as the last one is entered. A PIN set before OpenChore recorded PIN
@@ -80,7 +109,7 @@ precedence and make the fields read-only.
 your profile. Unlinking an account or changing someone's role does the same
 for that person.
 
-Five wrong PINs in a row lock that profile for 30 seconds, and the lockout
+Five wrong PINs in a row, wherever they are entered, lock that profile for 30 seconds, and the lockout
 doubles with each further miss (up to 15 minutes).
 
 The wall display (`/ambient`) needs no sign-in. The per-person chores, points

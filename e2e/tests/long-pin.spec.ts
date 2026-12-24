@@ -8,7 +8,7 @@ test.describe('Longer PINs', () => {
     const headers = await authHeaders(1);
     const created = await page.request.post('/api/users', {
       headers,
-      data: { name: 'Sixdigit', role: 'child', pin: '246813' },
+      data: { name: 'Sixdigit', role: 'child', pin: '246813', pin_for: ['open'] },
     });
     expect(created.ok()).toBeTruthy();
     const user = await created.json();

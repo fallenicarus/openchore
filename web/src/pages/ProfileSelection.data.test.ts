@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduledChore, User } from '../types';
-import { dayFraction, findUserBySlug, orderFamily, slugify, stripMembers, summarizeDay } from './ProfileSelection.data';
+import { dayFraction, findUserBySlug, orderFamily, slugify, stripMembers, summarizeDay, rewardTiers } from './ProfileSelection.data';
 import { firstFreeColor } from './SetupWizard.data';
 
 function chore(category: ScheduledChore['category'], completed: boolean, completed_at?: string): ScheduledChore {
@@ -115,5 +115,28 @@ describe('findUserBySlug', () => {
   it('finds nobody when two people share a slug', () => {
     const twins = [...family, user(4, 'emma', 'child')];
     expect(findUserBySlug(twins, 'emma')).toBeUndefined();
+  });
+});
+
+describe('rewardTiers', () => {
+  const r = (id: number, cost: number, saved = false) => ({ id, name: `R${id}`, cost, saved });
+  const all = [r(1, 20), r(2, 50), r(3, 100), r(4, 150), r(5, 200), r(6, 300), r(7, 500)];
+
+  it('lists all they can get, dearest first, then the next four', () => {
+    const { ready, next } = rewardTiers(all, 110);
+    expect(ready.map((x) => x.id)).toEqual([3, 2, 1]);
+    expect(next.map((x) => x.reward.id)).toEqual([4, 5, 6, 7]);
+    expect(next.map((x) => x.fill)).toEqual([0.2, 0, 0, 0]);
+  });
+
+  it('still offers what is affordable after spending', () => {
+    // 110 - 50 = 60: the 50 one is on offer again.
+    expect(rewardTiers(all, 60).ready.map((x) => x.id)).toEqual([2, 1]);
+  });
+
+  it('copes with debt, equal prices and saved-up rewards', () => {
+    const { ready, next } = rewardTiers([r(1, 20), r(2, 20), r(3, 90, true)], -5);
+    expect(ready.map((x) => x.id)).toEqual([3]);
+    expect(next.map((x) => x.fill)).toEqual([0, 0]);
   });
 });

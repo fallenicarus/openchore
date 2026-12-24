@@ -7,6 +7,8 @@ import { SkinScope, TabBar, useMinuteClock, type TabId } from '../../design';
 import { useAuth } from '../../AuthContext';
 import { useTheme } from '../../ThemeContext';
 import { api } from '../../api';
+import { PinGate } from '../../components/PinPad/PinGate';
+import { RewardConfirm } from '../../components/RewardConfirm/RewardConfirm';
 import type { DisplaySettings, ScheduledChore, TodayLayout } from '../../types';
 import { useThemeSound } from '../../hooks/useThemeSound';
 import { useTextToSpeech } from '../../hooks/useTextToSpeech';
@@ -129,6 +131,8 @@ export const KidApp: React.FC = () => {
       data.showToast(t('linkedAccounts.linkedToast'));
     } else if (authError === 'linked_to_other_profile') {
       data.showToast(t('profile.authError.linkedToOther'));
+    } else if (authError === 'pin_first') {
+      data.showToast(t('profile.authError.pinFirst'));
     } else {
       data.showToast(t('linkedAccounts.linkFailed'));
     }
@@ -342,8 +346,9 @@ export const KidApp: React.FC = () => {
           userId={user.id}
           hasPin={user.has_pin}
           pinLength={user.pin_length}
+          pictures={user.pin_pictures}
           onClose={() => setPinOpen(false)}
-          onChanged={(hasPin, pinLength) => setUser({ ...user, has_pin: hasPin, pin_length: pinLength })}
+          onChanged={(hasPin, pinLength, pictures) => setUser({ ...user, has_pin: hasPin, pin_length: pinLength, pin_pictures: pictures })}
         />
       )}
 
@@ -392,6 +397,15 @@ export const KidApp: React.FC = () => {
           onBack={() => setCelebrating(null)}
         />
       )}
+
+      {data.confirming && (
+        <RewardConfirm
+          offer={data.confirming.offer}
+          onConfirm={() => data.confirming?.answer(true)}
+          onClose={() => data.confirming?.answer(false)}
+        />
+      )}
+      <PinGate />
     </SkinScope>
   );
 };

@@ -167,6 +167,9 @@ func (h *PetHandler) JoyPick(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
+	if !h.pins.allow(w, r, u, model.PinForCare) {
+		return
+	}
 	ctx := r.Context()
 	r.Body = http.MaxBytesReader(w, r.Body, 5<<20) // room for a drawn picture
 	var req joyPickRequest

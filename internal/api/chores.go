@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -718,7 +719,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 
 	// Determine absolute photo URL for webhooks
 	absolutePhotoURL := req.PhotoURL
-	if req.PhotoURL != "" {
+	if strings.HasPrefix(req.PhotoURL, "/uploads/") {
 		baseURL, _ := h.store.GetSetting(r.Context(), "base_url")
 		if baseURL != "" {
 			absolutePhotoURL = baseURL + req.PhotoURL

@@ -715,3 +715,29 @@ func TestReports_FCFSCopiesCountOnce(t *testing.T) {
 		t.Errorf("day of week = %+v, want 1 completed", dows)
 	}
 }
+
+// Points taken back and paid again count once in the report.
+func TestReportPointsEarnedSkipsTakenBackCredits(t *testing.T) {
+	s := setupStore(t)
+	ctx := context.Background()
+	kid := createTestUser(t, s, "Kid", "child")
+	c := createTestChore(t, s, "Tidy", 10, kid.ID)
+	today := time.Now()
+	sched := createTestSchedule(t, s, c.ID, kid.ID, int(today.Weekday()))
+	cc := &model.ChoreCompletion{ChoreScheduleID: sched.ID, CompletedBy: kid.ID, Status: "approved", CompletionDate: today.Format(model.DateFormat)}
+	if err := s.CompleteChoreAndCreditPoints(ctx, cc, 10, 0); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := s.TakeBackCompletionCredit(ctx, cc.ID, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.TopUpCompletion(ctx, cc.ID, 10, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := s.ReportKidSummaries(ctx, cc.CompletionDate, cc.CompletionDate)
+	if err != nil || len(rows) != 1 || rows[0].PointsEarned != 10 {
+		t.Fatalf("report %+v %v, want 10 points", rows, err)
+	}
+}

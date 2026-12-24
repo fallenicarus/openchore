@@ -550,3 +550,86 @@ func TestPausedStreakHolds(t *testing.T) {
 	}
 	wantStreak(t, env, kid, 4, "paused")
 }
+
+// Items 2 and 15: un-ticking a chore that unlocked nothing takes nothing.
+func TestUntickOfUnrelatedChoreTakesNothing(t *testing.T) {
+	env, kid := kidSetup(t)
+	core := addDaily(t, env, kid, "core", 10, nil, nil)
+	opt := addDaily(t, env, kid, "optional", 0, nil, nil)
+	milestone(t, env, 1, 20)
+	h := childHeaders(kid)
+	tick(t, env, core, dayStr(0), h)
+	wantBalance(t, env, kid, 30, "day done")
+	// Paid a while ago, before the parent adds two more Must dos.
+	if _, err := env.db.Exec(`UPDATE point_transactions SET created_at = datetime('now', '-1 hour')`); err != nil {
+		t.Fatal(err)
+	}
+	must := addDaily(t, env, kid, "required", 0, nil, nil)
+	waits := addDaily(t, env, kid, "required", 0, map[string]any{"requires_approval": true}, nil)
+	for _, s := range []int64{opt, must, waits} {
+		tick(t, env, s, dayStr(0), h)
+		untick(t, env, s, dayStr(0), h)
+		wantBalance(t, env, kid, 30, "un-ticked something that unlocked nothing")
+	}
+}
+
+// Item 2: a streak split by an un-tick and joined by the re-tick has each
+// milestone once.
+func TestStreakBonusAfterSplitAndMerge(t *testing.T) {
+	env, kid := kidSetup(t)
+	sched := addDaily(t, env, kid, "required", 0, nil, nil)
+	milestone(t, env, 2, 20)
+	milestonesSince(t, env, -30)
+	doneDays(t, env, sched, kid, -4, -3, -2, -1)
+	tick(t, env, sched, dayStr(0), adminHeaders())
+	wantBalance(t, env, kid, 20, "five days")
+	untick(t, env, sched, dayStr(-2), adminHeaders())
+	if _, err := env.store.PayStreakBonuses(context.Background(), int64(kid), dayStr(0)); err != nil { // the midnight recount
+		t.Fatal(err)
+	}
+	wantBalance(t, env, kid, 40, "two streaks of two")
+	tick(t, env, sched, dayStr(-2), adminHeaders())
+	wantStreak(t, env, kid, 5, "joined again")
+	wantBalance(t, env, kid, 20, "joined again")
+}
+
+// Item 2: deleting the only chore of a streak's first day doesn't make it a
+// new streak.
+func TestStreakBonusAfterScheduleDeleted(t *testing.T) {
+	env, kid := kidSetup(t)
+	addDaily(t, env, kid, "bonus", 0, nil, nil)
+	first := addDaily(t, env, kid, "required", 0, nil, map[string]any{"end_date": dayStr(-2)})
+	sched := addDaily(t, env, kid, "required", 0, nil, map[string]any{"start_date": dayStr(-1)})
+	milestone(t, env, 2, 20)
+	milestonesSince(t, env, -30)
+	doneDays(t, env, first, kid, -2)
+	doneDays(t, env, sched, kid, -1)
+	tick(t, env, sched, dayStr(0), childHeaders(kid))
+	wantBalance(t, env, kid, 20, "three days")
+	if _, err := env.db.Exec(`DELETE FROM chore_schedules WHERE id = ?`, first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.PayStreakBonuses(context.Background(), int64(kid), dayStr(0)); err != nil {
+		t.Fatal(err)
+	}
+	wantBalance(t, env, kid, 20, "first day gone")
+}
+
+// Items 3 and 4: a rejected late try, and a first-come one, stay late when
+// tried again another day.
+func TestLateChoreStaysLateAfterItsRowIsCleared(t *testing.T) {
+	env, kid := kidSetup(t)
+	needs := addDaily(t, env, kid, "required", 10, map[string]any{"requires_approval": true}, lateSched)
+	fcfs := addDaily(t, env, kid, "required", 7, nil, lateSched)
+	if _, err := env.db.Exec(`UPDATE chore_schedules SET assignment_type = 'fcfs', fcfs_group_id = 'g' WHERE id = ?`, fcfs); err != nil {
+		t.Fatal(err)
+	}
+	for sched, status := range map[int64]string{needs: "rejected", fcfs: "approved"} {
+		if _, err := env.db.Exec(`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, completion_date, late_tick) VALUES (?, ?, ?, ?, 1)`, sched, kid, status, dayStr(-1)); err != nil {
+			t.Fatal(err)
+		}
+		untick(t, env, sched, dayStr(-1), adminHeaders())
+		approve(t, env, tick(t, env, sched, dayStr(-1), childHeaders(kid)))
+		wantBalance(t, env, kid, 0, status+" try, done again the next day")
+	}
+}

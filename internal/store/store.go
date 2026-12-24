@@ -907,8 +907,17 @@ func (s *Store) UncompleteChoreAndDebitPoints(ctx context.Context, scheduleID in
 		).Scan(&softDeleted); err == nil && softDeleted > 0 {
 			return tx.Commit()
 		}
+		// A rejected late try is kept, un-ticked, so the next try is still
+		// late (the complete flow reads late_tick from it and deletes it).
 		if _, err := tx.ExecContext(ctx,
-			`DELETE FROM chore_completions WHERE chore_schedule_id = ? AND completion_date = ?`,
+			`UPDATE chore_completions SET uncompleted_at = CURRENT_TIMESTAMP
+			 WHERE chore_schedule_id = ? AND completion_date = ? AND uncompleted_at IS NULL AND status = ? AND late_tick = 1`,
+			scheduleID, completionDate, model.StatusRejected); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM chore_completions WHERE chore_schedule_id = ? AND completion_date = ?
+			   AND NOT (status = 'rejected' AND late_tick = 1)`,
 			scheduleID, completionDate); err != nil {
 			return err
 		}
@@ -3768,10 +3777,20 @@ func (s *Store) UncompleteFCFSGroupAndDebitPoints(ctx context.Context, groupID, 
 		}
 	}
 
+	// A late tick is kept as an un-ticked, rejected try: never revived, but
+	// the next try on this copy is still late.
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE chore_completions SET uncompleted_at = CURRENT_TIMESTAMP, status = ?
+		 WHERE late_tick = 1 AND completion_date = ? AND uncompleted_at IS NULL
+		   AND chore_schedule_id IN (SELECT id FROM chore_schedules WHERE fcfs_group_id = ?)`,
+		model.StatusRejected, date, groupID); err != nil {
+		return nil, err
+	}
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM chore_completions WHERE chore_schedule_id IN (
 		   SELECT id FROM chore_schedules WHERE fcfs_group_id = ?
-		 ) AND completion_date = ?`,
+		 ) AND completion_date = ?
+		   AND NOT (late_tick = 1 AND uncompleted_at IS NOT NULL)`,
 		groupID, date); err != nil {
 		return nil, err
 	}
@@ -4261,6 +4280,8 @@ func (s *Store) ReportKidSummaries(ctx context.Context, startDate, endDate strin
 			FROM point_transactions pt
 			WHERE pt.amount > 0
 			AND pt.reason IN ('chore_complete', 'streak_bonus')
+			-- Not credits that were taken back (a Must do un-ticked).
+			AND NOT EXISTS (SELECT 1 FROM point_transactions rv WHERE rv.reverses_id = pt.id)
 			AND DATE(pt.created_at, 'localtime') >= ? AND DATE(pt.created_at, 'localtime') <= ?
 			GROUP BY pt.user_id
 		) earned ON earned.user_id = u.id

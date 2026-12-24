@@ -591,8 +591,14 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 					}
 					h.refundLatePenalty(r.Context(), schedule, req.CompletionDate)
 				}
-				for _, uid := range peopleFor(schedule, existing.CompletedBy) {
-					h.refreshStreak(r.Context(), uid, "")
+				h.refreshStreaks(r.Context(), schedule, existing.CompletedBy)
+				if late {
+					// The un-tick split the streak; now it is one again.
+					for _, uid := range peopleFor(schedule, existing.CompletedBy) {
+						if err := h.store.MergeStreakBonuses(r.Context(), uid, today, req.CompletionDate); err != nil {
+							log.Printf("error merging streak bonuses for user %d: %v", uid, err)
+						}
+					}
 				}
 				// Note: we intentionally do NOT fire EventChoreCompleted on
 				// revive. A revive isn't a fresh completion — it's reversing an
@@ -679,9 +685,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		h.finishFCFS(r.Context(), schedule, chore, completion, pts)
 	}
 	// A tick waiting for a parent keeps the streak going too.
-	for _, uid := range peopleFor(schedule, completedBy) {
-		h.refreshStreak(r.Context(), uid, "")
-	}
+	h.refreshStreaks(r.Context(), schedule, completedBy)
 
 	// Fire webhook
 	choreTitle := ""
@@ -860,10 +864,16 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 		}
 	}
 
-	// Take back what this chore had unlocked, and recount streaks.
+	// Take back what this chore had unlocked, and recount streaks. One that
+	// was only waiting (or turned down) had unlocked nothing.
+	signedOff := existing != nil && (existing.Status == model.StatusApproved || existing.Status == model.StatusExcused)
 	var unticked *model.Chore
 	if schedule != nil {
 		unticked, _ = h.store.GetChore(r.Context(), schedule.ChoreID)
+	}
+	var scheduled time.Time
+	if schedule != nil {
+		scheduled = scheduledAt(schedule)
 	}
 	seen := map[int64]bool{}
 	for _, uid := range affected {
@@ -871,8 +881,14 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 			continue
 		}
 		seen[uid] = true
-		h.closeGates(r.Context(), unticked, uid, dateStr)
-		h.refreshStreak(r.Context(), uid, dateStr)
+		if !signedOff || unticked == nil || !model.CountsTowardDay(unticked.Category) {
+			h.refreshStreak(r.Context(), uid)
+			continue
+		}
+		h.closeGates(r.Context(), unticked, scheduled, uid, dateStr)
+		if err := h.store.TakeBackStreakBonuses(r.Context(), uid, time.Now().Format(model.DateFormat), dateStr, scheduled); err != nil {
+			log.Printf("error recounting streak for user %d: %v", uid, err)
+		}
 	}
 
 	// Fire webhook
@@ -970,9 +986,7 @@ func (h *ChoreHandler) approveCompletion(ctx context.Context, completion *model.
 
 	// A first-come chore that waited for approval is taken now.
 	h.finishFCFS(ctx, schedule, chore, completion, pts)
-	for _, uid := range peopleFor(schedule, completion.CompletedBy) {
-		h.refreshStreak(ctx, uid, "")
-	}
+	h.refreshStreaks(ctx, schedule, completion.CompletedBy)
 
 	userName := ""
 	if u, _ := h.store.GetUser(ctx, completion.CompletedBy); u != nil {
@@ -1013,9 +1027,7 @@ func (h *ChoreHandler) Reject(w http.ResponseWriter, r *http.Request) {
 	revertPetGrants(r.Context(), h.store, id)
 	// A rejected chore isn't done, so the day may no longer count.
 	schedule, _ := h.store.GetSchedule(r.Context(), completion.ChoreScheduleID)
-	for _, uid := range peopleFor(schedule, completion.CompletedBy) {
-		h.refreshStreak(r.Context(), uid, completion.CompletionDate)
-	}
+	h.refreshStreaks(r.Context(), schedule, completion.CompletedBy)
 
 	// Discord notification for rejection
 	{
@@ -1086,7 +1098,7 @@ func (h *ChoreHandler) finishFCFS(ctx context.Context, schedule *model.ChoreSche
 	if err := h.store.CompleteFCFSSiblings(ctx, *schedule.FcfsGroupID, completion.CompletedBy, schedule.ID, completion.CompletionDate); err != nil {
 		log.Printf("error completing FCFS siblings: %v", err)
 	}
-	// Their copy is done now, which can finish their Must dos and their day.
+	// Their copy is done now, which can finish their Must dos. (The caller recounts streaks.)
 	assignees, err := h.store.FCFSGroupAssignees(ctx, *schedule.FcfsGroupID)
 	if err != nil {
 		log.Printf("error listing FCFS group %s: %v", *schedule.FcfsGroupID, err)
@@ -1094,7 +1106,6 @@ func (h *ChoreHandler) finishFCFS(ctx context.Context, schedule *model.ChoreSche
 	for _, uid := range assignees {
 		if uid != completion.CompletedBy {
 			h.openGates(ctx, chore, uid, completion.CompletionDate)
-			h.refreshStreak(ctx, uid, "")
 		}
 	}
 
@@ -1176,7 +1187,7 @@ func (h *ChoreHandler) Excuse(w http.ResponseWriter, r *http.Request) {
 		chore, _ := h.store.GetChore(r.Context(), schedule.ChoreID)
 		h.openGates(r.Context(), chore, schedule.AssignedTo, req.Date)
 	}
-	h.refreshStreak(r.Context(), completion.CompletedBy, "")
+	h.refreshStreak(r.Context(), completion.CompletedBy)
 
 	h.dispatcher.Fire("chore.excused", map[string]any{
 		"schedule_id":     scheduleID,

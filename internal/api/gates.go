@@ -60,7 +60,7 @@ func (h *ChoreHandler) pointsDue(ctx context.Context, schedule *model.ChoreSched
 // tick would: more if a gate has opened since, none if it has closed.
 func (h *ChoreHandler) settleRetick(ctx context.Context, schedule *model.ChoreSchedule, chore *model.Chore, cc *model.ChoreCompletion) {
 	if chore != nil && !h.gateOpen(ctx, chore.Category, cc.CompletedBy, cc.CompletionDate) {
-		if err := h.store.TakeBackCompletionCredit(ctx, cc.ID); err != nil {
+		if err := h.store.TakeBackCompletionCredit(ctx, cc.ID, time.Time{}); err != nil {
 			log.Printf("error taking back points for completion %d: %v", cc.ID, err)
 			return
 		}
@@ -102,8 +102,10 @@ func (h *ChoreHandler) openGates(ctx context.Context, changed *model.Chore, user
 }
 
 // closeGates takes back the Every day and Bonus points a chore had unlocked,
-// after it was un-ticked. Ticking it again returns them (openGates).
-func (h *ChoreHandler) closeGates(ctx context.Context, unticked *model.Chore, userID int64, date string) {
+// after it was un-ticked. Ticking it again returns them (openGates). since is
+// when the un-ticked chore was scheduled: points paid before it existed
+// weren't unlocked by it, so they stay.
+func (h *ChoreHandler) closeGates(ctx context.Context, unticked *model.Chore, since time.Time, userID int64, date string) {
 	h.eachUnlocked(ctx, unticked, userID, date, func(sc model.ScheduledChore, open bool) {
 		if open {
 			return
@@ -112,7 +114,7 @@ func (h *ChoreHandler) closeGates(ctx context.Context, unticked *model.Chore, us
 		if err != nil || cc == nil || cc.CompletedBy != userID {
 			return
 		}
-		if err := h.store.TakeBackCompletionCredit(ctx, cc.ID); err != nil {
+		if err := h.store.TakeBackCompletionCredit(ctx, cc.ID, since); err != nil {
 			log.Printf("error taking back points for completion %d: %v", cc.ID, err)
 		}
 	})
@@ -144,17 +146,30 @@ func (h *ChoreHandler) eachUnlocked(ctx context.Context, changed *model.Chore, u
 	}
 }
 
-// refreshStreak recounts a person's streak up to today. unticked is the day
-// of a chore that was just un-ticked or rejected, which can take a milestone
-// bonus back; otherwise it is "" and reached milestones are paid.
-func (h *ChoreHandler) refreshStreak(ctx context.Context, userID int64, unticked string) {
-	if unticked != "" {
-		if err := h.store.TakeBackStreakBonuses(ctx, userID, time.Now().Format(model.DateFormat), unticked); err != nil {
-			log.Printf("error recounting streak for user %d: %v", userID, err)
-		}
-		return
-	}
+// refreshStreak recounts a person's streak up to today and pays the
+// milestones it reached.
+func (h *ChoreHandler) refreshStreak(ctx context.Context, userID int64) {
 	webhook.RefreshStreak(ctx, h.store, h.dispatcher, userID, time.Now())
+}
+
+// refreshStreaks does so for everyone whose day a tick or a rejection can
+// change: on a first-come chore, that is everyone it is offered to.
+func (h *ChoreHandler) refreshStreaks(ctx context.Context, schedule *model.ChoreSchedule, completedBy int64) {
+	people := peopleFor(schedule, completedBy)
+	if schedule != nil && schedule.AssignmentType == model.AssignmentFCFS && schedule.FcfsGroupID != nil {
+		group, err := h.store.FCFSGroupAssignees(ctx, *schedule.FcfsGroupID)
+		if err != nil {
+			log.Printf("error listing FCFS group %s: %v", *schedule.FcfsGroupID, err)
+		}
+		people = append(people, group...)
+	}
+	seen := map[int64]bool{}
+	for _, uid := range people {
+		if uid > 0 && !seen[uid] {
+			seen[uid] = true
+			h.refreshStreak(ctx, uid)
+		}
+	}
 }
 
 // peopleFor is whoever's day a completion can change: the person the chore
@@ -164,4 +179,15 @@ func peopleFor(schedule *model.ChoreSchedule, completedBy int64) []int64 {
 		return []int64{completedBy}
 	}
 	return []int64{schedule.AssignedTo, completedBy}
+}
+
+// scheduledAt is when a schedule was created, or the zero time if that can't
+// be read (then nothing counts as older than it).
+func scheduledAt(schedule *model.ChoreSchedule) time.Time {
+	for _, layout := range []string{time.RFC3339, time.DateTime} {
+		if t, err := time.Parse(layout, schedule.CreatedAt); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
 }

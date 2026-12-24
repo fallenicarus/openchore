@@ -26,6 +26,10 @@ const (
 // Must do or Every day chore are skipped: they neither count nor break it.
 type streakRun struct {
 	days []streakDay // oldest first
+	// after is the missed day (or the day before any chore) that bounds the
+	// run. The first complete day can move when a schedule is deleted; this
+	// is what tells one streak from the next.
+	after string
 }
 
 type streakDay struct {
@@ -83,6 +87,7 @@ func (s *Store) currentStreak(ctx context.Context, userID int64, today string) (
 	for i := 0; i < maxStreakDays && free < maxFreeDays; i++ {
 		d := now.AddDate(0, 0, -i)
 		date := d.Format(model.DateFormat)
+		run.after = date
 		if date < first {
 			break
 		}
@@ -183,6 +188,7 @@ type paidStreakBonus struct {
 	start  string
 	days   int
 	amount int
+	paidAt time.Time
 	// live: not reversed. takenBack: reversed because the streak was undone,
 	// so it may be paid again.
 	live, takenBack bool
@@ -191,7 +197,7 @@ type paidStreakBonus struct {
 func (s *Store) paidStreakBonuses(ctx context.Context, userID int64) ([]paidStreakBonus, error) {
 	prefix := fmt.Sprintf("streak_bonus:%d:", userID)
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT pt.id, pt.amount, pt.idempotency_key, r.note
+		`SELECT pt.id, pt.amount, pt.created_at, pt.idempotency_key, r.note
 		 FROM point_transactions pt
 		 LEFT JOIN point_transactions r ON r.reverses_id = pt.id
 		 WHERE pt.user_id = ? AND pt.reason = ? AND pt.reverses_id IS NULL
@@ -207,7 +213,7 @@ func (s *Store) paidStreakBonuses(ctx context.Context, userID int64) ([]paidStre
 		var p paidStreakBonus
 		var key string
 		var reversal sql.NullString
-		if err := rows.Scan(&p.id, &p.amount, &key, &reversal); err != nil {
+		if err := rows.Scan(&p.id, &p.amount, &p.paidAt, &key, &reversal); err != nil {
 			return nil, err
 		}
 		parts := strings.Split(strings.TrimPrefix(key, prefix), ":")
@@ -261,11 +267,11 @@ func (s *Store) PayStreakBonuses(ctx context.Context, userID int64, today string
 		if reached < from || reached < rw.CreatedOn {
 			continue
 		}
-		// Paid for this streak before? It may have started later then, if a
-		// gap before it has been filled since.
+		// Paid for this streak before? Its first day may have been another
+		// then, if a gap before it has been filled or a chore was deleted.
 		again, done := 0, false
 		for _, p := range paid {
-			if p.days != rw.StreakDays || p.start < start {
+			if p.days != rw.StreakDays || p.start <= run.after {
 				continue
 			}
 			if !p.takenBack {
@@ -302,10 +308,10 @@ func (s *Store) PayStreakBonuses(ctx context.Context, userID int64, today string
 }
 
 // TakeBackStreakBonuses recounts the streak after a chore on date was
-// un-ticked or rejected, and reverses the milestones that relied on that
-// day. Milestones reached before it, and streaks that simply ended, keep
-// their bonus.
-func (s *Store) TakeBackStreakBonuses(ctx context.Context, userID int64, today, date string) error {
+// un-ticked, and reverses the milestones that relied on it. Milestones
+// reached before that day, or paid before the chore was scheduled (since),
+// and streaks that simply ended keep their bonus.
+func (s *Store) TakeBackStreakBonuses(ctx context.Context, userID int64, today, date string, since time.Time) error {
 	if _, err := s.recountStreak(ctx, userID, today); err != nil {
 		return err
 	}
@@ -314,7 +320,7 @@ func (s *Store) TakeBackStreakBonuses(ctx context.Context, userID int64, today, 
 		return err
 	}
 	for _, p := range paid {
-		if !p.live || p.start > date {
+		if !p.live || p.start > date || p.paidAt.Before(since.Truncate(time.Second)) {
 			continue
 		}
 		stands, err := s.streakReaches(ctx, userID, p.start, p.days, today)
@@ -324,10 +330,47 @@ func (s *Store) TakeBackStreakBonuses(ctx context.Context, userID int64, today, 
 		if stands {
 			continue
 		}
-		if _, err := s.db.ExecContext(ctx,
-			`INSERT INTO point_transactions (user_id, amount, reason, note, reverses_id) VALUES (?, ?, ?, ?, ?)`,
-			userID, -p.amount, model.ReasonStreakBonus, streakTakenBackNote, p.id); err != nil && !isUniqueConstraintErr(err) {
+		if err := s.takeBackStreakBonus(ctx, userID, p); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) takeBackStreakBonus(ctx context.Context, userID int64, p paidStreakBonus) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO point_transactions (user_id, amount, reason, note, reverses_id) VALUES (?, ?, ?, ?, ?)`,
+		userID, -p.amount, model.ReasonStreakBonus, streakTakenBackNote, p.id)
+	if err != nil && isUniqueConstraintErr(err) {
+		return nil
+	}
+	return err
+}
+
+// MergeStreakBonuses follows a re-tick of an earlier day. While that day was
+// un-ticked, the days after it counted as a streak of their own and may have
+// been paid a milestone the whole streak had already earned; the later one
+// is taken back.
+func (s *Store) MergeStreakBonuses(ctx context.Context, userID int64, today, date string) error {
+	run, err := s.currentStreak(ctx, userID, today)
+	if err != nil || len(run.days) == 0 || run.days[0].date > date {
+		return err
+	}
+	paid, err := s.paidStreakBonuses(ctx, userID)
+	if err != nil {
+		return err
+	}
+	earned := map[int]bool{} // milestones paid for a start up to the re-ticked day
+	for _, p := range paid {
+		if p.live && p.start > run.after && p.start <= date {
+			earned[p.days] = true
+		}
+	}
+	for _, p := range paid {
+		if p.live && p.start > date && earned[p.days] {
+			if err := s.takeBackStreakBonus(ctx, userID, p); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

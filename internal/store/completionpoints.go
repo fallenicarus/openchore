@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/liftedkilt/openchore/internal/model"
 )
@@ -61,26 +62,28 @@ func (s *Store) topUpCompletionTx(ctx context.Context, tx *sql.Tx, completionID 
 // still ticked, because the chores that unlocked them no longer all are. Each
 // credit, and each auto-save it made into a goal that is still active, gets a
 // linked reversal (reverses_id), which hides both from the history.
-// TopUpCompletion pays them again once the gate reopens.
-func (s *Store) TakeBackCompletionCredit(ctx context.Context, completionID int64) error {
+// TopUpCompletion pays them again once the gate reopens. Credits from before
+// since (if set) are left alone.
+func (s *Store) TakeBackCompletionCredit(ctx context.Context, completionID int64, since time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	from := since.UTC().Format(sqlTimeFormat)
 	const reverse = `
 		INSERT INTO point_transactions (user_id, amount, reason, reference_id, note, reverses_id)
 		SELECT pt.user_id, -pt.amount, pt.reason, pt.reference_id, 'Undone', pt.id
 		FROM point_transactions pt
-		WHERE pt.reverses_id IS NULL
+		WHERE pt.reverses_id IS NULL AND pt.created_at >= ?
 		  AND NOT EXISTS (SELECT 1 FROM point_transactions r WHERE r.reverses_id = pt.id)`
 	if _, err := tx.ExecContext(ctx, reverse+` AND pt.reason = ? AND pt.reference_id = ? AND pt.amount > 0`,
-		model.ReasonChoreComplete, completionID); err != nil {
+		from, model.ReasonChoreComplete, completionID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, reverse+` AND pt.reason = ? AND pt.note = ?
 		  AND EXISTS (SELECT 1 FROM reward_commitments rc WHERE rc.id = pt.reference_id AND rc.status = ?)`,
-		model.ReasonCommitToGoal, fmt.Sprintf("auto:completion:%d", completionID), model.CommitmentActive); err != nil {
+		from, model.ReasonCommitToGoal, fmt.Sprintf("auto:completion:%d", completionID), model.CommitmentActive); err != nil {
 		return err
 	}
 	return tx.Commit()

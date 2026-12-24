@@ -14,10 +14,20 @@ test.describe('Sign-in options', () => {
 
   test('the start page can send signed-out visitors to the wall display', async ({ page, browser }) => {
     await loginAsAdmin(page, '5678', 'Jamie');
+    // The dev build loads the form twice; a slow second reply must not undo
+    // what the parent has picked since.
+    let loads = 0;
+    await page.route('**/api/admin/auth/config', async (route) => {
+      loads += 1;
+      if (loads === 2) await new Promise((r) => setTimeout(r, 1000));
+      await route.continue();
+    });
     await openAdminTab(page, 'Settings');
     const start = page.getByLabel('When someone opens OpenChore signed out');
     await expect(start).toHaveValue('picker');
     await start.selectOption('wall');
+    await page.waitForLoadState('networkidle');
+    await expect(start).toHaveValue('wall');
     const card = page.locator('form').filter({ has: start });
     await card.getByRole('button', { name: 'Save' }).click();
     await expect(card.getByText('Saved.')).toBeVisible();

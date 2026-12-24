@@ -62,7 +62,11 @@ export const SignInSection: React.FC = () => {
   };
 
   useEffect(() => {
-    api.admin.authConfig().then(apply).catch(() => {});
+    // Strict mode runs this twice; only the live run may fill the form, or a
+    // slow reply would undo what the parent has picked since.
+    let live = true;
+    api.admin.authConfig().then((c) => { if (live) apply(c); }).catch(() => {});
+    return () => { live = false; };
   }, []);
 
   if (!cfg) return null;
